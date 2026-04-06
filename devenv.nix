@@ -63,6 +63,32 @@ in
     echo ""
   '';
 
+  # https://devenv.sh/integrations/treefmt/
+  treefmt = {
+    enable = true;
+    config = {
+      settings.global.excludes = [
+        ".devenv.flake.nix"
+        ".devenv/"
+      ];
+      programs = {
+        nixpkgs-fmt.enable = true;
+        deadnix = {
+          enable = true;
+          no-underscore = true;
+        };
+        statix.enable = true;
+        # Use devenv toolchain rustfmt (supports edition 2024)
+        rustfmt = {
+          enable = true;
+          package = config.languages.rust.toolchainPackage;
+        };
+        shellcheck.enable = true;
+        shfmt.enable = true;
+      };
+    };
+  };
+
   # https://devenv.sh/git-hooks/
   git-hooks.settings.rust.cargoManifestPath = "./Cargo.toml";
 
@@ -74,14 +100,14 @@ in
   };
 
   git-hooks.hooks = {
-    rustfmt.enable = true;
+    treefmt.enable = true;
     clippy.enable = true;
   };
 
   # https://devenv.sh/tasks/
   tasks = {
     "test:fmt" = {
-      exec = "cargo fmt --check";
+      exec = "treefmt --fail-on-change";
     };
 
     "test:clippy" = {
