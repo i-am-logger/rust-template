@@ -1,0 +1,24 @@
+# Formatter config for bare `treefmt` (used by `just fmt` in the
+# `nix develop` flake shell). The devenv shell + CI enforce the full lint
+# suite (statix, shellcheck) via the devenv treefmt integration; this is the
+# portable subset of pure formatters so `just fmt`/`just ci` also work under
+# plain `nix develop`. rustfmt — the one that gates Rust code — is in both.
+
+[formatter.rustfmt]
+command = "rustfmt"
+options = ["--edition", "2024"]
+includes = ["*.rs"]
+
+[formatter.nixpkgs-fmt]
+command = "nixpkgs-fmt"
+includes = ["*.nix"]
+
+[formatter.deadnix]
+command = "deadnix"
+options = ["--edit", "--no-underscore"]
+includes = ["*.nix"]
+
+[formatter.shfmt]
+command = "shfmt"
+options = ["-w", "-i", "2", "-s"]
+includes = ["*.sh", "*.bash"]

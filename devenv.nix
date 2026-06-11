@@ -10,7 +10,8 @@ let
   packageDescription = cargoToml.package.description or "";
 in
 {
-  # Set root explicitly for flake compatibility
+  # Set root explicitly for the devenv CLI / direnv path. (`nix develop`
+  # uses the standalone flake.nix, not devenv, so this never conflicts.)
   devenv.root = lib.mkDefault (builtins.toString ./.);
 
   dotenv.enable = true;
@@ -22,23 +23,30 @@ in
   packages = [
     pkgs.git
     pkgs.pkg-config
+    # Task runner — the single source of truth for dev/CI commands lives
+    # in `justfile`; devenv tasks and CI both call `just` recipes.
+    pkgs.just
+    # Faster test runner (used by `just test`).
+    pkgs.cargo-nextest
+    # `cargo upgrade` for the dep-bump workflow.
+    pkgs.cargo-edit
+    # Rust-native search tooling. The host shell's grep/find wrappers are
+    # broken in some environments ("-S: error while loading shared
+    # libraries"), so make the canonical Rust replacements first-class.
+    pkgs.ripgrep
+    pkgs.fd
   ];
 
-  # Development scripts
-  scripts.dev-test.exec = ''
-    echo "Running tests..."
-    cargo test --all-features
+  # Development scripts. These stay thin: the actual commands live in the
+  # `justfile` so local, devenv, and CI invocations never diverge.
+  scripts.dev-ci.exec = ''
+    echo "Running the full CI gate locally (just ci)..."
+    just ci
   '';
 
-  scripts.dev-run.exec = ''
-    echo "Running ${packageName}..."
-    cargo run --release
-  '';
-
-  scripts.dev-build.exec = ''
-    echo "Building ${packageName}..."
-    cargo build --release
-  '';
+  scripts.dev-run.exec = "just run \"$@\"";
+  scripts.dev-build.exec = "just build";
+  scripts.dev-test.exec = "just test";
 
   # Environment variables
   env = {
@@ -56,10 +64,11 @@ in
       echo -e " \033[0;32m✓\033[0m Development environment ready"
     } | ${pkgs.boxes}/bin/boxes -d stone -a l -i none
     echo
-    echo "Available scripts:"
-    echo "  dev-test      - Run tests"
-    echo "  dev-run       - Run the application"
-    echo "  dev-build     - Build the application"
+    echo "Task runner (run 'just' for the full list):"
+    echo "  just run      - Run the application"
+    echo "  just build    - Build the application"
+    echo "  just test     - Run tests"
+    echo "  just ci       - Run the full CI gate (fmt + clippy + check + test + wasm)"
     echo ""
   '';
 
@@ -105,24 +114,16 @@ in
   };
 
   # https://devenv.sh/tasks/
+  # Each task delegates to the matching `just` recipe so `devenv test`,
+  # the git hooks, and CI all run the exact same commands as a developer.
   tasks = {
-    "test:fmt" = {
-      exec = "treefmt --fail-on-change";
-    };
-
-    "test:clippy" = {
-      exec = "cargo clippy --quiet -- -D warnings";
-    };
-
-    "test:check" = {
-      exec = "cargo check --quiet";
-    };
-
-    "test:unit" = {
-      exec = "cargo test --quiet";
-    };
+    "test:fmt".exec = "just fmt-check";
+    "test:clippy".exec = "just lint";
+    "test:check".exec = "just check";
+    "test:unit".exec = "just test";
+    "test:wasm".exec = "just check-wasm";
   };
 
   # https://devenv.sh/tests/
-  enterTest = lib.mkForce "devenv tasks run test:fmt test:clippy test:check test:unit";
+  enterTest = lib.mkForce "devenv tasks run test:fmt test:clippy test:check test:unit test:wasm";
 }

@@ -6,3 +6,15 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
+  # Pin the modules devenv uses for the git hooks and formatter so the
+  # devenv shell and the `nix develop` flake resolve the same versions.
+  git-hooks:
+    url: github:cachix/git-hooks.nix
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
+  treefmt-nix:
+    url: github:numtide/treefmt-nix
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
