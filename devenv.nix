@@ -30,6 +30,8 @@ in
     pkgs.cargo-nextest
     # `cargo upgrade` for the dep-bump workflow.
     pkgs.cargo-edit
+    # Auto-rebuild/re-run on file change (`just watch`).
+    pkgs.cargo-watch
     # Rust-native search tooling. The host shell's grep/find wrappers are
     # broken in some environments ("-S: error while loading shared
     # libraries"), so make the canonical Rust replacements first-class.

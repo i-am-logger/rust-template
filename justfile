@@ -14,6 +14,14 @@ default:
 run *ARGS:
     cargo run --release -- {{ ARGS }}
 
+# Auto-rebuild and re-run on every source change.
+watch *ARGS:
+    cargo watch --clear -x 'run -- {{ ARGS }}'
+
+# Auto type-check on every source change.
+watch-check:
+    cargo watch --clear -x check
+
 # Build (release).
 build:
     cargo build --release

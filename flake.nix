@@ -60,6 +60,7 @@
               pkgs.pkg-config
               pkgs.cargo-nextest
               pkgs.cargo-edit
+              pkgs.cargo-watch
               # Formatters for `just fmt` in this shell (treefmt.toml drives them).
               # devenv/CI enforce the full lint suite; this is the portable subset.
               pkgs.treefmt
