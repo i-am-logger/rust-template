@@ -8,19 +8,34 @@
 
 ## Development
 
+Enter the dev shell either way (both build the identical environment from
+`devenv.nix` — toolchain, `just`, formatters, git hooks):
+
 ```bash
-# Enter devenv shell
-direnv allow
-
-# Build
-dev-build
-
-# Run
-dev-run
-
-# Test
-dev-test
+nix develop        # flake.nix re-exposes the devenv shell; no direnv needed
+# or
+direnv allow       # .envrc -> use devenv; auto-loads on cd
 ```
+
+Then drive everything through `just` (run `just` for the full list):
+
+```bash
+just run           # run the binary (release)
+just build         # build (release)
+just test          # nextest + doctests
+just lint          # clippy, warnings denied
+just check-wasm    # ensure the wasm32 target still compiles
+just ci            # the full gate, identical to GitHub Actions CI
+```
+
+## Releases
+
+Releases are automated with [release-plz](https://release-plz.dev). Merging
+conventional commits to `master` opens a **Release PR** (version bump +
+CHANGELOG); merging that PR publishes to crates.io, tags, and cuts a GitHub
+release. Configure the `CARGO_REGISTRY_TOKEN` secret (and, recommended, a
+`RELEASE_PLZ_TOKEN` PAT) — see [`release-plz.toml`](release-plz.toml) and
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## License
 
