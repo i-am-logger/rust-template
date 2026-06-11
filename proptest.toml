@@ -1,0 +1,4 @@
+# proptest configuration.
+# 256 cases per test by default; raise to 1000+ in CI for deeper coverage.
+cases = 256
+max_shrink_iters = 1000

@@ -25,3 +25,9 @@ AGENTS.md
 # Internal tracking
 todo.md
 TODO.md
+
+# cargo-mutants output — regenerated per run
+mutants.out/
+
+# nextest JUnit output
+**/target/nextest/

@@ -1,0 +1,22 @@
+# nextest configuration.
+#
+# `default` — local runs (`just test`): a relaxed slow-test marker.
+# `ci`      — CI runs (`just test` under `cargo nextest run --profile ci`):
+#             never fail-fast (report every failure in one run) and emit a
+#             JUnit report for test-result dashboards.
+#
+# References: nextest book §"Slow tests and timeouts" <https://nexte.st/book/slow-tests.html>.
+
+[profile.default.slow-timeout]
+period = "15s"
+terminate-after = 2
+
+[profile.ci]
+fail-fast = false
+
+[profile.ci.slow-timeout]
+period = "30s"
+terminate-after = 2
+
+[profile.ci.junit]
+path = "junit.xml"

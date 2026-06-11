@@ -1,0 +1,7 @@
+# Fetch git dependencies through the system `git` CLI rather than the
+# built-in libgit2 transport. Required when the host's `~/.gitconfig`
+# rewrites `https://github.com/` -> `git@github.com:` and the SSH keys
+# live on a hardware security key — libgit2 cannot surface the
+# touch-confirmation prompt, so the fetch hangs. Harmless otherwise.
+[net]
+git-fetch-with-cli = true
