@@ -1,0 +1,54 @@
+# release-plz configuration.
+#
+# Replaces release-please + a manual publish step. release-please trusted
+# a local manifest file (`.release-please-manifest.json`) that could
+# silently drift from crates.io when a publish failed. release-plz reads
+# the last published version from crates.io directly, so that class of
+# drift is impossible.
+#
+# Pipeline (see .github/workflows/ci.yml): one job opens/updates a Release
+# PR (`release-pr`), a second job publishes + tags + makes the GitHub
+# release when that PR merges (`release`).
+
+[workspace]
+# Run cargo-semver-checks before each release so the proposed version
+# bump matches the actual public-API change; a patch bump on a breaking
+# change is rejected and auto-escalated.
+semver_check = true
+
+# Per-package tag format (`<crate>-v<version>`). For a single-crate repo
+# this is just `<crate>-v1.2.3`; it stays correct if the repo later grows
+# into a workspace.
+git_tag_name = "{{ package }}-v{{ version }}"
+
+# Create a GitHub release for every tag.
+git_release_enable = true
+
+# Publish ONLY when a release-plz Release PR is merged to the default
+# branch — never on every version-ahead commit (release-plz's default is
+# the opposite). The Release PR (which bumps Cargo.toml + writes the
+# CHANGELOG) is the human-review gate; merging it authorises the publish.
+release_always = false
+
+# Label every Release PR so it is filterable (`is:pr label:release`) and
+# excludable from "needs human review" queries (`-label:automated`).
+pr_labels = ["release", "automated"]
+
+[changelog]
+header = """# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+"""
+
+# Skip release-plz's own release commits when generating changelogs.
+# Otherwise the next run attributes the `chore: release` merge commit to a
+# package, back-fills a redundant changelog entry, and opens an empty
+# "chore: release" PR — which, when merged, spawns another. Filtering
+# breaks that self-feeding loop.
+commit_parsers = [
+    { message = "^chore: release", skip = true },
+    { message = "^chore\\(release\\)", skip = true },
+]
