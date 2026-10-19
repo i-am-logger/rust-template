@@ -19,7 +19,6 @@ devenv.local.yaml
 
 # AI Coding Assistants
 .claude/
-CLAUDE.md
 AGENTS.md
 
 # Internal tracking
