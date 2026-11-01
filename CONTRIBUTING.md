@@ -3,7 +3,7 @@
 ## Setup
 
 This project uses [devenv](https://devenv.sh) to pin the exact Rust toolchain
-and tool versions CI uses:
+and tool versions every gate runs with:
 
 ```bash
 direnv allow   # or: devenv shell
@@ -12,44 +12,60 @@ direnv allow   # or: devenv shell
 Everything below assumes you are inside that shell (or run each command as
 `devenv shell -- <command>`).
 
-## Before opening a PR
+## Before committing
 
-Run the full local pipeline:
+Run every gate:
 
 ```bash
 dev-ci
 ```
 
-This is not an approximation of CI — `.github/workflows/ci.yml` runs
-`devenv test`, which runs the same `tasks."test:*"` set defined in
-`devenv.nix`. A green `dev-ci` locally means a green PR check, because both
-execute the same nix-defined suite. If you want to run one piece while
-iterating, `enterShell` lists the individual scripts (`dev-fmt`, `dev-lint`,
-`dev-check`, `dev-test`).
+`dev-ci` is `devenv test`, which runs the `tasks."test:*"` set defined in
+`devenv.nix`. If you want to run one piece while iterating, `enterShell` lists
+the individual scripts (`dev-fmt`, `dev-lint`, `dev-check`, `dev-test`).
 
-**Add a check by adding a task in `devenv.nix`, never by adding a step to the
-workflow.** A step that exists only in CI is a step you cannot run locally, and
-that is exactly the divergence this setup exists to prevent.
+**Add a check by adding a task in `devenv.nix` and naming it in `enterTest`,
+never anywhere else.** A check that lives in a second place is one that can
+drift from the first.
 
-## Commit messages
+## Branches
 
-[Conventional Commits](https://www.conventionalcommits.org/). release-plz reads
-them to compute the next version and write `CHANGELOG.md`, so the prefix
-decides the release:
+All work lands on one shared `development` branch; there are no feature or
+per-writer branches. Pre-releases are made on `pre-release`, final releases on
+`master`.
 
-- `fix:` → patch
+## Commits
+
+Commit with `dev-commit`, never plain `git commit`:
+
+```bash
+dev-commit -m "type(scope): subject" [-m "paragraph"]... <path>...
+```
+
+It commits only the named paths, after a `treefmt --fail-on-change` check of
+exactly those paths, so several writers can share one checkout: nothing else
+that is staged or changed is touched. There are no git hooks, since a hook
+framework sets every unstaged change aside while it runs.
+
+Subjects are [Conventional Commits](https://www.conventionalcommits.org/) with a
+scope, and radicle-release reads them to compute the next version:
+
+- `wip(<piece>):` → a step of unfinished work; no version move, not in the
+  release notes
 - `feat:` → minor
-- `feat!:` / `BREAKING CHANGE:` in the body → major
+- any other type → patch
+- `!` after the scope, or `BREAKING CHANGE:` in the body → major (minor before
+  1.0)
 
-`chore:`, `docs:`, `test:`, `refactor:` and `ci:` do not trigger a release.
+Each commit moves the version by its own level. Only the commit that finishes a
+piece (code, tests and docs) carries its real type, and its subject says what
+the whole piece gives.
 
 ## Releases
 
-Releases are automated and gated. release-plz opens a `chore: release` PR that
-bumps the version and writes the changelog; **merging that PR is what
-authorises the publish to crates.io.** Do not bump versions by hand and do not
-publish manually — release-plz reads its baseline from crates.io, and a manual
-publish or a hand-edited version desynchronises it.
+radicle-release makes the releases under `radicle-release.toml`: it writes the
+version into `Cargo.toml` and the entry into `CHANGELOG.md`, and tags
+`v<version>`. Do not bump versions or edit `CHANGELOG.md` by hand.
 
 ## Code of Conduct
 

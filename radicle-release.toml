@@ -1,0 +1,29 @@
+# Release policy for this repository.
+#
+# radicle-release reads this file and never writes it. The version lives in
+# Cargo.toml's [workspace.package]. What is not set here takes radicle-release's
+# defaults.
+
+[project]
+kind = "rust"
+
+[release]
+# The branch final releases happen from.
+branch = "master"
+
+# A `wip(<piece>):` commit is a step of a piece of work; the commit that
+# finishes the piece carries its real type and says what the piece gives. The
+# steps are not release notes and move no version.
+not-in-notes = ["wip"]
+
+# Pre-releases are made on a second branch, as X.Y.Z-beta.N, from commits of
+# `development` that passed every gate.
+[release.pre-release]
+branch = "pre-release"
+identifier = "beta"
+
+# What each commit type does to the version: `feat` moves the minor, and a
+# type not named moves the patch. A breaking change, marked by `!` or a
+# BREAKING CHANGE footer, is always major.
+[release.bump.types]
+wip = "none"

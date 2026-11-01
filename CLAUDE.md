@@ -10,7 +10,7 @@ The rust-pillars plugin skills hold the reasoning: `rust-domain`,
 
 ## The pillars are gates
 
-`devenv test` runs every gate; CI runs the same command. A failing gate is
+`devenv test` runs every gate; commit with `dev-commit`. A failing gate is
 fixed in the code, not by raising a budget: a budget moves only in a commit of
 its own that says why.
 
