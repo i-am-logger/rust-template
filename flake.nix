@@ -1,76 +1,47 @@
 {
-  # `nix develop` entry point.
+  # The project's built binaries, for whoever takes it through Nix:
+  # `packages.<system>.default`.
   #
-  # This is a standalone rust-overlay devShell — it does NOT wrap devenv,
-  # because devenv-as-a-flake requires `nix develop --impure` (it reads
-  # DEVENV_ROOT from the environment at eval time). A plain `nix develop`
-  # must Just Work, so the shell is defined directly here.
-  #
-  # Two ways into the same toolchain (rust-overlay stable + wasm32 target,
-  # `just`, formatters), kept in sync by convention:
-  #   nix develop     — this flake (no direnv/devenv needed)
-  #   direnv allow     — .envrc -> use devenv (devenv.nix; also drives CI)
-  description = "Rust project template dev shell (rust-overlay, nix develop)";
+  # Nothing here runs a test. The continuous CI runs them where a change
+  # lands (.config/continuous-ci.toml), so a build is a compile and nothing
+  # more. The development shell is devenv's (devenv.nix).
+  description = "A Rust CLI project";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    rust-overlay = {
-      url = "github:oxalica/rust-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    systems.url = "github:nix-systems/default";
-  };
+  inputs.nixpkgs.url = "github:cachix/devenv-nixpkgs/rolling";
 
   outputs =
-    { nixpkgs, rust-overlay, systems, ... }:
+    { nixpkgs, ... }:
     let
-      forEachSystem =
-        f:
-        nixpkgs.lib.genAttrs (import systems) (
-          system:
-          f (
-            import nixpkgs {
-              inherit system;
-              overlays = [ (import rust-overlay) ];
-            }
-          )
-        );
+      # The systems the package is built on and the checks pass on. Another
+      # system goes on only after a build there.
+      systems = [
+        "x86_64-linux"
+      ];
+      forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      devShells = forEachSystem (
+      packages = forEachSystem (
         pkgs:
         let
-          # Stable Rust, matching devenv.nix's `languages.rust.channel = "stable"`,
-          # with the wasm32 target so `just check-wasm` works out of the box.
-          rust = pkgs.rust-bin.stable.latest.default.override {
-            extensions = [
-              "rust-src"
-              "rust-analyzer"
-              "clippy"
-              "rustfmt"
-            ];
-            targets = [ "wasm32-unknown-unknown" ];
-          };
+          fs = pkgs.lib.fileset;
+          manifest = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package;
         in
         {
-          default = pkgs.mkShell {
-            packages = [
-              rust
-              pkgs.just
-              pkgs.pkg-config
-              pkgs.cargo-nextest
-              pkgs.cargo-edit
-              pkgs.cargo-watch
-              # Formatters for `just fmt` in this shell (treefmt.toml drives them).
-              # devenv/CI enforce the full lint suite; this is the portable subset.
-              pkgs.treefmt
-              pkgs.nixpkgs-fmt
-              pkgs.deadnix
-              pkgs.shfmt
-              pkgs.ripgrep
-              pkgs.fd
-            ];
-            env.RUST_SRC_PATH = "${rust}/lib/rustlib/src/rust/library";
+          default = pkgs.rustPlatform.buildRustPackage {
+            pname = manifest.name;
+            inherit (manifest) version;
+            # What cargo reads to build the binary. Tests and docs are not
+            # inputs, so an edit to them rebuilds nothing.
+            src = fs.toSource {
+              root = ./.;
+              fileset = fs.unions [
+                ./Cargo.toml
+                ./Cargo.lock
+                ./src
+              ];
+            };
+            cargoLock.lockFile = ./Cargo.lock;
+            doCheck = false;
           };
         }
       );

@@ -1,0 +1,40 @@
+# The repository's checks: the one list the continuous CI runs
+# (`continuous-ci`, or `radicle-release ci pass <check>`). A new check goes
+# here and nowhere else.
+
+[global]
+# A change to any of these can change any check's result: the toolchain and
+# the dev shell's tools, and the dependency graph.
+paths = ["Cargo.lock", "Cargo.toml", "devenv.lock", "devenv.nix", "devenv.yaml", "nix/"]
+# No check writes a tracked file.
+outputs = []
+
+[[check]]
+name = "format"
+on = "files"
+command = "treefmt --stdin"
+
+# The version computation reads commit subjects, so a subject without ": " is
+# refused.
+[[check]]
+name = "commit-subject"
+on = "inputs"
+refs = ["HEAD"]
+command = '''subject=$(git log -1 --format=%s) && case "$subject" in *": "*) ;; *) echo "not a conventional commit subject: $subject" >&2 && exit 1 ;; esac'''
+
+[[check]]
+name = "clippy"
+on = "workspace"
+command = "cargo clippy --workspace --all-targets -- -D warnings"
+
+# The runner gives nextest the tests a change can reach as a filterset.
+[[check]]
+name = "tests"
+on = "tests"
+command = "cargo nextest run --workspace --profile ci"
+
+# nextest does not run doctests.
+[[check]]
+name = "doctests"
+on = "workspace"
+command = "cargo test --doc --workspace"

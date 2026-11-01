@@ -1,6 +1,5 @@
 # my-project
 
-[![CI](https://github.com/i-am-logger/my-project/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/i-am-logger/my-project/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![Rust](https://img.shields.io/badge/Rust-2024-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 
@@ -8,34 +7,45 @@
 
 ## Development
 
-Enter the dev shell either way (both build the identical environment from
-`devenv.nix` — toolchain, `just`, formatters, git hooks):
+Enter the dev shell with `direnv allow` (`.envrc` → devenv), or run a command
+in it with `devenv shell -- <cmd>`.
 
 ```bash
-nix develop        # flake.nix re-exposes the devenv shell; no direnv needed
-# or
-direnv allow       # .envrc -> use devenv; auto-loads on cd
+dev-run            # run the binary (release)
+dev-build          # build (release)
+dev-watch          # rebuild and re-run on every change
+continuous-ci      # one pass of the check list
+dev-commit -m "type(scope): subject" <path>...
 ```
 
-Then drive everything through `just` (run `just` for the full list):
+## Checks
 
-```bash
-just run           # run the binary (release)
-just build         # build (release)
-just test          # nextest + doctests
-just lint          # clippy, warnings denied
-just check-wasm    # ensure the wasm32 target still compiles
-just ci            # the full gate, identical to GitHub Actions CI
-```
+`.config/continuous-ci.toml` is the one list of checks: format, commit subject,
+clippy, tests (nextest) and doctests. `continuous-ci` runs a pass over the
+working tree, reusing a stored result for any check whose inputs have not
+changed; `continuous-ci --all` runs every check. A new check goes into that list
+and nowhere else.
+
+## Commits and branches
+
+- Work lands on `development`; pre-releases are made on `pre-release`, final
+  releases on `master`.
+- Commits go through `dev-commit`, which commits only the named paths after a
+  format check of exactly those paths, so several writers can share one
+  checkout. There are no git hooks.
+- Subjects are `type(scope): subject`. A step of an unfinished piece of work is
+  `wip(<piece>): …`; the commit that finishes the piece carries its real type.
 
 ## Releases
 
-Releases are automated with [release-plz](https://release-plz.dev). Merging
-conventional commits to `master` opens a **Release PR** (version bump +
-CHANGELOG); merging that PR publishes to crates.io, tags, and cuts a GitHub
-release. Configure the `CARGO_REGISTRY_TOKEN` secret (and, recommended, a
-`RELEASE_PLZ_TOKEN` PAT) — see [`release-plz.toml`](release-plz.toml) and
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+radicle-release computes the version from the commit
+types, writes the changelog and tags the release. The policy is
+`radicle-release.toml`.
+
+## Nix
+
+`nix build` builds the binary (`packages.<system>.default`). The flake runs no
+test; the checks run in the continuous CI.
 
 ## License
 
