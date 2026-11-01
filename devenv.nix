@@ -1,6 +1,7 @@
 { pkgs
 , config
 , lib
+, inputs
 , ...
 }:
 let
@@ -31,7 +32,14 @@ in
     pkgs.cargo-deny
     pkgs.cargo-mutants
     pkgs.cargo-llvm-cov
+    # Release and CI tooling, pinned by devenv.yaml: `radicle-release` and
+    # `dev-commit` (commits named paths after a format check of exactly those).
+    inputs.radicle-release.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
+
+  # There are no git hooks: a hook framework sets every unstaged change in the
+  # checkout aside while its hooks run, which in a checkout several writers
+  # share hides their uncommitted work. Commits go through `dev-commit`.
 
   # Development scripts
   scripts.dev-test.exec = ''
@@ -85,7 +93,7 @@ in
   # error, keeps the step green, and caches nothing.
   enterShell = ''
     {
-      clear
+      printf '\033[2J\033[H'
       ${pkgs.figlet}/bin/figlet "${packageName}"
       echo
       {
@@ -102,6 +110,7 @@ in
       echo "  dev-check     - Check compilation"
       echo "  dev-run       - Run the application"
       echo "  dev-build     - Build the application"
+      echo "  dev-commit    - Commit named paths after a format check"
       echo ""
     } >&2
   '';
@@ -110,8 +119,8 @@ in
   #
   # One formatter for the whole tree, not just Rust — a Nix or shell file that
   # CI reformats is as much a diff-noise source as an unformatted .rs. `treefmt`
-  # is the single entry point for `dev-fmt`, `tasks."test:fmt"`, and the
-  # pre-commit hook, so all three can only ever agree.
+  # is the single entry point for `dev-fmt`, `tasks."test:fmt"`, and
+  # `dev-commit`, so all three can only ever agree.
   treefmt = {
     enable = true;
     config = {
@@ -143,24 +152,10 @@ in
     };
   };
 
-  # https://devenv.sh/git-hooks/
-  git-hooks.settings.rust.cargoManifestPath = "./Cargo.toml";
-
-  # Use the same Rust toolchain for git-hooks as for development
-  git-hooks.tools = {
-    cargo = lib.mkForce config.languages.rust.toolchainPackage;
-    clippy = lib.mkForce config.languages.rust.toolchainPackage;
-    rustfmt = lib.mkForce config.languages.rust.toolchainPackage;
-  };
-
-  # treefmt only. A clippy hook would run with its own default flags - no
-  # --all-targets, no --all-features - which is a different cargo fingerprint
-  # from the test:clippy task, so it compiles the crate under clippy a second
-  # time and cannot fail anything that task does not. Formatting is the part
-  # worth catching before the commit rather than after.
-  git-hooks.hooks = {
-    treefmt.enable = true;
-  };
+  # Entering the shell formats nothing: treefmt runs where it is asked for
+  # (`dev-fmt`, `test:fmt`, `dev-commit`), never over a checkout whose other
+  # files may be another writer's work in progress.
+  tasks."devenv:treefmt:run".before = lib.mkForce [ ];
 
   # https://devenv.sh/tasks/
   #

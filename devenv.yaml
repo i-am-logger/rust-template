@@ -1,9 +1,4 @@
 inputs:
-  git-hooks:
-    url: github:cachix/git-hooks.nix
-    inputs:
-      nixpkgs:
-        follows: nixpkgs
   nixpkgs:
     url: github:cachix/devenv-nixpkgs/rolling
   rust-overlay:
@@ -16,3 +11,8 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
+  # Release and CI tooling, pinned to a release tag. A local git input is never
+  # locked by devenv, and a release tag is never moved or reused, so the tag is
+  # the pin.
+  radicle-release:
+    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.0.0-beta.10
