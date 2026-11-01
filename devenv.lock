@@ -89,17 +89,17 @@
         "type": "github"
       }
     },
-    "radicle-release": {
+    "releasable": {
       "inputs": {
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "ref": "refs/tags/v1.0.0-beta.10",
+        "ref": "refs/tags/v1.0.0-beta.12",
         "type": "git",
         "url": "file:///home/logger/Code/logger/radicle-release"
       },
       "original": {
-        "ref": "refs/tags/v1.0.0-beta.10",
+        "ref": "refs/tags/v1.0.0-beta.12",
         "type": "git",
         "url": "file:///home/logger/Code/logger/radicle-release"
       }
@@ -108,7 +108,7 @@
       "inputs": {
         "devenv": "devenv",
         "nixpkgs": "nixpkgs",
-        "radicle-release": "radicle-release",
+        "releasable": "releasable",
         "rust-overlay": "rust-overlay",
         "treefmt-nix": "treefmt-nix"
       }

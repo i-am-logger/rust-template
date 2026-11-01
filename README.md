@@ -88,8 +88,8 @@ identically into `dev-fmt`, `tasks."test:fmt"`, and `dev-commit`.
 
 ## Releases
 
-radicle-release computes the version from the commit types, writes
-`CHANGELOG.md` and tags the release, under the policy in `radicle-release.toml`:
+releasable computes the version from the commit types, writes
+`CHANGELOG.md` and tags the release, under the policy in `releasable.toml`:
 final releases on `master`, `X.Y.Z-beta.N` pre-releases on `pre-release`.
 Versions are never edited by hand.
 

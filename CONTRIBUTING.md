@@ -48,7 +48,7 @@ that is staged or changed is touched. There are no git hooks, since a hook
 framework sets every unstaged change aside while it runs.
 
 Subjects are [Conventional Commits](https://www.conventionalcommits.org/) with a
-scope, and radicle-release reads them to compute the next version:
+scope, and releasable reads them to compute the next version:
 
 - `wip(<piece>):` → a step of unfinished work; no version move, not in the
   release notes
@@ -63,7 +63,7 @@ the whole piece gives.
 
 ## Releases
 
-radicle-release makes the releases under `radicle-release.toml`: it writes the
+releasable makes the releases under `releasable.toml`: it writes the
 version into `Cargo.toml` and the entry into `CHANGELOG.md`, and tags
 `v<version>`. Do not bump versions or edit `CHANGELOG.md` by hand.
 

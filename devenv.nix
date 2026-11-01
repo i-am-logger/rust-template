@@ -32,9 +32,9 @@ in
     pkgs.cargo-deny
     pkgs.cargo-mutants
     pkgs.cargo-llvm-cov
-    # Release and CI tooling, pinned by devenv.yaml: `radicle-release` and
+    # Release and CI tooling, pinned by devenv.yaml: `releasable` and
     # `dev-commit` (commits named paths after a format check of exactly those).
-    inputs.radicle-release.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.releasable.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
   # There are no git hooks: a hook framework sets every unstaged change in the

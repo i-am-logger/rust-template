@@ -11,8 +11,7 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
-  # Release and CI tooling, pinned to a release tag. A local git input is never
-  # locked by devenv, and a release tag is never moved or reused, so the tag is
-  # the pin.
-  radicle-release:
-    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.0.0-beta.10
+  # Release and CI tooling, pinned to a release tag. devenv does not lock a
+  # local git input, so the tag is the pin.
+  releasable:
+    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.0.0-beta.12
