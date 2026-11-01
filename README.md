@@ -95,7 +95,7 @@ Add a check by adding a task, never by adding a step to the workflow, and the
 two cannot drift apart.
 
 Formatting is `treefmt` across the whole tree (Rust, Nix, shell), wired
-identically into `dev-fmt`, `tasks."test:fmt"`, and the pre-commit hook.
+identically into `dev-fmt`, `tasks."test:fmt"`, and `dev-commit`.
 
 ## Releases
 
