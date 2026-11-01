@@ -4,7 +4,7 @@
 
 ## Checklist
 
-- [ ] `dev-ci` passes locally (see [CONTRIBUTING.md](../CONTRIBUTING.md)) — it runs the same nix-defined suite as CI
-- [ ] Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/), so release-plz computes the right version bump
-- [ ] Any new check was added as a `tasks."test:*"` entry in `devenv.nix`, not as a workflow-only step
-- [ ] No hand-edited version numbers — release-plz owns `Cargo.toml`'s version and `CHANGELOG.md`
+- [ ] `dev-ci` passes locally (see [CONTRIBUTING.md](../CONTRIBUTING.md)) — every gate
+- [ ] Commits were made with `dev-commit` and follow [Conventional Commits](https://www.conventionalcommits.org/) with a scope, so radicle-release computes the right version bump
+- [ ] Any new check was added as a `tasks."test:*"` entry in `devenv.nix` and named in `enterTest`
+- [ ] No hand-edited version numbers — radicle-release owns `Cargo.toml`'s version and `CHANGELOG.md`

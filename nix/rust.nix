@@ -15,7 +15,8 @@ _:
       "rust-analyzer"
     ];
 
-    # Warnings are errors for every cargo invocation in the shell, matching CI.
+    # Warnings are errors for every cargo invocation in the shell, so every gate
+    # runs under them.
     # devenv folds this into the RUSTFLAGS env var (languages.rust.rustflags).
     # Cargo passes `--cap-lints allow` to registry/git dependencies, so only
     # this project's own crates are held to it — a warning in a third-party
@@ -30,6 +31,6 @@ _:
       "thumbv7em-none-eabihf"
     ];
     # They are fetched by rust-overlay alongside the toolchain, so a
-    # `cargo build --target <triple>` in CI needs no extra setup step.
+    # `cargo build --target <triple>` needs no extra setup step.
   };
 }

@@ -25,8 +25,8 @@ in
   packages = [
     pkgs.git
     pkgs.pkg-config
-    # The gates' tools. Pinned by devenv.lock, so CI and every shell run the
-    # same versions.
+    # The gates' tools. Pinned by devenv.lock, so every shell runs the same
+    # versions.
     pkgs.cargo-nextest
     pkgs.cargo-hack
     pkgs.cargo-deny
@@ -62,10 +62,9 @@ in
     cargo check --quiet --workspace --all-targets
   '';
 
-  # The same suite CI runs, by construction: `devenv test` walks the
-  # tasks."test:*" set below.
+  # Every gate: `devenv test` walks the tasks."test:*" set below.
   scripts.dev-ci.exec = ''
-    echo "Running full CI pipeline locally..."
+    echo "Running every gate..."
     devenv test
   '';
 
@@ -87,10 +86,9 @@ in
   # Development shell setup.
   #
   # The whole banner goes to stderr. `devenv shell -- <cmd>` runs this first, so
-  # anything on stdout is prepended to that command's output - and CI runs
-  # `devenv shell -- cargo metadata` as Swatinem/rust-cache's cmd-format probe,
-  # where a banner in front of the JSON is unparseable. The action swallows that
-  # error, keeps the step green, and caches nothing.
+  # anything on stdout is prepended to that command's output, and a command
+  # whose output is parsed (`devenv shell -- cargo metadata`) would read the
+  # banner first.
   enterShell = ''
     {
       printf '\033[2J\033[H'
@@ -159,10 +157,9 @@ in
 
   # https://devenv.sh/tasks/
   #
-  # These tasks ARE the check suite. `enterTest` runs them, so `devenv test`
-  # locally and `devenv test` in .github/workflows/ci.yml execute the same
-  # thing by construction -- the workflow is a thin wrapper, and the two cannot
-  # drift apart. Add a check by adding a task here, never a step to the workflow.
+  # These tasks ARE the check suite, and `enterTest` runs them: `devenv test`
+  # is every gate. Add a check by adding a task here and naming it in
+  # enterTest, never as a step anywhere else.
   #
   # The `after` edges are load-bearing. devenv runs tasks with no edge between
   # them concurrently, and every cargo task blocks on the one lock over
@@ -301,7 +298,7 @@ in
     # core must be caught by some test (cargo-mutants, whole-workspace tests;
     # .cargo/mutants.toml). A survivor is a change no test notices. No merge
     # base is an error, not a pass: a gate that cannot see the diff has
-    # checked nothing (CI checks out full history for it).
+    # checked nothing (a checkout needs the default branch's history for it).
     "test:mutants-diff" = {
       exec = ''
         base=""
@@ -351,6 +348,7 @@ in
   };
 
   # https://devenv.sh/tests/
-  # Every gate must be named here: a task left out is a task CI never runs.
+  # Every gate must be named here: a task left out is a task `devenv test`
+  # never runs.
   enterTest = lib.mkForce "devenv tasks run test:fmt test:sources test:clippy test:check test:arch test:layers test:budgets test:docs test:tests test:coverage test:snippets test:unit test:doc test:bare test:features test:deny test:mutants-diff test:controls";
 }

@@ -2,13 +2,6 @@
 
 # my-project
 
-[![crates.io](https://img.shields.io/crates/v/my-project?logo=rust&logoColor=white)](https://crates.io/crates/my-project)
-[![Downloads](https://img.shields.io/crates/d/my-project?logo=rust&logoColor=white)](https://crates.io/crates/my-project)
-[![MSRV](https://img.shields.io/crates/msrv/my-project?logo=rust&logoColor=white)](https://www.rust-lang.org)
-[![CI](https://img.shields.io/github/actions/workflow/status/i-am-logger/my-project/ci.yml?branch=master&label=CI&logo=githubactions&logoColor=white)](https://github.com/i-am-logger/my-project/actions/workflows/ci.yml)
-[![docs.rs](https://img.shields.io/docsrs/my-project?logo=docsdotrs&logoColor=white)](https://docs.rs/my-project)
-[![codecov](https://codecov.io/gh/i-am-logger/my-project/branch/master/graph/badge.svg)](https://codecov.io/gh/i-am-logger/my-project)
-
 [![Nix](https://img.shields.io/badge/Nix-2b2b2b?logo=nixos&logoColor=white)](https://nixos.org)
 [![devenv](https://img.shields.io/badge/devenv-2b2b2b?logo=nixos&logoColor=white)](https://devenv.sh)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/CC%20BY--NC--SA%204.0-2b2b2b?logo=creativecommons&logoColor=white)](LICENSE)
@@ -85,26 +78,22 @@ direnv allow
 dev-build
 dev-run
 
-# Every gate, exactly as CI runs it
+# Every gate
 dev-ci            # = devenv test
 ```
 
-`dev-ci` is not an approximation of CI. `.github/workflows/ci.yml` runs
-`devenv test`, which runs the `tasks."test:*"` set defined in `devenv.nix`.
-Add a check by adding a task, never by adding a step to the workflow, and the
-two cannot drift apart.
+`devenv test` runs the `tasks."test:*"` set defined in `devenv.nix`, every
+gate. Add a check by adding a task there and naming it in `enterTest`.
 
 Formatting is `treefmt` across the whole tree (Rust, Nix, shell), wired
 identically into `dev-fmt`, `tasks."test:fmt"`, and `dev-commit`.
 
 ## Releases
 
-Automated with [release-plz](https://release-plz.dev). Commits follow
-[Conventional Commits](https://www.conventionalcommits.org/); release-plz opens
-a `chore: release` PR that bumps the version and writes `CHANGELOG.md`, and
-**merging that PR is what authorises the publish to crates.io.** Versions are
-never edited by hand — release-plz reads its baseline from crates.io, so a
-manual bump or publish desynchronises it.
+radicle-release computes the version from the commit types, writes
+`CHANGELOG.md` and tags the release, under the policy in `radicle-release.toml`:
+final releases on `master`, `X.Y.Z-beta.N` pre-releases on `pre-release`.
+Versions are never edited by hand.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
