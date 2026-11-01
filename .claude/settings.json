@@ -1,7 +1,7 @@
 {
   "extraKnownMarketplaces": {
     "rust-pillars": {
-      "source": { "source": "github", "repo": "i-am-logger/rust-pillars" }
+      "source": { "source": "directory", "path": "/home/logger/Code/logger/rust-pillars" }
     }
   },
   "enabledPlugins": {
