@@ -1,0 +1,9 @@
+# The one Rust toolchain: the dev shell (nix/rust.nix) and the flake's build
+# both read this file, so the checks and `nix build` compile with the same
+# rustc. An exact version, so the two Nix pins of rust-overlay (devenv.lock and
+# flake.lock) cannot resolve it differently; one that does not have it fails
+# to evaluate.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["clippy", "rustfmt", "rust-analyzer", "rust-src"]

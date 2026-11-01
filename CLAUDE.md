@@ -6,10 +6,11 @@ Template for a Rust CLI project (package name is still the placeholder `my-proje
 
 - `src/lib.rs` — the logic (placeholder `greeting` with a unit test and a doctest); `src/main.rs` — thin binary on top of it.
 - `Cargo.toml` — single crate that is also the workspace root; `[workspace.lints]` denies `dead_code`, `unused_*`, `unused_must_use`, and clippy `todo`/`unimplemented`/`unreachable`.
-- `devenv.nix` + `nix/rust.nix` — devenv shell: stable Rust with `rustflags = "-D warnings"`, treefmt (rustfmt, nixpkgs-fmt, deadnix, statix, shellcheck, shfmt), and radicle-release's `packages.<system>.default` (`radicle-release`, `continuous-ci`, `dev-commit`). Entering the shell formats nothing and installs no git hook.
+- `rust-toolchain.toml` — the one Rust toolchain, an exact version; the dev shell (`nix/rust.nix`, `languages.rust.toolchainFile`) and the flake (rust-overlay `fromRustupToolchainFile`) both read it, and the `toolchain` check holds them to the same rustc.
+- `devenv.nix` + `nix/rust.nix` — devenv shell: the toolchain from `rust-toolchain.toml` with `rustflags = "-D warnings"`, treefmt (rustfmt, nixpkgs-fmt, deadnix, statix, shellcheck, shfmt), and radicle-release's `packages.<system>.default` (`radicle-release`, `continuous-ci`, `dev-commit`). Entering the shell formats nothing and installs no git hook.
 - `devenv.yaml` — inputs; radicle-release is pinned to a release tag (a local `git+file` input, which devenv leaves unlocked, so the tag is the pin).
-- `.config/continuous-ci.toml` — the check list: `format`, `commit-subject`, `clippy`, `tests` (nextest), `doctests`. The one place a check is declared.
-- `flake.nix` — `packages.x86_64-linux.default`, the built binary (`doCheck = false`). No dev shell, and nothing in it runs a test.
+- `.config/continuous-ci.toml` — the check list: `format`, `commit-subject`, `clippy`, `tests` (nextest), `doctests`, `toolchain`. The one place a check is declared.
+- `flake.nix` — `packages.x86_64-linux.default`, the built binary (`doCheck = false`), compiled with the toolchain from `rust-toolchain.toml`. No dev shell, and nothing in it runs a test.
 - `radicle-release.toml` — release policy: final releases on `master`, `X.Y.Z-beta.N` pre-releases on `pre-release`, `wip` commits move no version and are not release notes.
 - `.config/nextest.toml` (`default` and `ci` profiles), `proptest.toml`, `.cargo/config.toml` (`git-fetch-with-cli`, needed for hardware-key SSH fetches).
 
@@ -28,5 +29,5 @@ Enter with `direnv allow`, or run one command with `devenv shell -- <cmd>`.
 - Commits through `dev-commit`, unsigned (`--no-gpg-sign`), subject `type(scope): subject`. A step of unfinished work is `wip(<piece>): …`; only the commit that finishes the piece (code, tests and docs) carries `feat`/`fix`/`docs`/…, and radicle-release builds the version and changelog from those types.
 - No git hooks: a hook framework sets every unstaged change aside while it runs, hiding other writers' work in a shared checkout.
 - A new check goes into `.config/continuous-ci.toml` and nowhere else; no Nix derivation runs tests.
-- wasm32 is opt-in: add `targets = [ "wasm32-unknown-unknown" ];` to `nix/rust.nix` and a `[[check]]` running `cargo check --workspace --target wasm32-unknown-unknown` (`on = "workspace"`) to the check list.
+- wasm32 is opt-in: add `targets = ["wasm32-unknown-unknown"]` to `rust-toolchain.toml` and a `[[check]]` running `cargo check --workspace --target wasm32-unknown-unknown` (`on = "workspace"`) to the check list.
 - License CC-BY-NC-SA-4.0.

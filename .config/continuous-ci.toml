@@ -5,7 +5,7 @@
 [global]
 # A change to any of these can change any check's result: the toolchain and
 # the dev shell's tools, and the dependency graph.
-paths = ["Cargo.lock", "Cargo.toml", "devenv.lock", "devenv.nix", "devenv.yaml", "nix/"]
+paths = ["Cargo.lock", "Cargo.toml", "devenv.lock", "devenv.nix", "devenv.yaml", "nix/", "rust-toolchain.toml"]
 # No check writes a tracked file.
 outputs = []
 
@@ -38,3 +38,12 @@ command = "cargo nextest run --workspace --profile ci"
 name = "doctests"
 on = "workspace"
 command = "cargo test --doc --workspace"
+
+# The checks above compile in the dev shell, and `nix build` compiles in the
+# flake; both take the toolchain from rust-toolchain.toml, and this holds them
+# to the same rustc.
+[[check]]
+name = "toolchain"
+on = "inputs"
+paths = ["flake.nix", "flake.lock", "rust-toolchain.toml"]
+command = '''shell=$(rustc -V | cut -d" " -f2) && build=$(nix eval --raw .#default --apply 'p: builtins.concatStringsSep " " (map (d: d.name) p.nativeBuildInputs)' | grep -oE '(rustc-wrapper|rust-[a-z]+)-[0-9][0-9.]*' | grep -oE '[0-9][0-9.]*$' | sort -u) && echo "shell rustc $shell, nix build rustc $build" && [ "$build" = "$shell" ]'''

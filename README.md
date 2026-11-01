@@ -21,10 +21,11 @@ dev-commit -m "type(scope): subject" <path>...
 ## Checks
 
 `.config/continuous-ci.toml` is the one list of checks: format, commit subject,
-clippy, tests (nextest) and doctests. `continuous-ci` runs a pass over the
-working tree, reusing a stored result for any check whose inputs have not
-changed; `continuous-ci --all` runs every check. A new check goes into that list
-and nowhere else.
+clippy, tests (nextest), doctests, and a check that the dev shell and `nix build`
+compile with the same rustc (both read `rust-toolchain.toml`).
+`continuous-ci` runs a pass over the working tree, reusing a stored result for
+any check whose inputs have not changed; `continuous-ci --all` runs every
+check. A new check goes into that list and nowhere else.
 
 ## Commits and branches
 
