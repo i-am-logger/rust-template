@@ -1,6 +1,7 @@
 { pkgs
 , config
 , lib
+, inputs
 , ...
 }:
 let
@@ -10,8 +11,6 @@ let
   packageDescription = cargoToml.package.description or "";
 in
 {
-  # Set root explicitly for the devenv CLI / direnv path. (`nix develop`
-  # uses the standalone flake.nix, not devenv, so this never conflicts.)
   devenv.root = lib.mkDefault (builtins.toString ./.);
 
   dotenv.enable = true;
@@ -23,58 +22,58 @@ in
   packages = [
     pkgs.git
     pkgs.pkg-config
-    # Task runner — the single source of truth for dev/CI commands lives
-    # in `justfile`; devenv tasks and CI both call `just` recipes.
-    pkgs.just
-    # Faster test runner (used by `just test`).
+    # The test runner of the `tests` check (.config/continuous-ci.toml).
     pkgs.cargo-nextest
     # `cargo upgrade` for the dep-bump workflow.
     pkgs.cargo-edit
-    # Auto-rebuild/re-run on file change (`just watch`).
+    # Auto-rebuild/re-run on file change (`dev-watch`).
     pkgs.cargo-watch
     # Rust-native search tooling. The host shell's grep/find wrappers are
     # broken in some environments ("-S: error while loading shared
     # libraries"), so make the canonical Rust replacements first-class.
     pkgs.ripgrep
     pkgs.fd
+    # Release and CI tooling, pinned by devenv.yaml: `radicle-release`,
+    # `continuous-ci` (runs the check list in .config/continuous-ci.toml) and
+    # `dev-commit` (commits named paths after a format check of exactly those).
+    inputs.radicle-release.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
-  # Development scripts. These stay thin: the actual commands live in the
-  # `justfile` so local, devenv, and CI invocations never diverge.
-  scripts.dev-ci.exec = ''
-    echo "Running the full CI gate locally (just ci)..."
-    just ci
-  '';
+  # There are no git hooks: a hook framework sets every unstaged change in the
+  # checkout aside while its hooks run, which in a checkout several writers
+  # share hides their uncommitted work. Commits go through `dev-commit`.
 
-  scripts.dev-run.exec = "just run \"$@\"";
-  scripts.dev-build.exec = "just build";
-  scripts.dev-test.exec = "just test";
+  scripts.dev-run.exec = ''cargo run --release -- "$@"'';
+  scripts.dev-build.exec = "cargo build --release";
+  scripts.dev-watch.exec = ''cargo watch --clear -x "run -- $*"'';
 
-  # Environment variables
-  env = {
-    CARGO_TARGET_DIR = "./target";
-  };
-
-  # Development shell setup
+  # Development shell setup. The banner goes to stderr, so the output of
+  # `devenv shell -- <cmd>` is that command's output alone.
   enterShell = ''
-    printf '\033[2J\033[H'
-    ${pkgs.figlet}/bin/figlet "${packageName}"
-    echo
     {
-      ${pkgs.lib.optionalString (packageDescription != "") ''echo "• ${packageDescription}"''}
-      echo -e "• \033[1mv${packageVersion}\033[0m"
-      echo -e " \033[0;32m✓\033[0m Development environment ready"
-    } | ${pkgs.boxes}/bin/boxes -d stone -a l -i none
-    echo
-    echo "Task runner (run 'just' for the full list):"
-    echo "  just run      - Run the application"
-    echo "  just build    - Build the application"
-    echo "  just test     - Run tests"
-    echo "  just ci       - Run the full CI gate (fmt + clippy + check + test + wasm)"
-    echo ""
+      printf '\033[2J\033[H'
+      ${pkgs.figlet}/bin/figlet "${packageName}"
+      echo
+      {
+        ${pkgs.lib.optionalString (packageDescription != "") ''echo "• ${packageDescription}"''}
+        echo -e "• \033[1mv${packageVersion}\033[0m"
+        echo -e " \033[0;32m✓\033[0m Development environment ready"
+      } | ${pkgs.boxes}/bin/boxes -d stone -a l -i none
+      echo
+      echo "Commands:"
+      echo "  dev-run        - Run the application (release)"
+      echo "  dev-build      - Build the application (release)"
+      echo "  dev-watch      - Rebuild and re-run on every change"
+      echo "  continuous-ci  - One pass of the check list (.config/continuous-ci.toml)"
+      echo "  dev-commit     - Commit named paths after a format check"
+      echo ""
+    } >&2
   '';
 
   # https://devenv.sh/integrations/treefmt/
+  #
+  # `treefmt` is the one formatter for the whole tree, and the entry point of
+  # the `format` check and of `dev-commit`, so the two always agree.
   treefmt = {
     enable = true;
     config = {
@@ -100,32 +99,8 @@ in
     };
   };
 
-  # https://devenv.sh/git-hooks/
-  git-hooks.settings.rust.cargoManifestPath = "./Cargo.toml";
-
-  # Use the same Rust toolchain for git-hooks as for development
-  git-hooks.tools = {
-    cargo = lib.mkForce config.languages.rust.toolchainPackage;
-    clippy = lib.mkForce config.languages.rust.toolchainPackage;
-    rustfmt = lib.mkForce config.languages.rust.toolchainPackage;
-  };
-
-  git-hooks.hooks = {
-    treefmt.enable = true;
-    clippy.enable = true;
-  };
-
-  # https://devenv.sh/tasks/
-  # Each task delegates to the matching `just` recipe so `devenv test`,
-  # the git hooks, and CI all run the exact same commands as a developer.
-  tasks = {
-    "test:fmt".exec = "just fmt-check";
-    "test:clippy".exec = "just lint";
-    "test:check".exec = "just check";
-    "test:unit".exec = "just test";
-    "test:wasm".exec = "just check-wasm";
-  };
-
-  # https://devenv.sh/tests/
-  enterTest = lib.mkForce "devenv tasks run test:fmt test:clippy test:check test:unit test:wasm";
+  # Entering the shell formats nothing: treefmt runs where it is asked for
+  # (the `format` check, `dev-commit`), never over a checkout whose other files
+  # may be another writer's work in progress.
+  tasks."devenv:treefmt:run".before = lib.mkForce [ ];
 }

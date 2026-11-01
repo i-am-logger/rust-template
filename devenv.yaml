@@ -6,15 +6,13 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
-  # Pin the modules devenv uses for the git hooks and formatter so the
-  # devenv shell and the `nix develop` flake resolve the same versions.
-  git-hooks:
-    url: github:cachix/git-hooks.nix
-    inputs:
-      nixpkgs:
-        follows: nixpkgs
   treefmt-nix:
     url: github:numtide/treefmt-nix
     inputs:
       nixpkgs:
         follows: nixpkgs
+  # Release and CI tooling, pinned to a release tag. A local git input is never
+  # locked by devenv, and a release tag is never moved or reused, so the tag is
+  # the pin.
+  radicle-release:
+    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.0.0-beta.10
