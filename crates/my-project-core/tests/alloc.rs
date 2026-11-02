@@ -3,13 +3,67 @@
 //! costs no `unsafe` here (pillar 6).
 //!
 //! One test per binary: dhat allows one profiler per process.
+//!
+//! The binary is its own harness (`harness = false` in Cargo.toml): dhat
+//! counts every allocation in the process, and libtest's runner thread
+//! allocates while a test runs (its channel, its table of running tests,
+//! its timeouts), so under libtest the count depends on which thread gets
+//! there first. Here the test runs on the main thread, alone. It answers the
+//! part of libtest's command line nextest and cargo use: `--list --format
+//! terse [--ignored]`, and a name filter with or without `--exact`.
+
+use std::process::ExitCode;
 
 use my_project_core::{Elapsed, Event, Machine, Millis, Wire};
 
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
-#[test]
+const NAME: &str = "handling_events_allocates_nothing_and_nothing_grows";
+
+/// libtest's flags that take a value, so the value is not read as a filter.
+const VALUED: &[&str] = &[
+    "--format",
+    "--color",
+    "--test-threads",
+    "--skip",
+    "--logfile",
+    "-Z",
+];
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    if flag("--list") {
+        // No test here is ignored, so the ignored list is empty.
+        if !flag("--ignored") {
+            println!("{NAME}: test");
+        }
+        return ExitCode::SUCCESS;
+    }
+    let mut filters = Vec::new();
+    let mut words = args.iter();
+    while let Some(a) = words.next() {
+        if VALUED.contains(&a.as_str()) {
+            words.next();
+        } else if !a.starts_with('-') {
+            filters.push(a.as_str());
+        }
+    }
+    let matches = |f: &&str| {
+        if flag("--exact") {
+            *f == NAME
+        } else {
+            NAME.contains(*f)
+        }
+    };
+    if !flag("--ignored") && (filters.is_empty() || filters.iter().any(matches)) {
+        handling_events_allocates_nothing_and_nothing_grows();
+        println!("test {NAME} ... ok");
+    }
+    ExitCode::SUCCESS
+}
+
 fn handling_events_allocates_nothing_and_nothing_grows() {
     let input = b"the quick brown fox\njumps over\n\tthe lazy dog\n".repeat(64);
     // Built before the profiler starts: setup may allocate, the hot path may not.

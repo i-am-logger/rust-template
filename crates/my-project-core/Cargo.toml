@@ -19,5 +19,11 @@ my-project-domain.workspace = true
 proptest.workspace = true
 dhat.workspace = true
 
+# A harness of its own: dhat counts every allocation in the process, and
+# libtest's runner thread allocates while a test runs (tests/alloc.rs).
+[[test]]
+name = "alloc"
+harness = false
+
 [lints]
 workspace = true
