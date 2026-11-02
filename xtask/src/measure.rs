@@ -55,7 +55,7 @@ impl Stats {
         let mut s = v.to_vec();
         s.sort_by(f64::total_cmp);
         let mid = s.len() / 2;
-        let median = if s.len() % 2 == 0 && mid > 0 {
+        let median = if mid * 2 == s.len() && mid > 0 {
             (s[mid - 1] + s[mid]) / 2.0
         } else {
             s[mid]

@@ -349,16 +349,16 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
                     ),
                 );
             }
-            for item in &i.items {
-                if let syn::ImplItem::Type(t) = item {
-                    if has_primitive(&t.ty) {
-                        self.hit(
-                            Kind::PrimitiveApi,
-                            t.ident.span(),
-                            format!("impl {trait_name}: type {} = primitive", t.ident),
-                        );
-                    }
-                }
+            let types = i.items.iter().filter_map(|item| match item {
+                syn::ImplItem::Type(t) => Some(t),
+                _ => None,
+            });
+            for t in types.filter(|t| has_primitive(&t.ty)) {
+                self.hit(
+                    Kind::PrimitiveApi,
+                    t.ident.span(),
+                    format!("impl {trait_name}: type {} = primitive", t.ident),
+                );
             }
         }
         let outer = self.in_trait_impl;
@@ -396,14 +396,12 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
             return;
         }
         let name = s.ident.to_string();
-        if let Fields::Unnamed(u) = &s.fields {
-            if u.unnamed.iter().any(|f| is_pub(&f.vis)) {
-                self.hit(
-                    Kind::PubNewtypeField,
-                    s.ident.span(),
-                    format!("struct {name}: public tuple field"),
-                );
-            }
+        if matches!(&s.fields, Fields::Unnamed(u) if u.unnamed.iter().any(|f| is_pub(&f.vis))) {
+            self.hit(
+                Kind::PubNewtypeField,
+                s.ident.span(),
+                format!("struct {name}: public tuple field"),
+            );
         }
         self.fields(&s.fields, &format!("struct {name}"), is_pub(&s.vis));
         visit::visit_item_struct(self, s);

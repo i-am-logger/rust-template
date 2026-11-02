@@ -75,10 +75,9 @@ fn tokens_calls(ts: &TokenStream, out: &mut BTreeSet<String>) {
         match tt {
             TokenTree::Ident(i) => prev = Some(i.to_string()),
             TokenTree::Group(g) => {
-                if g.delimiter() == proc_macro2::Delimiter::Parenthesis {
-                    if let Some(p) = prev.take() {
-                        out.insert(p);
-                    }
+                if let (proc_macro2::Delimiter::Parenthesis, Some(p)) = (g.delimiter(), prev.take())
+                {
+                    out.insert(p);
                 }
                 tokens_calls(&g.stream(), out);
                 prev = None;
@@ -106,12 +105,12 @@ impl<'a> Visit<'a> for Called {
         self.depth -= usize::from(test);
     }
     fn visit_expr_call(&mut self, c: &'a syn::ExprCall) {
-        if self.depth > 0 {
-            if let syn::Expr::Path(p) = &*c.func {
-                if let Some(s) = p.path.segments.last() {
-                    self.names.insert(s.ident.to_string());
-                }
-            }
+        let callee = match &*c.func {
+            syn::Expr::Path(p) if self.depth > 0 => p.path.segments.last(),
+            _ => None,
+        };
+        if let Some(s) = callee {
+            self.names.insert(s.ident.to_string());
         }
         visit::visit_expr_call(self, c);
     }
