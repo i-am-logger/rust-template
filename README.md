@@ -91,10 +91,11 @@ identically into `dev-fmt`, the `format` check, and `dev-commit`.
 
 releasable computes the version from the commit types, writes
 `CHANGELOG.md` and tags the release, under the policy in `releasable.toml`:
-final releases on `master`, `X.Y.Z-beta.N` pre-releases on `pre-release`.
-Under `devenv up` each `development` commit every check passed becomes a
-pre-release on its own; a final release is a person's. Versions are never
-edited by hand.
+final releases on `master`, pre-releases on `pre-release`. Under `devenv up`
+each `development` commit that every check passed and that moves the version
+becomes a pre-release on its own: `X.Y.Z-beta` within the last final
+release's major, `X.Y.Z-beta.N` toward a new one. A final release is a
+person's. Versions are never edited by hand.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

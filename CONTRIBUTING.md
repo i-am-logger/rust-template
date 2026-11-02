@@ -72,8 +72,11 @@ version into `Cargo.toml` and the entry into `CHANGELOG.md`, and tags
 `v<version>`. Do not bump versions or edit `CHANGELOG.md` by hand.
 
 Pre-releases are automatic: under `devenv up`, each `development` commit
-every check passed becomes an `X.Y.Z-beta.N` on `pre-release`, made in the
-worktree `releasable init` checks `pre-release` out in (`[release] worktrees`).
+that every check passed and that moves the version becomes a pre-release on
+`pre-release` (`X.Y.Z-beta` within the last final release's major,
+`X.Y.Z-beta.N` toward a new one), made in the worktree `releasable init`
+checks `pre-release` out in (`[release] worktrees`). A `wip` commit moves no
+version, so it makes none.
 A final release is a person's: `releasable prepare --no-patch --from
 <pre-release tag>` in the `master` worktree, then `releasable publish`.
 

@@ -20,8 +20,9 @@ not-in-notes = ["wip"]
 # at .claude/worktrees/<branch>, beside the development branch's checkout.
 worktrees = ".claude/worktrees"
 
-# Pre-releases are made on a second branch, as X.Y.Z-beta.N, from commits of
-# `development` that passed every check.
+# Pre-releases are made on a second branch from commits of `development` that
+# passed every check and move the version: X.Y.Z-beta within the last final
+# release's major, X.Y.Z-beta.N toward a new one.
 [release.pre-release]
 branch = "pre-release"
 identifier = "beta"
@@ -35,8 +36,8 @@ wip = "none"
 
 # Every check of this repository. `devenv up` runs a stream of each (a pass
 # now, and another each time what it reads moves), `devenv test` runs one pass
-# of all of them, and a development commit becomes a pre-release once all of
-# them passed it. Add a check here, and nowhere else.
+# of all of them, and a development commit that moves the version becomes a
+# pre-release once all of them passed it. Add a check here, and nowhere else.
 #
 # The pillars each have a check here (see README.md, "The pillars"):
 #   P1 type system   budgets (primitives, bool, pub newtype fields),
