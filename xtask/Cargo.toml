@@ -3,7 +3,10 @@ name = "xtask"
 description = "The gates: architecture, layering, budgets, docs and sources (role: tool)"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# Its own, above the workspace's: the controls run holds a std::fs::File lock
+# (Rust 1.89). xtask is no library and builds only with rust-toolchain.toml's
+# rustc; the crates it checks keep the workspace's.
+rust-version = "1.89"
 license.workspace = true
 publish = false
 

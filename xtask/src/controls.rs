@@ -480,6 +480,7 @@ pub(crate) fn run() -> Result<ExitCode> {
     let ws = Workspace::load()?;
     let t = targets(&ws)?;
     let base = ws.root.join("target/controls");
+    let _lock = exclusive(&base)?;
     let work = base.join("work");
     let target_dir = base.join("target");
     let cases: Vec<Case> = [
@@ -658,6 +659,22 @@ fn replace(p: &Path, old: &str, new: &str) -> Result<()> {
     Ok(())
 }
 
+/// This checkout's controls lock, held for the whole run: one run at a time
+/// copies and plants in target/controls/work and builds in its target/. Two at
+/// once, such as the watch's stream and one by hand, delete each other's copy,
+/// and since their copies share relative paths a crate one run built counts
+/// as fresh in the other, so a planted violation can go unseen. The kernel
+/// releases the lock when the run ends, however it ends; a second run waits.
+fn exclusive(base: &Path) -> Result<fs::File> {
+    fs::create_dir_all(base)?;
+    let lock = fs::File::create(base.join("lock"))?;
+    if lock.try_lock().is_err() {
+        eprintln!("waiting for another `cargo xtask controls` in this checkout");
+        lock.lock()?;
+    }
+    Ok(lock)
+}
+
 /// A fresh copy of the workspace sources, without build output, VCS state
 /// or another checkout inside the tree, made a git repository of its own:
 /// the copy sits under the checkout's ignored target/, and a gate that asks
@@ -708,6 +725,18 @@ fn copy_workspace(root: &Path, work: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_second_run_waits_while_the_first_holds_the_lock() {
+        let base = std::env::temp_dir().join(format!("xtask-lock-{}", std::process::id()));
+        let first = exclusive(&base).unwrap();
+        let second = fs::File::open(base.join("lock")).unwrap();
+        let held = second.try_lock().is_err();
+        drop(first);
+        let freed = second.try_lock().is_ok();
+        let _ = fs::remove_dir_all(&base);
+        assert_eq!((held, freed), (true, true));
+    }
 
     #[test]
     fn another_checkout_inside_the_tree_is_not_copied() {
