@@ -4,13 +4,16 @@
 //! the twin a `compile_fail` case can fail for an unrelated reason -- a typo,
 //! a missing import -- and still read as a pass; `cargo xtask docs` checks
 //! every case has its twin.
+//!
+//! One test, not one per kind: trybuild builds every case in one shared project
+//! folder, and its lock between processes is best-effort (a lock file another
+//! process breaks once it looks stale). Under nextest, which runs each test in a
+//! process of its own, two such tests can build in that folder at once, and a
+//! pass twin then compiles its illegal twin's source.
 
 #[test]
-fn illegal_programs_do_not_compile() {
-    trybuild::TestCases::new().compile_fail("tests/ui/fail/*.rs");
-}
-
-#[test]
-fn their_twins_do() {
-    trybuild::TestCases::new().pass("tests/ui/pass/*.rs");
+fn illegal_programs_do_not_compile_and_their_twins_do() {
+    let t = trybuild::TestCases::new();
+    t.compile_fail("tests/ui/fail/*.rs");
+    t.pass("tests/ui/pass/*.rs");
 }
