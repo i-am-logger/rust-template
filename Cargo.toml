@@ -8,7 +8,7 @@ members = ["crates/*", "xtask"]
 default-members = ["crates/my-project"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.5.14-beta.1"
 edition = "2024"
 # Edition 2024 selects resolver 3, which makes rust-version affect dependency
 # resolution: cargo will not pick a dependency needing a newer compiler. Set it
@@ -25,8 +25,8 @@ name = "my-project"
 description = "A Rust project built on six enforced pillars"
 
 [workspace.dependencies]
-my-project-domain = { path = "crates/my-project-domain", version = "0.1.0" }
-my-project-core = { path = "crates/my-project-core", version = "0.1.0" }
+my-project-domain = { path = "crates/my-project-domain", version = "1.5.14-beta.1" }
+my-project-core = { path = "crates/my-project-core", version = "1.5.14-beta.1" }
 
 # The only external crate domain and core may use (layers.toml): derive-only,
 # no default features, so it costs no std and no unsafe in our code.

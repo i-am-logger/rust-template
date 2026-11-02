@@ -1,0 +1,1131 @@
+# Written by releasable from the release tags. Not edited by hand.
+
+schema = "radicle-release.releases"
+schema-version = 1
+
+[[release]]
+tag = "v1.5.14-beta.1"
+version = "1.5.14-beta.1"
+date = "2026-11-02"
+
+[[release.change]]
+commit = "68c26ca91d4354fb538c50670050fb41ca662abc"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the docs gate finds a named path or link only where git tracks it or would add it, so a checkout and a clean clone get one verdict"
+
+[[release.change]]
+commit = "e29149e088cbf0a2781df84d8fe108c9a0776042"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch's dashboard serves its page at http://127.0.0.1:7842/, on releasable v1.0.0-beta.25"
+
+[[release.change]]
+commit = "3742ac5fdc0b723ed21ebcf73fd05817e50239cb"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "a failing allocation test saves its heap profile under target/, not beside the source"
+
+[[release.change]]
+commit = "bff3d6232be084c66b57ae81df0753eec2328116"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "the illegal programs and their twins build in one trybuild test, so a pass twin never compiles its illegal twin's source"
+
+[[release.change]]
+commit = "34b2cdc1ff67a59ad297bd1a28ab363e878a6d38"
+type = "fix"
+scope = "mutants"
+breaking = false
+subject = "a mutation run copies only the tracked tree, and builds it on disk rather than in /tmp"
+
+[[release.change]]
+commit = "3da4872f2d7d0b6058cb53802668d945837e7d90"
+type = "perf"
+scope = "qa"
+breaking = false
+subject = "a change rebuilds for the unit check in about 0.3 s rather than 5 s, with no LTO in the qa profile"
+
+[[release.change]]
+commit = "255c88da6ff22f4162eaa7894490a8407ef357a8"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.20, which never stores a result from a run whose inputs were written, and prints each check's verdict"
+
+[[release.change]]
+commit = "ab4e1bdcb851870e6ae1c32cba33c0267eac614e"
+type = "fix"
+scope = "toolchain"
+breaking = false
+subject = "every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml"
+
+[[release.change]]
+commit = "00b17f8c1907ed9ea3c1867c2c830d79e3c5382f"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
+
+[[release]]
+tag = "v1.5.13-beta.1"
+version = "1.5.13-beta.1"
+date = "2026-11-02"
+
+[[release.change]]
+commit = "e29149e088cbf0a2781df84d8fe108c9a0776042"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch's dashboard serves its page at http://127.0.0.1:7842/, on releasable v1.0.0-beta.25"
+
+[[release.change]]
+commit = "3742ac5fdc0b723ed21ebcf73fd05817e50239cb"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "a failing allocation test saves its heap profile under target/, not beside the source"
+
+[[release.change]]
+commit = "bff3d6232be084c66b57ae81df0753eec2328116"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "the illegal programs and their twins build in one trybuild test, so a pass twin never compiles its illegal twin's source"
+
+[[release.change]]
+commit = "34b2cdc1ff67a59ad297bd1a28ab363e878a6d38"
+type = "fix"
+scope = "mutants"
+breaking = false
+subject = "a mutation run copies only the tracked tree, and builds it on disk rather than in /tmp"
+
+[[release.change]]
+commit = "3da4872f2d7d0b6058cb53802668d945837e7d90"
+type = "perf"
+scope = "qa"
+breaking = false
+subject = "a change rebuilds for the unit check in about 0.3 s rather than 5 s, with no LTO in the qa profile"
+
+[[release.change]]
+commit = "255c88da6ff22f4162eaa7894490a8407ef357a8"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.20, which never stores a result from a run whose inputs were written, and prints each check's verdict"
+
+[[release.change]]
+commit = "ab4e1bdcb851870e6ae1c32cba33c0267eac614e"
+type = "fix"
+scope = "toolchain"
+breaking = false
+subject = "every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml"
+
+[[release.change]]
+commit = "00b17f8c1907ed9ea3c1867c2c830d79e3c5382f"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
+
+[[release]]
+tag = "v1.5.10-beta.1"
+version = "1.5.10-beta.1"
+date = "2026-11-02"
+
+[[release.change]]
+commit = "34b2cdc1ff67a59ad297bd1a28ab363e878a6d38"
+type = "fix"
+scope = "mutants"
+breaking = false
+subject = "a mutation run copies only the tracked tree, and builds it on disk rather than in /tmp"
+
+[[release.change]]
+commit = "3da4872f2d7d0b6058cb53802668d945837e7d90"
+type = "perf"
+scope = "qa"
+breaking = false
+subject = "a change rebuilds for the unit check in about 0.3 s rather than 5 s, with no LTO in the qa profile"
+
+[[release.change]]
+commit = "255c88da6ff22f4162eaa7894490a8407ef357a8"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.20, which never stores a result from a run whose inputs were written, and prints each check's verdict"
+
+[[release.change]]
+commit = "ab4e1bdcb851870e6ae1c32cba33c0267eac614e"
+type = "fix"
+scope = "toolchain"
+breaking = false
+subject = "every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml"
+
+[[release.change]]
+commit = "00b17f8c1907ed9ea3c1867c2c830d79e3c5382f"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
+
+[[release]]
+tag = "v1.5.9-beta.1"
+version = "1.5.9-beta.1"
+date = "2026-11-02"
+
+[[release.change]]
+commit = "3da4872f2d7d0b6058cb53802668d945837e7d90"
+type = "perf"
+scope = "qa"
+breaking = false
+subject = "a change rebuilds for the unit check in about 0.3 s rather than 5 s, with no LTO in the qa profile"
+
+[[release.change]]
+commit = "255c88da6ff22f4162eaa7894490a8407ef357a8"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.20, which never stores a result from a run whose inputs were written, and prints each check's verdict"
+
+[[release.change]]
+commit = "ab4e1bdcb851870e6ae1c32cba33c0267eac614e"
+type = "fix"
+scope = "toolchain"
+breaking = false
+subject = "every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml"
+
+[[release.change]]
+commit = "00b17f8c1907ed9ea3c1867c2c830d79e3c5382f"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
+
+[[release]]
+tag = "v1.5.8-beta.1"
+version = "1.5.8-beta.1"
+date = "2026-11-02"
+
+[[release.change]]
+commit = "255c88da6ff22f4162eaa7894490a8407ef357a8"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.20, which never stores a result from a run whose inputs were written, and prints each check's verdict"
+
+[[release.change]]
+commit = "ab4e1bdcb851870e6ae1c32cba33c0267eac614e"
+type = "fix"
+scope = "toolchain"
+breaking = false
+subject = "every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml"
+
+[[release.change]]
+commit = "00b17f8c1907ed9ea3c1867c2c830d79e3c5382f"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
+
+[[release]]
+tag = "v1.5.7-beta.1"
+version = "1.5.7-beta.1"
+date = "2026-11-02"
+
+[[release.change]]
+commit = "ab4e1bdcb851870e6ae1c32cba33c0267eac614e"
+type = "fix"
+scope = "toolchain"
+breaking = false
+subject = "every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml"
+
+[[release.change]]
+commit = "00b17f8c1907ed9ea3c1867c2c830d79e3c5382f"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
+
+[[release]]
+tag = "v1.5.5-beta.1"
+version = "1.5.5-beta.1"
+date = "2026-11-02"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
