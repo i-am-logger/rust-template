@@ -187,11 +187,21 @@ done
 '''
 
 # Features are additive: every feature of every crate builds on its own, so
-# no feature can depend on another being on.
+# no feature can depend on another being on. `--no-dev-deps` strips the
+# dev-dependencies from the real Cargo.toml files while it runs, and the other
+# checks compile the same tree at the same time, so it runs on a copy of the
+# working tree under target/, which git ignores.
 [[watch.check]]
 name = "features"
 on = "workspace"
-command = "cargo hack check --quiet --workspace --each-feature --no-dev-deps"
+command = '''
+copy=$(mktemp -d "$PWD/target/features.XXXXXX") || exit 1
+trap 'rm -rf "$copy"' EXIT
+git ls-files -z --cached --others --exclude-standard |
+  while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done |
+  xargs -0 cp --parents -t "$copy" || exit 1
+cd "$copy" && CARGO_TARGET_DIR="$OLDPWD/target/features" cargo hack check --quiet --workspace --each-feature --no-dev-deps
+'''
 
 # What may enter the dependency graph: licenses, bans (wildcards, duplicates),
 # sources. Offline; advisories need the network (qa:advisories).
