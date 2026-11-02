@@ -228,6 +228,19 @@ fn docs_cases(t: &Targets) -> Vec<Case> {
             reason: "names `crates/no-such-crate/src/lib.rs`".into(),
         },
         Case {
+            name: "a named path that exists but git ignores",
+            edits: vec![
+                Edit::Write(".cargo/planted-ignored".into(), "local\n".into()),
+                Edit::Append(".gitignore".into(), "\n.cargo/planted-ignored\n".into()),
+                Edit::Write(
+                    "docs/planted.md".into(),
+                    "See `.cargo/planted-ignored`.\n".into(),
+                ),
+            ],
+            cmd: cmd("cargo xtask docs"),
+            reason: "names `.cargo/planted-ignored`".into(),
+        },
+        Case {
             name: "CLAUDE.md over its budget",
             edits: vec![Edit::Append(
                 "CLAUDE.md".into(),
@@ -646,7 +659,9 @@ fn replace(p: &Path, old: &str, new: &str) -> Result<()> {
 }
 
 /// A fresh copy of the workspace sources, without build output, VCS state
-/// or another checkout inside the tree.
+/// or another checkout inside the tree, made a git repository of its own:
+/// the copy sits under the checkout's ignored target/, and a gate that asks
+/// git which files exist (docs) must hear about the copy, not the checkout.
 fn copy_workspace(root: &Path, work: &Path) -> Result<()> {
     if work.exists() {
         fs::remove_dir_all(work)?;
@@ -675,6 +690,18 @@ fn copy_workspace(root: &Path, work: &Path) -> Result<()> {
             }
         }
     }
+    let init = Command::new("git")
+        .arg("-C")
+        .arg(work)
+        .args(["init", "-q"])
+        .output()
+        .context("running git init in the copy")?;
+    ensure!(
+        init.status.success(),
+        "git init in {}: {}",
+        work.display(),
+        String::from_utf8_lossy(&init.stderr).trim()
+    );
     Ok(())
 }
 
