@@ -15,7 +15,12 @@ fn handling_events_allocates_nothing_and_nothing_grows() {
     // Built before the profiler starts: setup may allocate, the hot path may not.
     let mut m: Box<Machine<64>> = Box::new(Machine::new(Elapsed::threshold_ms(5)));
 
-    let _profiler = dhat::Profiler::builder().testing().build();
+    // A failed dhat assertion saves the heap profile; under target/, not in the
+    // crate's folder where it would sit beside the source as an untracked file.
+    let _profiler = dhat::Profiler::builder()
+        .testing()
+        .file_name(concat!(env!("CARGO_TARGET_TMPDIR"), "/dhat-heap.json"))
+        .build();
     let before = dhat::HeapStats::get();
     for round in 0..1_000_u64 {
         m.handle(Event::Tick(Millis::from_host(round)));
