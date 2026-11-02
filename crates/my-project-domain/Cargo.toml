@@ -10,7 +10,7 @@ repository.workspace = true
 
 [features]
 # Pillar 5: no_std. `alloc` exists for hosts that have one; it is never on by
-# default, and `test:bare` builds with it off.
+# default, and the `bare` check builds with it off.
 default = []
 alloc = []
 

@@ -2,7 +2,7 @@
 //! called by some test.
 //!
 //! Not line coverage -- that reads high while saying little, and mutation
-//! testing is the strength gate (`test:mutants-diff`). This asks the cheaper
+//! testing is the strength gate (the `mutants-diff` check). This asks the cheaper
 //! question first: is there any test at all that reaches each function a
 //! host can call? Calls are resolved by name from the syntax of test code
 //! (`#[cfg(test)]` modules and `tests/`), including the token streams of

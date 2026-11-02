@@ -89,9 +89,9 @@ disallowed_types = "deny"
 lto = true
 codegen-units = 1
 
-# Release speed with the checks a release build drops. `test:unit` runs here,
-# so overflow and `debug_assert!` are exercised by the suite rather than only
-# by debug builds nobody times. Benches use plain `release`.
+# Release speed with the checks a release build drops. The `unit` check runs
+# here, so overflow and `debug_assert!` are exercised by the suite rather than
+# only by debug builds nobody times. Benches use plain `release`.
 [profile.qa]
 inherits = "release"
 overflow-checks = true

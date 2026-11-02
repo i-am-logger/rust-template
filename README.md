@@ -20,7 +20,7 @@
 | 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O; effects do not depend on how input was split | `cargo xtask arch`; clippy bans; the `chunk_invariance_*` property |
 | 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on; features are additive | `cargo xtask layers`; `cargo hack --each-feature` |
 | 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak | clippy bans `Box::leak`/`mem::forget`; the allocation test |
-| 5 | `no_std` | Domain and core build with no std at all | `cargo xtask arch`; `test:bare` |
+| 5 | `no_std` | Domain and core build with no std at all | `cargo xtask arch`; the `bare` check |
 | 6 | No `unsafe` | Forbidden workspace-wide; the only escape is a declared quarantine crate | the `forbid` lint; `cargo xtask arch` |
 
 Every gate runs a positive control first -- a fixture it knows is wrong --
@@ -35,9 +35,9 @@ copy and requires each gate to fail **for the planted reason**.
 |---|---|
 | `cargo xtask tests` | no test skips itself into a pass; controls state their count (`assert_eq!`, not `n > K`); every `#[ignore]` is listed in `ignores.toml` with its reason |
 | `cargo xtask coverage` | every public function of domain and core is called by some test |
-| `test:mutants-diff` | every mutant of a changed line in domain or core is caught (cargo-mutants); line coverage is not a gate |
-| `test:unit` | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
-| `test:deny` | licenses, bans and sources of every dependency |
+| the `mutants-diff` check | every mutant of a changed line in domain or core is caught (cargo-mutants); line coverage is not a gate |
+| the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
+| the `deny` check | licenses, bans and sources of every dependency |
 
 | Instrument | What it does |
 |---|---|
@@ -80,18 +80,21 @@ dev-run
 dev-ci            # = devenv test
 ```
 
-`devenv test` runs the `tasks."test:*"` set defined in `devenv.nix`, every
-gate. Add a check by adding a task there and naming it in `enterTest`.
+`devenv test` runs one pass of every check in `releasable.toml`'s `[watch]`,
+and `devenv up` keeps a stream of each running, with a dashboard at
+http://127.0.0.1:7842. Add a check there, and nowhere else.
 
 Formatting is `treefmt` across the whole tree (Rust, Nix, shell), wired
-identically into `dev-fmt`, `tasks."test:fmt"`, and `dev-commit`.
+identically into `dev-fmt`, the `format` check, and `dev-commit`.
 
 ## Releases
 
 releasable computes the version from the commit types, writes
 `CHANGELOG.md` and tags the release, under the policy in `releasable.toml`:
 final releases on `master`, `X.Y.Z-beta.N` pre-releases on `pre-release`.
-Versions are never edited by hand.
+Under `devenv up` each `development` commit every check passed becomes a
+pre-release on its own; a final release is a person's. Versions are never
+edited by hand.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

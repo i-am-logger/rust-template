@@ -20,13 +20,17 @@ Run every gate:
 dev-ci
 ```
 
-`dev-ci` is `devenv test`, which runs the `tasks."test:*"` set defined in
-`devenv.nix`. If you want to run one piece while iterating, `enterShell` lists
+`dev-ci` is `devenv test`, which runs one pass of every check in
+`releasable.toml`'s `[watch]`, reusing each result already stored for the same
+inputs. `releasable watch pass <check>` runs one check, and `enterShell` lists
 the individual scripts (`dev-fmt`, `dev-lint`, `dev-check`, `dev-test`).
 
-**Add a check by adding a task in `devenv.nix` and naming it in `enterTest`,
-never anywhere else.** A check that lives in a second place is one that can
-drift from the first.
+`devenv up` runs the watch: a stream of every check, rerun as what it reads
+changes, a dashboard at http://127.0.0.1:7842, and the pre-releases (below).
+
+**Add a check by adding a `[[watch.check]]` to `releasable.toml`, never
+anywhere else.** A check that lives in a second place is one that can drift
+from the first.
 
 ## Branches
 
@@ -66,6 +70,12 @@ the whole piece gives.
 releasable makes the releases under `releasable.toml`: it writes the
 version into `Cargo.toml` and the entry into `CHANGELOG.md`, and tags
 `v<version>`. Do not bump versions or edit `CHANGELOG.md` by hand.
+
+Pre-releases are automatic: under `devenv up`, each `development` commit
+every check passed becomes an `X.Y.Z-beta.N` on `pre-release`, made in the
+worktree `releasable init` checks `pre-release` out in (`[release] worktrees`).
+A final release is a person's: `releasable prepare --no-patch --from
+<pre-release tag>` in the `master` worktree, then `releasable publish`.
 
 ## Code of Conduct
 

@@ -1,7 +1,7 @@
 # cargo-deny: what may enter the dependency graph (pillar 3's supply-chain
-# half). test:deny checks licenses, bans and sources, which need no network;
-# `cargo deny check advisories` fetches the RustSec database and runs as
-# qa:advisories.
+# half). The `deny` check covers licenses, bans and sources, which need no
+# network; `cargo deny check advisories` fetches the RustSec database and runs
+# as qa:advisories.
 
 [graph]
 all-features = true

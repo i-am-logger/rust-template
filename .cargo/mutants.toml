@@ -7,5 +7,5 @@
 # missed.
 test_workspace = true
 test_tool = "nextest"
-# Which crates are mutated is chosen by role, in devenv.nix (qa:mutants,
-# test:mutants-diff): domain and core, from layers.toml.
+# Which crates are mutated is chosen by role (qa:mutants in devenv.nix, the
+# mutants-diff check in releasable.toml): domain and core, from layers.toml.

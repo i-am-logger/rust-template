@@ -25,7 +25,7 @@ its own that says why.
 4. **Zero-copy.** Borrow input; no allocation per event
    (`crates/my-project-core/tests/alloc.rs`);
    no `Box::leak`/`mem::forget` -- own, don't leak.
-5. **no_std.** Domain and core build for bare-metal targets (`test:bare`).
+5. **no_std.** Domain and core build for bare-metal targets (`bare`).
 6. **No unsafe.** `unsafe_code` is forbidden workspace-wide; the only escape
    is a declared quarantine crate.
 

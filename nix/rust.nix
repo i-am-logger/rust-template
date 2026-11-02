@@ -23,8 +23,8 @@ _:
     # dependency never breaks the build.
     rustflags = "-D warnings";
 
-    # Pillar 5's gate (test:bare) builds domain and core for two targets that
-    # have no std at all. Add further cross targets here, e.g.
+    # Pillar 5's gate (the `bare` check) builds domain and core for two
+    # targets that have no std at all. Add further cross targets here, e.g.
     # "wasm32-unknown-unknown".
     targets = [
       "x86_64-unknown-none"

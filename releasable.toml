@@ -1,4 +1,4 @@
-# Release policy for this repository.
+# Release policy for this repository, and the watch's check list ([watch]).
 #
 # releasable reads this file and never writes it. The version lives in
 # Cargo.toml's [workspace.package]. What is not set here takes releasable's
@@ -16,14 +16,232 @@ branch = "master"
 # steps are not release notes and move no version.
 not-in-notes = ["wip"]
 
+# Where `releasable init` checks master and pre-release out, a worktree each
+# at .claude/worktrees/<branch>, beside the development branch's checkout.
+worktrees = ".claude/worktrees"
+
 # Pre-releases are made on a second branch, as X.Y.Z-beta.N, from commits of
-# `development` that passed every gate.
+# `development` that passed every check.
 [release.pre-release]
 branch = "pre-release"
 identifier = "beta"
+from = "development"
 
 # What each commit type does to the version: `feat` moves the minor, and a
 # type not named moves the patch. A breaking change, marked by `!` or a
 # BREAKING CHANGE footer, is always major.
 [release.bump.types]
 wip = "none"
+
+# Every check of this repository. `devenv up` runs a stream of each (a pass
+# now, and another each time what it reads moves), `devenv test` runs one pass
+# of all of them, and a development commit becomes a pre-release once all of
+# them passed it. Add a check here, and nowhere else.
+#
+# The pillars each have a check here (see README.md, "The pillars"):
+#   P1 type system   budgets (primitives, bool, pub newtype fields),
+#                    unit (trybuild compile_fail cases and their twins)
+#   P2 sans-IO       arch (no callbacks, chunk-invariance test present),
+#                    clippy (no clock or RNG in domain and core)
+#   P3 layering      layers (cargo metadata against layers.toml),
+#                    features (every feature builds alone)
+#   P4 zero-copy     clippy (no leaks), unit (no allocation per event)
+#   P5 no_std        arch (the attribute), bare (bare-metal builds)
+#   P6 no unsafe     the `forbid` lint, arch (workspace lints everywhere),
+#                    budgets (unsafe counted)
+[watch]
+memory-max = "8G"
+memory-high = "6G"
+
+# `watch serve`, the dashboard of every worktree's streams, on this machine
+# only, on a port of its own.
+[watch.serve]
+address = "127.0.0.1"
+port = 7842
+
+[watch.global]
+# A change to any of these can change any check's result: the toolchain and
+# the dev shell's tools, the dependency graph, and the tools' settings.
+paths = [
+  "Cargo.lock",
+  "Cargo.toml",
+  "devenv.lock",
+  "devenv.nix",
+  "devenv.yaml",
+  "nix/",
+  ".cargo/",
+  "clippy.toml",
+  "statix.toml",
+]
+# No check writes a tracked file.
+outputs = []
+
+# The version computation reads commit subjects, so a subject without ": " is
+# refused.
+[[watch.check]]
+name = "commit-subject"
+on = "inputs"
+refs = ["HEAD"]
+command = '''subject=$(git log -1 --format=%s) && case "$subject" in *": "*) ;; *) echo "not a conventional commit subject: $subject" >&2 && exit 1 ;; esac'''
+
+[[watch.check]]
+name = "format"
+on = "files"
+command = "treefmt --stdin"
+
+# The xtask gates read files across the whole tree (docs, policy files,
+# sources, tests), so each reads every file (`on = "tests"`).
+[[watch.check]]
+name = "sources"
+on = "tests"
+command = "cargo xtask sources"
+
+[[watch.check]]
+name = "clippy"
+on = "workspace"
+command = "cargo clippy --quiet --workspace --all-targets --all-features -- -D warnings"
+
+[[watch.check]]
+name = "check"
+on = "workspace"
+command = "cargo check --quiet --workspace --all-targets"
+
+[[watch.check]]
+name = "arch"
+on = "tests"
+command = "cargo xtask arch"
+
+[[watch.check]]
+name = "layers"
+on = "tests"
+command = "cargo xtask layers"
+
+[[watch.check]]
+name = "budgets"
+on = "tests"
+command = "cargo xtask budgets"
+
+[[watch.check]]
+name = "docs"
+on = "tests"
+command = "cargo xtask docs"
+
+# Tests that can fail: none skips itself into a pass, every control states
+# its count, every #[ignore] is listed with its reason.
+[[watch.check]]
+name = "tests"
+on = "tests"
+command = "cargo xtask tests"
+
+# Every public function of domain and core is reached by some test. Not line
+# coverage, which reads high while saying little; mutation testing
+# (mutants-diff) is the strength gate.
+[[watch.check]]
+name = "coverage"
+on = "tests"
+command = "cargo xtask coverage"
+
+# Documents are claims: every Rust block in the Markdown compiles and runs
+# (rustdoc --test against the domain and core crates).
+[[watch.check]]
+name = "snippets"
+on = "tests"
+command = "cargo xtask snippets"
+
+# The `qa` profile: release speed with overflow checks and `debug_assert!` on.
+# The proptest seed and case count are pinned so the check is deterministic;
+# `qa:props` runs fresh seeds at 20 000 cases. All features: they are additive
+# (features), so this is the superset, and code behind `alloc`, where an
+# allocation per event could hide, is exercised rather than compiled out. The
+# runner gives nextest the tests a change can reach as a filterset.
+[[watch.check]]
+name = "unit"
+on = "tests"
+command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo nextest run --workspace --all-features --cargo-profile qa --no-fail-fast --cargo-quiet"
+
+# nextest does not run doctests.
+[[watch.check]]
+name = "doctests"
+on = "workspace"
+command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo test --workspace --all-features --doc --profile qa --quiet"
+
+[[watch.check]]
+name = "doc"
+on = "workspace"
+command = "RUSTDOCFLAGS='-D warnings' cargo doc --quiet --workspace --no-deps"
+
+# Domain and core build for targets that have no std at all, with every
+# default feature off: a `use std` anywhere fails here at link. The crate list
+# comes from layers.toml, never from here: a second domain crate is covered the
+# moment it is given its role.
+[[watch.check]]
+name = "bare"
+on = "workspace"
+paths = ["layers.toml"]
+command = '''
+crates=$(cargo xtask crates --role domain,core) || exit 1
+for t in x86_64-unknown-none thumbv7em-none-eabihf; do
+  # shellcheck disable=SC2086 # one word per -p argument
+  cargo build --quiet --no-default-features --target "$t" $crates || exit 1
+done
+'''
+
+# Features are additive: every feature of every crate builds on its own, so
+# no feature can depend on another being on.
+[[watch.check]]
+name = "features"
+on = "workspace"
+command = "cargo hack check --quiet --workspace --each-feature --no-dev-deps"
+
+# What may enter the dependency graph: licenses, bans (wildcards, duplicates),
+# sources. Offline; advisories need the network (qa:advisories).
+[[watch.check]]
+name = "deny"
+on = "workspace"
+paths = ["deny.toml"]
+command = "cargo deny --log-level error check licenses bans sources"
+
+# The strength gate: every mutant of a changed line in domain or core must be
+# caught by some test (cargo-mutants, whole-workspace tests;
+# .cargo/mutants.toml). A survivor is a change no test notices. The base is
+# where HEAD left the default branch, so the branch refs are inputs too, and no
+# merge base is an error, not a pass: a check that cannot see the diff has
+# checked nothing.
+[[watch.check]]
+name = "mutants-diff"
+on = "workspace"
+paths = ["layers.toml"]
+refs = ["HEAD", "refs/heads/master", "refs/remotes/origin/"]
+command = '''
+base=""
+for ref in "$(git symbolic-ref -q --short refs/remotes/origin/HEAD)" origin/master origin/main master main; do
+  [ -n "$ref" ] && base=$(git merge-base HEAD "$ref" 2>/dev/null) && break
+done
+[ -n "$base" ] || { echo "no merge base with the default branch: fetch full history"; exit 1; }
+mkdir -p target
+git diff "$base" -- crates > target/mutants.diff
+if [ ! -s target/mutants.diff ]; then
+  echo "no changed lines under crates/ since $base: no mutants to test"
+  exit 0
+fi
+crates=$(cargo xtask crates --role domain,core) || exit 1
+# shellcheck disable=SC2086 # one word per -p argument
+PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo mutants $crates --in-diff target/mutants.diff
+'''
+
+# The gates' own gate: one violation planted per gate in a scratch copy
+# (target/controls), and each gate must fail for the planted reason. It is
+# what makes a green result above mean something rather than "nothing was
+# looked at".
+[[watch.check]]
+name = "controls"
+on = "tests"
+command = "cargo xtask controls"
+
+# The release records are what the release tags say. `releasable watch`
+# names itself in $RELEASABLE; without it, the releasable on the PATH runs.
+[[watch.check]]
+name = "records"
+on = "tests"
+refs = ["HEAD", "refs/tags/"]
+command = '"${RELEASABLE:-releasable}" check'

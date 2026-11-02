@@ -1,7 +1,6 @@
 { pkgs
 , config
 , lib
-, inputs
 , ...
 }:
 let
@@ -32,10 +31,16 @@ in
     pkgs.cargo-deny
     pkgs.cargo-mutants
     pkgs.cargo-llvm-cov
-    # Release and CI tooling, pinned by devenv.yaml: `releasable` and
-    # `dev-commit` (commits named paths after a format check of exactly those).
-    inputs.releasable.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
+
+  # Release and CI tooling, from the releasable input devenv.yaml pins: its
+  # module adds `releasable`, `releasable-watch` and `dev-commit` (commits named
+  # paths after a format check of exactly those) to the shell, and `devenv up`
+  # runs the watch over releasable.toml's [watch] and its dashboard. With
+  # betas on, it also makes a pre-release of each development commit every
+  # check passed, and rebases development onto master as a final release moves
+  # it. Final releases stay a person's.
+  releasable.betas = true;
 
   # There are no git hooks: a hook framework sets every unstaged change in the
   # checkout aside while its hooks run, which in a checkout several writers
@@ -44,7 +49,7 @@ in
   # Development scripts
   scripts.dev-test.exec = ''
     echo "Running tests..."
-    devenv tasks run test:unit
+    releasable watch pass unit
   '';
 
   scripts.dev-fmt.exec = ''
@@ -62,7 +67,7 @@ in
     cargo check --quiet --workspace --all-targets
   '';
 
-  # Every gate: `devenv test` walks the tasks."test:*" set below.
+  # Every check: `devenv test` runs one pass of releasable.toml's [watch].
   scripts.dev-ci.exec = ''
     echo "Running every gate..."
     devenv test
@@ -117,7 +122,7 @@ in
   #
   # One formatter for the whole tree, not just Rust — a Nix or shell file that
   # CI reformats is as much a diff-noise source as an unformatted .rs. `treefmt`
-  # is the single entry point for `dev-fmt`, `tasks."test:fmt"`, and
+  # is the single entry point for `dev-fmt`, the `format` check, and
   # `dev-commit`, so all three can only ever agree.
   treefmt = {
     enable = true;
@@ -151,179 +156,16 @@ in
   };
 
   # Entering the shell formats nothing: treefmt runs where it is asked for
-  # (`dev-fmt`, `test:fmt`, `dev-commit`), never over a checkout whose other
-  # files may be another writer's work in progress.
+  # (`dev-fmt`, the `format` check, `dev-commit`), never over a checkout whose
+  # other files may be another writer's work in progress.
   tasks."devenv:treefmt:run".before = lib.mkForce [ ];
 
   # https://devenv.sh/tasks/
   #
-  # These tasks ARE the check suite, and `enterTest` runs them: `devenv test`
-  # is every gate. Add a check by adding a task here and naming it in
-  # enterTest, never as a step anywhere else.
-  #
-  # The `after` edges are load-bearing. devenv runs tasks with no edge between
-  # them concurrently, and every cargo task blocks on the one lock over
-  # ./target. Serialised, they run cheapest first -- a formatting failure costs
-  # no compilation -- and each reuses what the one before it compiled.
-  #
-  # The pillars each have a gate here (see README.md, "The pillars"):
-  #   P1 type system   test:budgets (primitives, bool, pub newtype fields),
-  #                    test:unit (trybuild compile_fail cases and their twins)
-  #   P2 sans-IO       test:arch (no callbacks, chunk-invariance test present),
-  #                    test:clippy (no clock/RNG in domain and core)
-  #   P3 layering      test:layers (cargo metadata against layers.toml),
-  #                    test:features (every feature builds alone)
-  #   P4 zero-copy     test:clippy (no leaks), test:unit (no allocation per event)
-  #   P5 no_std        test:arch (the attribute), test:bare (bare-metal builds)
-  #   P6 no unsafe     the `forbid` lint, test:arch (workspace lints everywhere),
-  #                    test:budgets (unsafe counted)
+  # The checks are releasable.toml's [watch], not tasks: `devenv up` runs a
+  # stream of each, and `devenv test` one pass of them all. These tasks are the
+  # slow or networked runs kept out of that list, run by hand or on a schedule.
   tasks = {
-    "test:fmt" = {
-      exec = "treefmt --fail-on-change";
-    };
-
-    "test:sources" = {
-      exec = "cargo xtask sources";
-      after = [ "test:fmt" ];
-    };
-
-    "test:clippy" = {
-      exec = "cargo clippy --quiet --workspace --all-targets --all-features -- -D warnings";
-      after = [ "test:sources" ];
-    };
-
-    "test:check" = {
-      exec = "cargo check --quiet --workspace --all-targets";
-      after = [ "test:clippy" ];
-    };
-
-    "test:arch" = {
-      exec = "cargo xtask arch";
-      after = [ "test:check" ];
-    };
-
-    "test:layers" = {
-      exec = "cargo xtask layers";
-      after = [ "test:arch" ];
-    };
-
-    "test:budgets" = {
-      exec = "cargo xtask budgets";
-      after = [ "test:layers" ];
-    };
-
-    "test:docs" = {
-      exec = "cargo xtask docs";
-      after = [ "test:budgets" ];
-    };
-
-    # Pillar T: tests that can fail -- none skips itself into a pass, every
-    # control states its count, every #[ignore] is listed with its reason.
-    "test:tests" = {
-      exec = "cargo xtask tests";
-      after = [ "test:docs" ];
-    };
-
-    # Every public function of domain and core is reached by some test. Not
-    # line coverage, which reads high while saying little; mutation testing
-    # (test:mutants-diff) is the strength gate.
-    "test:coverage" = {
-      exec = "cargo xtask coverage";
-      after = [ "test:tests" ];
-    };
-
-    # Documents are claims: every Rust block in the Markdown compiles and runs
-    # (rustdoc --test against the domain and core crates).
-    "test:snippets" = {
-      exec = "cargo xtask snippets";
-      after = [ "test:coverage" ];
-    };
-
-    # Under the `qa` profile: release speed with overflow checks and
-    # debug_assert! on. The proptest seed and case count are pinned so the
-    # gate is deterministic; `qa:props` runs fresh seeds at 20 000 cases.
-    # Both halves always run (--no-fail-fast), and either failing fails the task.
-    # All features: they are additive (test:features), so this is the superset,
-    # and code behind `alloc` -- where an allocation per event could hide -- is
-    # exercised rather than compiled out.
-    "test:unit" = {
-      exec = ''
-        export PROPTEST_CASES=256 PROPTEST_RNG_SEED=1
-        cargo nextest run --workspace --all-features --cargo-profile qa --no-fail-fast --cargo-quiet; a=$?
-        cargo test --workspace --all-features --doc --profile qa --quiet; b=$?
-        [ "$a" -eq 0 ] && [ "$b" -eq 0 ]
-      '';
-      after = [ "test:snippets" ];
-    };
-
-    "test:doc" = {
-      exec = "RUSTDOCFLAGS='-D warnings' cargo doc --quiet --workspace --no-deps";
-      after = [ "test:unit" ];
-    };
-
-    # Pillar 5: domain and core build for targets that have no std at all, with
-    # every default feature off. A `use std` anywhere fails here at link.
-    "test:bare" = {
-      # The crate list comes from layers.toml, never from here: a second
-      # domain crate is covered the moment it is given its role.
-      exec = ''
-        crates=$(cargo xtask crates --role domain,core) || exit 1
-        for t in x86_64-unknown-none thumbv7em-none-eabihf; do
-          # shellcheck disable=SC2086 # one word per -p argument
-          cargo build --quiet --no-default-features --target "$t" $crates || exit 1
-        done
-      '';
-      after = [ "test:doc" ];
-    };
-
-    # Pillar 3: features are additive. Every feature of every crate builds on
-    # its own, so no feature can depend on another being on.
-    "test:features" = {
-      exec = "cargo hack check --quiet --workspace --each-feature --no-dev-deps";
-      after = [ "test:bare" ];
-    };
-
-    # The gates' own gate: one violation planted per gate in a scratch copy
-    # (target/controls), and each gate must fail for the planted reason. Last,
-    # because it rebuilds per case; it is what makes a green run above mean
-    # something rather than "nothing was looked at".
-    # What may enter the dependency graph: licenses, bans (wildcards,
-    # duplicates), sources. Offline; advisories need the network (qa:advisories).
-    "test:deny" = {
-      exec = "cargo deny --log-level error check licenses bans sources";
-      after = [ "test:features" ];
-    };
-
-    # Pillar T's strength gate: every mutant of a changed line in domain or
-    # core must be caught by some test (cargo-mutants, whole-workspace tests;
-    # .cargo/mutants.toml). A survivor is a change no test notices. No merge
-    # base is an error, not a pass: a gate that cannot see the diff has
-    # checked nothing (a checkout needs the default branch's history for it).
-    "test:mutants-diff" = {
-      exec = ''
-        base=""
-        for ref in "$(git symbolic-ref -q --short refs/remotes/origin/HEAD)" origin/master origin/main master main; do
-          [ -n "$ref" ] && base=$(git merge-base HEAD "$ref" 2>/dev/null) && break
-        done
-        [ -n "$base" ] || { echo "no merge base with the default branch: fetch full history"; exit 1; }
-        mkdir -p target
-        git diff "$base" -- crates > target/mutants.diff
-        if [ ! -s target/mutants.diff ]; then
-          echo "no changed lines under crates/ since $base: no mutants to test"
-          exit 0
-        fi
-        crates=$(cargo xtask crates --role domain,core) || exit 1
-        # shellcheck disable=SC2086 # one word per -p argument
-        PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo mutants $crates --in-diff target/mutants.diff
-      '';
-      after = [ "test:deny" ];
-    };
-
-    "test:controls" = {
-      exec = "cargo xtask controls";
-      after = [ "test:mutants-diff" ];
-    };
-
     # Every mutant of domain and core, not only changed lines.
     "qa:mutants" = {
       exec = ''
@@ -340,15 +182,15 @@ in
       exec = "PROPTEST_CASES=20000 cargo nextest run --workspace --all-features --cargo-profile qa";
     };
 
-    # Not in enterTest: these need the network or minutes, and run by hand or
-    # on a schedule.
+    # Needs the network.
     "qa:advisories" = {
       exec = "cargo deny check advisories";
     };
   };
 
   # https://devenv.sh/tests/
-  # Every gate must be named here: a task left out is a task `devenv test`
-  # never runs.
-  enterTest = lib.mkForce "devenv tasks run test:fmt test:sources test:clippy test:check test:arch test:layers test:budgets test:docs test:tests test:coverage test:snippets test:unit test:doc test:bare test:features test:deny test:mutants-diff test:controls";
+  # One pass of every check of releasable.toml's [watch], reusing each result
+  # stored for the same inputs. Each verdict is in
+  # target/releasable/watch/status.json and each log beside it.
+  enterTest = lib.mkForce "releasable-watch";
 }
