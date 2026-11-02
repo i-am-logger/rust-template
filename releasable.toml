@@ -72,6 +72,7 @@ paths = [
   ".cargo/",
   "clippy.toml",
   "statix.toml",
+  "rust-toolchain.toml",
 ]
 # No check writes a tracked file.
 outputs = []

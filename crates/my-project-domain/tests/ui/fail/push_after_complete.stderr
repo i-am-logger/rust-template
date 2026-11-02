@@ -4,5 +4,4 @@ error[E0599]: no method named `push` found for struct `my_project_domain::Line<m
 5 |     let _ = line.push(ByteClass::Other);
   |                  ^^^^ method not found in `my_project_domain::Line<my_project_domain::Complete>`
   |
-  = note: the method was found for
-          - `my_project_domain::Line<Building>`
+  = note: the method was found for `my_project_domain::Line<Building>`

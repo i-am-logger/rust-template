@@ -3,7 +3,7 @@
 ## Setup
 
 This project uses [devenv](https://devenv.sh) to pin the exact Rust toolchain
-and tool versions every gate runs with:
+(`rust-toolchain.toml`) and tool versions every gate runs with:
 
 ```bash
 direnv allow   # or: devenv shell

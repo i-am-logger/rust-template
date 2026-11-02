@@ -1,0 +1,12 @@
+# The one Rust toolchain: the dev shell (nix/rust.nix) reads this file, and so
+# does any other build of the workspace, so every check compiles with the same
+# rustc. An exact version, so no lock can resolve it differently; a rust-overlay
+# pin that does not have it fails to evaluate.
+[toolchain]
+channel = "1.99.1"
+profile = "minimal"
+components = ["clippy", "rustfmt", "rust-analyzer", "rust-src"]
+# Pillar 5's gate (the `bare` check) builds domain and core for two targets that
+# have no std at all. Add further cross targets here, e.g.
+# "wasm32-unknown-unknown".
+targets = ["x86_64-unknown-none", "thumbv7em-none-eabihf"]

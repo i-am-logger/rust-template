@@ -4,33 +4,17 @@ _:
   # Rust language configuration
   languages.rust = {
     enable = true;
-    # https://devenv.sh/reference/options/#languagesrustchannel
-    channel = "stable";
+    # The toolchain (version, components, targets) is rust-toolchain.toml.
+    # rust-overlay fetches the targets alongside the toolchain, so a
+    # `cargo build --target <triple>` needs no extra setup step.
+    toolchainFile = ../rust-toolchain.toml;
 
-    components = [
-      "rustc"
-      "cargo"
-      "clippy"
-      "rustfmt"
-      "rust-analyzer"
-    ];
-
-    # Warnings are errors for every cargo invocation in the shell, so every gate
-    # runs under them.
+    # Warnings are errors for every cargo invocation in the shell, so every
+    # check runs under them.
     # devenv folds this into the RUSTFLAGS env var (languages.rust.rustflags).
     # Cargo passes `--cap-lints allow` to registry/git dependencies, so only
     # this project's own crates are held to it — a warning in a third-party
     # dependency never breaks the build.
     rustflags = "-D warnings";
-
-    # Pillar 5's gate (the `bare` check) builds domain and core for two
-    # targets that have no std at all. Add further cross targets here, e.g.
-    # "wasm32-unknown-unknown".
-    targets = [
-      "x86_64-unknown-none"
-      "thumbv7em-none-eabihf"
-    ];
-    # They are fetched by rust-overlay alongside the toolchain, so a
-    # `cargo build --target <triple>` needs no extra setup step.
   };
 }
