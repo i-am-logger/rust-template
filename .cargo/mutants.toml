@@ -7,5 +7,9 @@
 # missed.
 test_workspace = true
 test_tool = "nextest"
+# Copy only what git tracks or would track into each build directory: without
+# it the copy takes every ignored file too, such as the target/ folders of the
+# release worktrees under .claude/worktrees/, gigabytes per run.
+gitignore = true
 # Which crates are mutated is chosen by role (qa:mutants in devenv.nix, the
 # mutants-diff check in releasable.toml): domain and core, from layers.toml.

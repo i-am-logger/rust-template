@@ -166,9 +166,13 @@ in
   # stream of each, and `devenv test` one pass of them all. These tasks are the
   # slow or networked runs kept out of that list, run by hand or on a schedule.
   tasks = {
-    # Every mutant of domain and core, not only changed lines.
+    # Every mutant of domain and core, not only changed lines. Each mutant
+    # builds in a copy of the tree under $TMPDIR, put on disk: /tmp is often a
+    # RAM disk, and a copy with its build is about a gigabyte per job.
     "qa:mutants" = {
       exec = ''
+        export TMPDIR="''${XDG_CACHE_HOME:-$HOME/.cache}/cargo-mutants"
+        mkdir -p "$TMPDIR" || exit 1
         crates=$(cargo xtask crates --role domain,core) || exit 1
         # shellcheck disable=SC2086 # one word per -p argument
         PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo mutants $crates
