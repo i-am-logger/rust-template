@@ -10,7 +10,8 @@
 //! its timeouts), so under libtest the count depends on which thread gets
 //! there first. Here the test runs on the main thread, alone. It answers the
 //! part of libtest's command line nextest and cargo use: `--list --format
-//! terse [--ignored]`, and a name filter with or without `--exact`.
+//! terse [--ignored]`, name filters and `--skip` (`--skip x` or `--skip=x`),
+//! each a substring of the name, or the whole name with `--exact`.
 
 use std::process::ExitCode;
 
@@ -22,14 +23,7 @@ static ALLOC: dhat::Alloc = dhat::Alloc;
 const NAME: &str = "handling_events_allocates_nothing_and_nothing_grows";
 
 /// libtest's flags that take a value, so the value is not read as a filter.
-const VALUED: &[&str] = &[
-    "--format",
-    "--color",
-    "--test-threads",
-    "--skip",
-    "--logfile",
-    "-Z",
-];
+const VALUED: &[&str] = &["--format", "--color", "--test-threads", "--logfile", "-Z"];
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -41,10 +35,14 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    let mut filters = Vec::new();
+    let (mut filters, mut skips) = (Vec::new(), Vec::new());
     let mut words = args.iter();
     while let Some(a) = words.next() {
-        if VALUED.contains(&a.as_str()) {
+        if let Some(v) = a.strip_prefix("--skip=") {
+            skips.push(v);
+        } else if a == "--skip" {
+            skips.extend(words.next().map(String::as_str));
+        } else if VALUED.contains(&a.as_str()) {
             words.next();
         } else if !a.starts_with('-') {
             filters.push(a.as_str());
@@ -57,7 +55,8 @@ fn main() -> ExitCode {
             NAME.contains(*f)
         }
     };
-    if !flag("--ignored") && (filters.is_empty() || filters.iter().any(matches)) {
+    let wanted = filters.is_empty() || filters.iter().any(matches);
+    if !flag("--ignored") && wanted && !skips.iter().any(matches) {
         handling_events_allocates_nothing_and_nothing_grows();
         println!("test {NAME} ... ok");
     }
