@@ -1,0 +1,66 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+# v1.5.7-beta.1 · 2026-11-02 · 13 commits
+
+‼ Breaking Features [1]
+★ Features [5]
+✓ Bug Fixes [6]
+⟳ CI [1]
+
+## ‼ BREAKING CHANGES
+
+- rebuild the template around six enforced pillars (#4)
+
+## ★ FEATURES
+
+- **ci:** releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes
+- **devshell:** commits go through dev-commit, and entering the shell changes no file
+- **release:** release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides
+- **ci:** CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io
+- **template:** a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job
+
+## ✓ BUG FIXES
+
+- **toolchain:** every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml
+- **xtask:** the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged
+- **ci:** the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it
+- **devshell:** the dev shell builds again, on releasable v1.0.0-beta.12
+- **claude:** the rust-pillars plugin comes from the local checkout, not GitHub
+- **ci:** a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true
+
+## ⟳ CI
+
+- **cache:** CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges
+
+# v1.5.5-beta.1 · 2026-11-02 · 11 commits
+
+‼ Breaking Features [1]
+★ Features [5]
+✓ Bug Fixes [4]
+⟳ CI [1]
+
+## ‼ BREAKING CHANGES
+
+- rebuild the template around six enforced pillars (#4)
+
+## ★ FEATURES
+
+- **ci:** releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes
+- **devshell:** commits go through dev-commit, and entering the shell changes no file
+- **release:** release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides
+- **ci:** CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io
+- **template:** a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job
+
+## ✓ BUG FIXES
+
+- **ci:** the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it
+- **devshell:** the dev shell builds again, on releasable v1.0.0-beta.12
+- **claude:** the rust-pillars plugin comes from the local checkout, not GitHub
+- **ci:** a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true
+
+## ⟳ CI
+
+- **cache:** CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges
+
