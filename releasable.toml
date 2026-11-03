@@ -92,10 +92,12 @@ on = "files"
 command = "treefmt --stdin"
 
 # The xtask gates read files across the whole tree (docs, policy files,
-# sources, tests), so each reads every file (`on = "tests"`).
+# sources, tests), so each reads every file. They are `on = "tree"`, not
+# `on = "tests"`: releasable takes the first `tests` check as the test runner,
+# whose log the tests badge and a pre-release read for the count.
 [[watch.check]]
 name = "sources"
-on = "tests"
+on = "tree"
 command = "cargo xtask sources"
 
 [[watch.check]]
@@ -110,29 +112,29 @@ command = "cargo check --quiet --workspace --all-targets"
 
 [[watch.check]]
 name = "arch"
-on = "tests"
+on = "tree"
 command = "cargo xtask arch"
 
 [[watch.check]]
 name = "layers"
-on = "tests"
+on = "tree"
 command = "cargo xtask layers"
 
 [[watch.check]]
 name = "budgets"
-on = "tests"
+on = "tree"
 command = "cargo xtask budgets"
 
 [[watch.check]]
 name = "docs"
-on = "tests"
+on = "tree"
 command = "cargo xtask docs"
 
 # Tests that can fail: none skips itself into a pass, every control states
 # its count, every #[ignore] is listed with its reason.
 [[watch.check]]
 name = "tests"
-on = "tests"
+on = "tree"
 command = "cargo xtask tests"
 
 # Every public function of domain and core is reached by some test. Not line
@@ -140,14 +142,14 @@ command = "cargo xtask tests"
 # (mutants-diff) is the strength gate.
 [[watch.check]]
 name = "coverage"
-on = "tests"
+on = "tree"
 command = "cargo xtask coverage"
 
 # Documents are claims: every Rust block in the Markdown compiles and runs
 # (rustdoc --test against the domain and core crates).
 [[watch.check]]
 name = "snippets"
-on = "tests"
+on = "tree"
 command = "cargo xtask snippets"
 
 # The `qa` profile: release speed with overflow checks and `debug_assert!` on.
@@ -255,13 +257,13 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo mutants $crates --in-diff target/mu
 # looked at".
 [[watch.check]]
 name = "controls"
-on = "tests"
+on = "tree"
 command = "cargo xtask controls"
 
 # The release records are what the release tags say. `releasable watch`
 # names itself in $RELEASABLE; without it, the releasable on the PATH runs.
 [[watch.check]]
 name = "records"
-on = "tests"
+on = "tree"
 refs = ["HEAD", "refs/tags/"]
 command = '"${RELEASABLE:-releasable}" check'
