@@ -16,6 +16,15 @@
 //!   parameter, and gives its effects through a public method of `&self` or
 //!   `&mut self` that returns them, so the host polls and the core never pushes
 //!   (pillar 2);
+//! * every type in domain or core that derives `IntoBytes` is a record whose
+//!   bytes cross a boundary (a file, a mapping, a socket), and its layout is a
+//!   contract (pillar 4): `repr(C)` or `repr(transparent)`; `FromBytes`,
+//!   `Immutable` and `KnownLayout` too, so any bytes of its size are a value
+//!   and an enum is held as a byte read through a checked accessor; its size
+//!   pinned by `const _: () = assert!(size_of::<T>() == N)`; private fields;
+//!   each field a byte, a byte array, a little-endian zerocopy type with its
+//!   byte order written in the type, or another record; and, if `repr(C)`,
+//!   `kind` and `version` first, so stored bytes say what they are;
 //! * core has a `chunk_invariance_*` property: a test in a `proptest!` block
 //!   whose inputs include at least two generated ones, the input and how it
 //!   is split. A name check cannot tell a property from one fixed split; this
@@ -31,7 +40,7 @@ use anyhow::{Context, Result};
 
 use crate::report::Report;
 use crate::scan::{self, Kind};
-use crate::shape::{self, Found};
+use crate::shape::{self, Found, Repr, Visible, Wire};
 use crate::workspace::{Role, Workspace, files_under};
 
 const GATE: &str = "arch";
@@ -54,6 +63,7 @@ pub(crate) fn run(ws: &Workspace, r: &mut Report) -> Result<()> {
             core(ws, r, &m.name, m.dir())?;
         }
     }
+    records(ws, r)?;
     for (role, what) in [
         (Role::Domain, "the types every pillar holds"),
         (Role::Core, "the event-driven machine"),
@@ -293,6 +303,97 @@ fn core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Result<()> {
         r.fail(GATE, name, "needs a `chunk_invariance_*` property in tests/: a test in a `proptest!` block generating both the input and how it is split, whose effects must not depend on the split (pillar 2)");
     }
     Ok(())
+}
+
+/// Pillar 4 at the boundary: every record in domain and core, against the
+/// rules in the module doc.
+fn records(ws: &Workspace, r: &mut Report) -> Result<()> {
+    let mut found = Vec::new();
+    let mut sized = std::collections::BTreeSet::new();
+    for m in &ws.members {
+        if !ws.role(&m.name).is_some_and(Role::is_pure) {
+            continue;
+        }
+        for file in files_under(&m.dir().join("src"), &["rs"])? {
+            let src = fs::read_to_string(&file)?;
+            let ctx = || format!("parsing {}", file.display());
+            sized.extend(shape::sized(&src).with_context(ctx)?);
+            for rec in shape::records(&src).with_context(ctx)? {
+                found.push((file.clone(), rec));
+            }
+        }
+    }
+    let names: std::collections::BTreeSet<&str> =
+        found.iter().map(|(_, rec)| rec.name.as_str()).collect();
+    for (file, rec) in &found {
+        let at = format!("{}:{}", ws.rel(file), rec.line);
+        let mut fail = |what: String| {
+            r.fail(
+                GATE,
+                at.clone(),
+                format!("record `{}` {what} (pillar 4)", rec.name),
+            )
+        };
+        if rec.repr == Repr::Other {
+            fail("is neither `repr(C)` nor `repr(transparent)`: its layout is not stated".into());
+        }
+        for d in ["FromBytes", "Immutable", "KnownLayout"] {
+            if !rec.derives.contains(d) {
+                fail(format!(
+                    "does not derive `{d}`: any bytes of its size must be a value, so an enum is held as a byte read through a checked accessor"
+                ));
+            }
+        }
+        if !sized.contains(&rec.name) {
+            fail(
+                "has no size assert: `const _: () = assert!(size_of::<T>() == N)` pins its layout"
+                    .into(),
+            );
+        }
+        for f in &rec.fields {
+            let field = if f.name.is_empty() {
+                "tuple field".to_string()
+            } else {
+                format!("field `{}`", f.name)
+            };
+            if f.public == Visible::Public {
+                fail(format!(
+                    "has a public {field}: a record's bytes are read through typed accessors"
+                ));
+            }
+            match shape::wire(&f.ty) {
+                Wire::Native => fail(format!(
+                    "has a native-endian {field}: stored bytes are little-endian, with the byte order written in the type (`little_endian::U64`)"
+                )),
+                Wire::Named if !names.contains(last_name(&f.ty).as_str()) => fail(format!(
+                    "has a {field} of a type that is neither bytes, little-endian nor a record"
+                )),
+                Wire::Bytes | Wire::LittleEndian | Wire::Named => {}
+            }
+        }
+        if rec.repr == Repr::C {
+            let first: Vec<&str> = rec.fields.iter().take(2).map(|f| f.name.as_str()).collect();
+            if first != ["kind", "version"] {
+                fail(
+                    "does not start with `kind` and `version`: stored bytes must say what they are"
+                        .into(),
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn last_name(ty: &syn::Type) -> String {
+    match ty {
+        syn::Type::Path(p) => p
+            .path
+            .segments
+            .last()
+            .map(|s| s.ident.to_string())
+            .unwrap_or_default(),
+        _ => String::new(),
+    }
 }
 
 /// Events in through a `&mut self` method, effects out through a method the

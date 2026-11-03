@@ -86,14 +86,10 @@ impl Line<Building> {
 }
 
 impl Line<Complete> {
-    /// The line as plain old data, for the host.
+    /// The line as a record, for the host to store or send.
     #[must_use]
     pub const fn record(&self) -> LineRecord {
-        LineRecord {
-            start: self.start,
-            len: self.len,
-            words: self.words,
-        }
+        LineRecord::new(self.start, self.len, self.words)
     }
 }
 
@@ -114,8 +110,8 @@ mod tests {
             assert_eq!(l.push(c), Pushed::Taken);
         }
         let r = l.complete().record();
-        assert_eq!(r.words.get(), 2);
-        assert_eq!(r.len.get(), 5);
+        assert_eq!(r.words().get(), 2);
+        assert_eq!(r.length().get(), 5);
     }
 
     #[test]
@@ -123,6 +119,6 @@ mod tests {
         let mut l = Line::starting_at(BytePos::ZERO);
         l.len = ByteLen(u32::MAX);
         assert_eq!(l.push(ByteClass::Other), Pushed::Refused);
-        assert_eq!(l.complete().record().len.get(), u32::MAX);
+        assert_eq!(l.complete().record().length().get(), u32::MAX);
     }
 }

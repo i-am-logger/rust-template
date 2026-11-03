@@ -19,7 +19,7 @@
 | 1 | Type system | Every quantity is a type; no raw primitive in a domain or core public API outside a named seam; no `bool` parameter or field; illegal programs do not compile | `cargo xtask budgets`; trybuild cases with passing twins |
 | 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O; effects do not depend on how input was split | `cargo xtask arch`; clippy bans; the `chunk_invariance_*` property |
 | 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on; features are additive | `cargo xtask layers`; `cargo hack --each-feature` |
-| 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak | clippy bans `Box::leak`/`mem::forget`; the allocation test |
+| 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak; a record whose bytes cross a boundary is `repr(C)`, little-endian, private, size-pinned, and starts with its kind and version | clippy bans `Box::leak`/`mem::forget`; the allocation test; `cargo xtask arch` on every type deriving `IntoBytes` |
 | 5 | `no_std` | Domain and core build with no std at all | `cargo xtask arch`; the `bare` check |
 | 6 | No `unsafe` | Forbidden workspace-wide; the only escape is a declared quarantine crate, which keeps every other workspace lint | the `forbid` lint; `cargo xtask arch` |
 

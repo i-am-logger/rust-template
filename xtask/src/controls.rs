@@ -132,8 +132,8 @@ fn shape_cases(t: &Targets) -> Vec<Case> {
             name: "a core that does not expose Event",
             edits: vec![Edit::Replace(
                 cd.join("src/lib.rs"),
-                "{Effect, Elapsed, Event, ".into(),
-                "{Effect, Elapsed, ".into(),
+                "Effect, Elapsed, Event, ".into(),
+                "Effect, Elapsed, ".into(),
             )],
             cmd: cmd("cargo xtask arch"),
             reason: "does not expose `Event`".into(),
@@ -178,6 +178,51 @@ fn shape_cases(t: &Targets) -> Vec<Case> {
             cmd: cmd("cargo xtask arch"),
             reason: "`extern crate std` in a pure crate".into(),
         },
+    ]
+}
+
+/// Pillar 4 at the boundary: a record planted in the domain, wrong in one way
+/// each.
+fn record_cases(t: &Targets) -> Vec<Case> {
+    let dd = &t.domain.1;
+    let derive = "#[derive(zerocopy::FromBytes, zerocopy::IntoBytes, zerocopy::Immutable, zerocopy::KnownLayout)]\n#[repr(C)]\n";
+    let sized = "const _: () = assert!(core::mem::size_of::<PlantedRecord>() == 2);\n";
+    let plant = |name: &'static str, text: String, reason: &str| Case {
+        name,
+        edits: vec![app(dd, "src/lib.rs", &text)],
+        cmd: cmd("cargo xtask arch"),
+        reason: reason.into(),
+    };
+    vec![
+        plant(
+            "a record with no size assert",
+            format!("\n{derive}pub struct PlantedRecord {{ kind: u8, version: u8 }}\n"),
+            "has no size assert",
+        ),
+        plant(
+            "a record with a native-endian field",
+            format!(
+                "\n{derive}pub struct PlantedRecord {{ kind: u8, version: u8, n: u32 }}\n{sized}"
+            ),
+            "native-endian",
+        ),
+        plant(
+            "a record that can hold an invalid enum",
+            format!(
+                "\n#[derive(zerocopy::TryFromBytes, zerocopy::IntoBytes, zerocopy::Immutable, zerocopy::KnownLayout)]\n#[repr(C)]\npub struct PlantedRecord {{ kind: u8, version: u8 }}\n{sized}"
+            ),
+            "does not derive `FromBytes`",
+        ),
+        plant(
+            "a record that does not say what it is",
+            format!("\n{derive}pub struct PlantedRecord {{ _pad: [u8; 2] }}\n{sized}"),
+            "does not start with `kind` and `version`",
+        ),
+        plant(
+            "a record with a public field",
+            format!("\n{derive}pub struct PlantedRecord {{ pub kind: u8, version: u8 }}\n{sized}"),
+            "has a public field `kind`",
+        ),
     ]
 }
 
@@ -600,6 +645,7 @@ pub(crate) fn run() -> Result<ExitCode> {
         arch_cases(&t),
         shape_cases(&t),
         quarantine_cases(&t),
+        record_cases(&t),
         docs_cases(&t),
         sources_cases(),
         snippet_cases(),

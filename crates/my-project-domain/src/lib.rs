@@ -15,9 +15,11 @@
 //! * **Two-state enums, never `bool`.** [`Pushed`] says what happened.
 //! * **The vocabulary is closed.** Input is an [`Event`], output an
 //!   [`Effect`]; both are enums whose payloads are already-narrowed types.
-//! * **Zero-copy layouts.** [`LineRecord`] is plain old data: `zerocopy`
-//!   derives let a host write it to a pipe, a file or shared memory as bytes,
-//!   with no `unsafe` here or there.
+//! * **Records at the boundary.** [`LineRecord`] is what a host stores or
+//!   sends: `repr(C)`, every multi-byte field little-endian, its kind and
+//!   version first and read back through checked accessors, its size pinned.
+//!   `zerocopy` derives let a host write it to a pipe, a file or shared
+//!   memory as bytes and read it back, with no `unsafe` here or there.
 //!
 //! `no_std`, `forbid(unsafe_code)`, and no dependency but `zerocopy`
 //! (`layers.toml`).
@@ -31,7 +33,7 @@ mod quantity;
 mod wire;
 
 pub use class::ByteClass;
-pub use event::{Effect, Event, LineRecord};
+pub use event::{Effect, Event, LineRecord, LineVersion, RecordKind};
 pub use line::{Building, Complete, Line, Pushed};
 pub use quantity::{ByteLen, BytePos, Elapsed, Millis, ReadLen, Tally, WordCount};
 pub use wire::Wire;

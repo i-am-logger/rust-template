@@ -22,4 +22,6 @@ pub use effects::Effects;
 pub use machine::{Machine, Refusals};
 
 /// The vocabulary, re-exported once so a host depends on one crate.
-pub use my_project_domain::{Effect, Elapsed, Event, LineRecord, Millis, Tally, Wire};
+pub use my_project_domain::{
+    Effect, Elapsed, Event, LineRecord, LineVersion, Millis, RecordKind, Tally, Wire,
+};

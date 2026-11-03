@@ -110,7 +110,13 @@ fn drain(machine: &mut Machine<EFFECTS>, out: &mut impl Write) -> Result<(), Err
     for e in machine.effects() {
         match e {
             Effect::Line(l) => {
-                writeln!(out, "{}\t{}\t{}", l.start.get(), l.len.get(), l.words.get())
+                writeln!(
+                    out,
+                    "{}\t{}\t{}",
+                    l.start().get(),
+                    l.length().get(),
+                    l.words().get()
+                )
             }
             Effect::Idle(at) => writeln!(out, "idle\t{at:?}"),
         }

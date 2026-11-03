@@ -65,7 +65,7 @@ fn model(input: &[u8]) -> Vec<(u64, u32, u32)> {
 
 fn triples(v: &[LineRecord]) -> Vec<(u64, u32, u32)> {
     v.iter()
-        .map(|l| (l.start.get(), l.len.get(), l.words.get()))
+        .map(|l| (l.start().get(), l.length().get(), l.words().get()))
         .collect()
 }
 

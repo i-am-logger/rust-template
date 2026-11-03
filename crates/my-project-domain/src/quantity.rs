@@ -8,12 +8,8 @@
 //! as their range (`u32` for a line length); `cargo xtask budgets` counts the
 //! seams so a new one is a reviewed change.
 
-use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
-
 /// An absolute position in the input stream, in bytes from its start.
-#[derive(
-    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, FromBytes, IntoBytes, Immutable, KnownLayout,
-)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct BytePos(pub(crate) u64);
 
@@ -60,9 +56,7 @@ impl ReadLen {
 /// The length of a line, in bytes, newline excluded. Stored as `u32`: a line
 /// longer than 4 GiB is refused and counted ([`crate::Pushed::Refused`]), never
 /// wrapped.
-#[derive(
-    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, FromBytes, IntoBytes, Immutable, KnownLayout,
-)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct ByteLen(pub(crate) u32);
 
@@ -87,9 +81,7 @@ impl ByteLen {
 }
 
 /// How many words a line holds. Saturates, and says so in its name.
-#[derive(
-    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, FromBytes, IntoBytes, Immutable, KnownLayout,
-)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct WordCount(pub(crate) u32);
 
