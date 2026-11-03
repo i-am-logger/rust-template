@@ -26,8 +26,8 @@ its own that says why.
    (`crates/my-project-core/tests/alloc.rs`);
    no `Box::leak`/`mem::forget` -- own, don't leak.
 5. **no_std.** Domain and core build for bare-metal targets (`bare`).
-6. **No unsafe.** `unsafe_code` is forbidden workspace-wide; the only escape
-   is a declared quarantine crate.
+6. **No unsafe.** `unsafe_code` is forbidden in all crates, no
+   exception; audited crates wrap what needs it.
 
 ## How to change things
 

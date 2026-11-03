@@ -1,7 +1,8 @@
 # Security Policy
 
 <!-- TEMPLATE: replace this paragraph with the security-relevant surface of the
-     project instantiated from this template — where `unsafe` lives, what
+     project instantiated from this template — which audited crates wrap the
+     unsafe it relies on (none of its own crates may hold any), what
      untrusted input it parses, what it talks to over a network. A generic
      "report vulnerabilities" page tells a reporter nothing about what is
      actually worth reporting. -->
