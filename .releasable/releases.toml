@@ -1,0 +1,385 @@
+# Written by releasable from the release tags. Not edited by hand.
+
+schema = "radicle-release.releases"
+schema-version = 2
+
+[[release]]
+tag = "v0.10.26-beta"
+version = "0.10.26-beta"
+date = "2026-11-03"
+previous-tag = "v0.9.26-beta"
+
+[[release.change]]
+commit = "8fa69c1fbba7dbf42fc45ef3d76434bd33596575"
+type = "feat"
+scope = "docs"
+breaking = false
+subject = "every public item of domain and core shows a running example that asserts what its doc says, and every domain type cites what it models"
+
+[[release.change]]
+commit = "e18d8d4ed68c99c71fede2220a52ef488ff66768"
+type = "wip"
+scope = "docs"
+breaking = false
+subject = "every domain type cites the source it models, and every domain public item runs an example that asserts its claim"
+
+[[release]]
+tag = "v0.9.26-beta"
+version = "0.9.26-beta"
+date = "2026-11-03"
+previous-tag = "v0.9.25-beta"
+
+[[release.change]]
+commit = "448332f0a54b568dbc4756eb75b8b1686f0083cb"
+type = "fix"
+scope = "lints"
+breaking = false
+subject = "every public item must be documented, and a broken, private or unreadable doc link or code block fails the build"
+
+[[release]]
+tag = "v0.9.25-beta"
+version = "0.9.25-beta"
+date = "2026-11-03"
+previous-tag = "v0.9.24-beta"
+
+[[release.change]]
+commit = "ebc6fb8103df0881b2913939045a70eb7317bbbe"
+type = "docs"
+scope = "pillars"
+breaking = false
+subject = "no crate may hold unsafe code, with no exception; what needs it is reached through an audited crate that wraps it safely"
+
+[[release]]
+tag = "v0.9.24-beta"
+version = "0.9.24-beta"
+date = "2026-11-03"
+previous-tag = "v0.8.24-beta"
+
+[[release.change]]
+commit = "2f44373f987e6ca0d97d2e8abfc9346c6be312e5"
+type = "feat"
+scope = "docs"
+breaking = false
+subject = "domain and core open with a runnable example, a core example runs with the tests, and private docs are checked too"
+
+[[release]]
+tag = "v0.8.24-beta"
+version = "0.8.24-beta"
+date = "2026-11-03"
+previous-tag = "v0.8.23-beta"
+
+[[release.change]]
+commit = "47948ddd0cd14407f156a2f2df59ef7487d5b635"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the whole-tree checks are on = \"tree\", so the unit check is the one test runner releasable reads"
+
+[[release]]
+tag = "v0.8.23-beta"
+version = "0.8.23-beta"
+date = "2026-11-03"
+previous-tag = "v0.8.22-beta"
+
+[[release.change]]
+commit = "5592a7a8281665260b2137a015f5f9747746c632"
+type = "fix"
+scope = "lints"
+breaking = false
+subject = "the workspace denies multiple_unsafe_ops_per_block, so a quarantine crate can state the same lints and differ only in unsafe_code"
+
+[[release]]
+tag = "v0.8.22-beta"
+version = "0.8.22-beta"
+date = "2026-11-03"
+previous-tag = "v0.7.22-beta"
+
+[[release.change]]
+commit = "a1acd5dd35ec9a41fa61fd91a478a41811f80fa1"
+type = "feat"
+scope = "pillars"
+breaking = false
+subject = "arch holds the event-driven core's shape, every record that crosses a boundary, and a quarantine crate's lints, and an adopting workspace lists what it cannot meet yet"
+
+[[release.change]]
+commit = "975b8d4faca775d90c8cc32f6ebba1c7aab17c8c"
+type = "wip"
+scope = "pillars"
+breaking = false
+subject = "a record whose bytes cross a boundary is repr(C), little-endian, private, size-pinned, and says its kind and version"
+
+[[release.change]]
+commit = "326bd1f1941f8225153d3d13cb2e537ea0eaffa7"
+type = "wip"
+scope = "pillars"
+breaking = false
+subject = "a quarantine crate keeps every workspace lint but unsafe_code"
+
+[[release.change]]
+commit = "8d7ffe58b6cd74b4682b784e4400109fa8bb1997"
+type = "wip"
+scope = "pillars"
+breaking = false
+subject = "arch checks the event-driven core's shape, that domain and core crates exist, that std stays out of them, and that the chunk-invariance test is a property"
+
+[[release]]
+tag = "v0.7.22-beta"
+version = "0.7.22-beta"
+date = "2026-11-03"
+previous-tag = "v0.7.21-beta"
+
+[[release.change]]
+commit = "618a975d58946b1f8cce29b789a99f42f2b3f3d1"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.21.38-beta, whose dashboard at 127.0.0.1:7842 is the new development page"
+
+[[release]]
+tag = "v0.7.21-beta"
+version = "0.7.21-beta"
+date = "2026-11-03"
+
+[[release.change]]
+commit = "b2641384bdf083c9651af616156287d10c6eabc8"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.19.36-beta, which counts a pre-release from the commits it folds"
+
+[[release.change]]
+commit = "50bb0e2c77434d60720985fc605ce316288caa35"
+type = "fix"
+scope = "mutants"
+breaking = false
+subject = "a mutant counts as caught only after every test passes in a copy of the tracked tree"
+
+[[release.change]]
+commit = "1aa662a0926c5f18401d3092bdb80eed7b16cbc2"
+type = "docs"
+scope = "release"
+breaking = false
+subject = "a pre-release is named X.Y.Z-beta within the last final's major and X.Y.Z-beta.N toward a new one, and a wip commit makes none"
+
+[[release.change]]
+commit = "ec992b03aa2829bb673d1bed75daecec0a484b28"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.31, which upgrades a running watch in place and names pre-releases by the next major"
+
+[[release.change]]
+commit = "5eb16b6d480fc72db6720b875e27901fcdbe0a84"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.27, which follows dev-shell changes in place and checks pre-releases in a worktree of its own"
+
+[[release.change]]
+commit = "b6a9c9bc745adfe23a57509e96d842c19dc89dd8"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "the allocation test honours --skip, as libtest does"
+
+[[release.change]]
+commit = "455d3c97e9bb5018fcdf306e9e5e440d73a00590"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "the allocation test runs alone on its main thread, so libtest's own allocations never count against the hot path"
+
+[[release.change]]
+commit = "61c5850478adf8d1361e6c0e78a5a3ff15cfcb96"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "one controls run at a time per checkout, so the watch's run and one by hand never break each other"
+
+[[release.change]]
+commit = "68c26ca91d4354fb538c50670050fb41ca662abc"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the docs gate finds a named path or link only where git tracks it or would add it, so a checkout and a clean clone get one verdict"
+
+[[release.change]]
+commit = "e29149e088cbf0a2781df84d8fe108c9a0776042"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch's dashboard serves its page at http://127.0.0.1:7842/, on releasable v1.0.0-beta.25"
+
+[[release.change]]
+commit = "3742ac5fdc0b723ed21ebcf73fd05817e50239cb"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "a failing allocation test saves its heap profile under target/, not beside the source"
+
+[[release.change]]
+commit = "bff3d6232be084c66b57ae81df0753eec2328116"
+type = "fix"
+scope = "test"
+breaking = false
+subject = "the illegal programs and their twins build in one trybuild test, so a pass twin never compiles its illegal twin's source"
+
+[[release.change]]
+commit = "34b2cdc1ff67a59ad297bd1a28ab363e878a6d38"
+type = "fix"
+scope = "mutants"
+breaking = false
+subject = "a mutation run copies only the tracked tree, and builds it on disk rather than in /tmp"
+
+[[release.change]]
+commit = "3da4872f2d7d0b6058cb53802668d945837e7d90"
+type = "perf"
+scope = "qa"
+breaking = false
+subject = "a change rebuilds for the unit check in about 0.3 s rather than 5 s, with no LTO in the qa profile"
+
+[[release.change]]
+commit = "255c88da6ff22f4162eaa7894490a8407ef357a8"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the watch runs releasable v1.0.0-beta.20, which never stores a result from a run whose inputs were written, and prints each check's verdict"
+
+[[release.change]]
+commit = "ab4e1bdcb851870e6ae1c32cba33c0267eac614e"
+type = "fix"
+scope = "toolchain"
+breaking = false
+subject = "every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml"
+
+[[release.change]]
+commit = "00b17f8c1907ed9ea3c1867c2c830d79e3c5382f"
+type = "fix"
+scope = "xtask"
+breaking = false
+subject = "the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged"
+
+[[release.change]]
+commit = "6da594f4da7c5b093981ddd76ba8238ce7950fc6"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it"
+
+[[release.change]]
+commit = "0a385595358d74396f2393535bf6c66c4c0b9366"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes"
+
+[[release.change]]
+commit = "4a5c7fdc7510c0f18c3310b72697fd4da1230dcc"
+type = "fix"
+scope = "devshell"
+breaking = false
+subject = "the dev shell builds again, on releasable v1.0.0-beta.12"
+
+[[release.change]]
+commit = "4aa2daf992d4819dcea024c9d31778bc5a407dad"
+type = "fix"
+scope = "claude"
+breaking = false
+subject = "the rust-pillars plugin comes from the local checkout, not GitHub"
+
+[[release.change]]
+commit = "6ca29d116961d3f74d15b215b6a54fa899a3cf2d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "radicle-release replaces release-plz and GitHub Actions"
+
+[[release.change]]
+commit = "9c56ea77e7604ecb47d65b03aaaeb1729669694c"
+type = "feat"
+scope = "devshell"
+breaking = false
+subject = "commits go through dev-commit, and entering the shell changes no file"
+
+[[release.change]]
+commit = "23e4359df91ebda7c7dde5f318551b0975491393"
+type = "fix"
+scope = "ci"
+breaking = false
+subject = "a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true"
+
+[[release.change]]
+commit = "3f437e080b6eed3c0f51cf38bfc297beeefc98f7"
+type = "feat"
+breaking = true
+subject = "rebuild the template around six enforced pillars (#4)"
+
+[[release.change]]
+commit = "c7edeb66d8f67ae2e6d9846270a9b1dd36ed9a12"
+type = "ci"
+scope = "cache"
+breaking = false
+subject = "CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges"
+
+[[release.change]]
+commit = "34b06fbfc16137eb64d11d4823d46a086585b4b2"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides"
+
+[[release.change]]
+commit = "395ea1c2a1000791e5fbcabbba7efc49539b4a3d"
+type = "feat"
+scope = "ci"
+breaking = false
+subject = "CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io"
+
+[[release.change]]
+commit = "d8a47c421e0bd2c7eb6ca732e90d4a5eed3dc7ff"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip CI on release-please merge commits, revert SKIP hack"
+
+[[release.change]]
+commit = "e0d7b6cab1cc1bf99a2084a2ab4e202c11a8948e"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "skip git hooks during devenv test (CI)"
+
+[[release.change]]
+commit = "9e9e1608eba6da93186a94a87b9e0a5876e0d2b4"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add dev-ci, RUSTFLAGS -D warnings, codecov in CI"
+
+[[release.change]]
+commit = "31b33b99f1bb7eae16c0028eb6792def017d219d"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "nix badge before rust"
+
+[[release.change]]
+commit = "5e47ecb1bf0c924d8a7135288fa51a140efd4b80"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add codecov, concurrency cancel, multi-row badges"
+
+[[release.change]]
+commit = "8f0e5ebe1bdd270ecf86c94de26012539db761ce"
+type = "wip"
+scope = "ci"
+breaking = false
+subject = "add crates.io publish pipeline and release-please config"
+
+[[release.change]]
+commit = "e4c0eb0d4a6730e2d0ae80515e5823489796be06"
+type = "feat"
+scope = "template"
+breaking = false
+subject = "a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job"
