@@ -12,6 +12,7 @@ mod budgets;
 mod controls;
 mod coverage;
 mod docs;
+mod fresh;
 mod init;
 mod layers;
 mod measure;
@@ -39,6 +40,8 @@ cargo xtask <gate>
   all       every gate above, in that order
   controls  plant one violation per gate in a scratch copy; each gate must
             fail, and for the planted reason (slow: it rebuilds per case)
+  fresh-tests  the workspace's tests in a copy of the files git tracks or
+            would add: run before cargo-mutants, whose copies test the same
   bench     --arm name=<binary> ... [--aa] [--rounds N] [--floor-ms F]
             [--stdin FILE] [--cold DIR] [-- args]: timed launches, A/A, verdicts
   arms      <rev> <rev> [--bin NAME]: build both at one path, compare code
@@ -73,6 +76,7 @@ fn main() -> ExitCode {
         ]),
         "crates" => crates(&args),
         "controls" => controls::run(),
+        "fresh-tests" => fresh::run(),
         "init" => init::run(&args),
         "bench" => project(|root, name| {
             measure::bench(

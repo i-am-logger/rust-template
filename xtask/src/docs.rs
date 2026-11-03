@@ -15,13 +15,12 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use serde::Deserialize;
 
 use crate::report::Report;
-use crate::workspace::{Workspace, files_under, read_toml};
+use crate::workspace::{Workspace, files_under, git_files, read_toml};
 
 const GATE: &str = "docs";
 
@@ -136,36 +135,8 @@ pub(crate) fn run(ws: &Workspace, r: &mut Report) -> Result<()> {
 /// add: `git ls-files` of the cached and the untracked, not ignored, files,
 /// less those deleted from the working tree, and every folder above one.
 fn present(root: &Path) -> Result<BTreeSet<PathBuf>> {
-    let list = |extra: &[&str]| -> Result<Vec<PathBuf>> {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(["ls-files", "-z"])
-            .args(extra)
-            .output()
-            .context("running git ls-files")?;
-        ensure!(
-            out.status.success(),
-            "git ls-files in {}: {}",
-            root.display(),
-            String::from_utf8_lossy(&out.stderr).trim()
-        );
-        out.stdout
-            .split(|b| *b == 0)
-            .filter(|f| !f.is_empty())
-            .map(|f| {
-                std::str::from_utf8(f)
-                    .map(PathBuf::from)
-                    .context("a path git lists is not UTF-8")
-            })
-            .collect()
-    };
-    let deleted: BTreeSet<PathBuf> = list(&["--deleted"])?.into_iter().collect();
     let mut present = BTreeSet::new();
-    for file in list(&["--cached", "--others", "--exclude-standard"])? {
-        if deleted.contains(&file) {
-            continue;
-        }
+    for file in git_files(root)? {
         for p in file.ancestors().filter(|p| !p.as_os_str().is_empty()) {
             present.insert(p.to_path_buf());
         }
@@ -274,6 +245,7 @@ fn control() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
 
     #[test]
     fn links_skip_urls_and_anchors() {

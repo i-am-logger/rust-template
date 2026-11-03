@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 
 /// What a crate is for. The role decides which gates apply.
@@ -201,6 +201,57 @@ pub(crate) fn files_under(dir: &Path, exts: &[&str]) -> Result<Vec<PathBuf>> {
     }
     out.sort();
     Ok(out)
+}
+
+/// The files a clean clone of the commit would hold, with those git would add:
+/// `git ls-files` of the cached and the untracked, not ignored, files, less
+/// those deleted from the working tree. Paths are relative to `root`.
+pub(crate) fn git_files(root: &Path) -> Result<Vec<PathBuf>> {
+    let list = |extra: &[&str]| -> Result<Vec<PathBuf>> {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(["ls-files", "-z"])
+            .args(extra)
+            .output()
+            .context("running git ls-files")?;
+        ensure!(
+            out.status.success(),
+            "git ls-files in {}: {}",
+            root.display(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+        out.stdout
+            .split(|b| *b == 0)
+            .filter(|f| !f.is_empty())
+            .map(|f| {
+                std::str::from_utf8(f)
+                    .map(PathBuf::from)
+                    .context("a path git lists is not UTF-8")
+            })
+            .collect()
+    };
+    let deleted: std::collections::BTreeSet<PathBuf> = list(&["--deleted"])?.into_iter().collect();
+    Ok(list(&["--cached", "--others", "--exclude-standard"])?
+        .into_iter()
+        .filter(|f| !deleted.contains(f))
+        .collect())
+}
+
+/// An exclusive lock on `dir/lock`, held until the returned file is dropped,
+/// for a command that works in a fixed folder under `dir` and builds in a
+/// target folder there: one run at a time per checkout. Two at once delete
+/// each other's copy, and since their copies share relative paths a crate one
+/// run built counts as fresh in the other. The kernel releases the lock when
+/// the run ends, however it ends; a second run says so and waits.
+pub(crate) fn exclusive(dir: &Path, what: &str) -> Result<fs::File> {
+    fs::create_dir_all(dir)?;
+    let lock = fs::File::create(dir.join("lock"))?;
+    if lock.try_lock().is_err() {
+        eprintln!("waiting for another `{what}` in this checkout");
+        lock.lock()?;
+    }
+    Ok(lock)
 }
 
 pub(crate) fn read_toml<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {

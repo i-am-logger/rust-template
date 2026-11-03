@@ -220,7 +220,10 @@ command = "cargo deny --log-level error check licenses bans sources"
 # merge base is an error, not a pass: a check that cannot see the diff has
 # checked nothing. cargo-mutants builds each mutant in a copy of the tree under
 # $TMPDIR, put on disk here: /tmp is often a RAM disk, and a copy with its build
-# is about a gigabyte per job.
+# is about a gigabyte per job. Each mutant runs the whole workspace's tests in
+# that copy while the baseline runs only those of the mutated crates, so
+# fresh-tests runs them all in such a copy first: a test that fails there for a
+# reason outside the code would otherwise count as catching every mutant.
 [[watch.check]]
 name = "mutants-diff"
 on = "workspace"
@@ -240,6 +243,7 @@ if [ ! -s target/mutants.diff ]; then
 fi
 export TMPDIR="${XDG_CACHE_HOME:-$HOME/.cache}/cargo-mutants"
 mkdir -p "$TMPDIR" || exit 1
+cargo xtask fresh-tests || exit 1
 crates=$(cargo xtask crates --role domain,core) || exit 1
 # shellcheck disable=SC2086 # one word per -p argument
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo mutants $crates --in-diff target/mutants.diff
