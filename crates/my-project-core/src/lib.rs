@@ -10,6 +10,22 @@
 //! not depend on how the host split it into reads; `tests/chunk_invariance.rs`
 //! holds that as a property.
 //!
+//! ```rust
+//! use my_project_core::{Effect, Elapsed, Event, Machine, Wire};
+//!
+//! // The host hands the machine events and polls what it owes.
+//! let mut machine: Machine<8> = Machine::new(Elapsed::threshold_ms(1_000));
+//! machine.handle(Event::Bytes(Wire::of(b"one two\nthree\n")));
+//! machine.handle(Event::End);
+//! let lines = machine
+//!     .effects()
+//!     .iter()
+//!     .filter(|e| matches!(e, Effect::Line(_)))
+//!     .count();
+//! assert_eq!(lines, 2);
+//! machine.clear_effects();
+//! ```
+//!
 //! `no_std`, `forbid(unsafe_code)`, and no dependency but the domain
 //! (`layers.toml`).
 

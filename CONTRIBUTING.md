@@ -32,6 +32,16 @@ changes, a dashboard at http://127.0.0.1:7842, and the pre-releases (below).
 anywhere else.** A check that lives in a second place is one that can drift
 from the first.
 
+## Examples
+
+Each crate keeps its examples in `examples/`, where cargo finds them, and every
+check that builds all targets builds them. An example that needs no input or
+device also runs: it is declared in its crate's `Cargo.toml` as
+`[[example]]` with `test = true` and holds a `#[test]` that checks what it
+computes, so the unit check runs it with the other tests. Domain and core
+crates also open their crate docs with a runnable example of their use, which
+the doctests check runs.
+
 ## Branches
 
 All work lands on one shared `development` branch; there are no feature or

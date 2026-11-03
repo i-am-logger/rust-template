@@ -2,7 +2,7 @@
 //!
 //! A `const fn` fills a 256-entry `static`: it lives in read-only data, needs
 //! no initialiser at startup, and a classification is one load. The readable
-//! definition ([`reference`]) exists only for the generator and the test,
+//! definition ([`reference()`]) exists only for the generator and the test,
 //! which checks every one of the 256 inputs against it.
 
 /// What a byte means to a line counter.

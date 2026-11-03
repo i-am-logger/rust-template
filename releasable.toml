@@ -172,7 +172,7 @@ command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo test --workspace --all-f
 [[watch.check]]
 name = "doc"
 on = "workspace"
-command = "RUSTDOCFLAGS='-D warnings' cargo doc --quiet --workspace --no-deps"
+command = "RUSTDOCFLAGS='-D warnings' cargo doc --quiet --workspace --no-deps --document-private-items"
 
 # Domain and core build for targets that have no std at all, with every
 # default feature off: a `use std` anywhere fails here at link. The crate list

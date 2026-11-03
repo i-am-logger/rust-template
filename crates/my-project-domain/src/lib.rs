@@ -21,6 +21,19 @@
 //!   `zerocopy` derives let a host write it to a pipe, a file or shared
 //!   memory as bytes and read it back, with no `unsafe` here or there.
 //!
+//! ```rust
+//! use my_project_domain::{BytePos, Line, Pushed, Wire};
+//!
+//! // A line takes a read's byte classes, then completes into the record a
+//! // host stores or sends.
+//! let mut line = Line::starting_at(BytePos::ZERO);
+//! for class in Wire::of(b"one two").classes() {
+//!     assert_eq!(line.push(class), Pushed::Taken);
+//! }
+//! let record = line.complete().record();
+//! assert_eq!((record.length().get(), record.words().get()), (7, 2));
+//! ```
+//!
 //! `no_std`, `forbid(unsafe_code)`, and no dependency but `zerocopy`
 //! (`layers.toml`).
 

@@ -25,5 +25,11 @@ dhat.workspace = true
 name = "alloc"
 harness = false
 
+# Runs with the tests: an example that needs no input is checked, not only
+# built (CONTRIBUTING.md, "Examples").
+[[example]]
+name = "count_lines"
+test = true
+
 [lints]
 workspace = true
