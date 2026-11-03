@@ -69,6 +69,17 @@ missing_debug_implementations = "deny"
 unreachable_pub = "deny"
 # Unused code is a build failure.
 unused = { level = "deny", priority = -1 }
+# Every public item says what it is.
+missing_docs = "deny"
+
+# Docs are checked like code: a link that resolves to nothing or to a private
+# item, a code block rustdoc cannot read, or a bare URL fails `cargo doc`.
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+invalid_codeblock_attributes = "deny"
+invalid_rust_codeblocks = "deny"
+bare_urls = "deny"
 
 [workspace.lints.clippy]
 # Groups take a lower priority so the single lints below override them;
