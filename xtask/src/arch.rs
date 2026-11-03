@@ -2,7 +2,9 @@
 //!
 //! * every member has a role, and every role-holder is a member;
 //! * every crate but a quarantine crate inherits the workspace lints, which
-//!   `forbid` unsafe code (pillar 6);
+//!   `forbid` unsafe code; a quarantine crate states them itself, the same
+//!   lints at the same levels but `unsafe_code`, since Cargo cannot inherit
+//!   them and change one (pillar 6);
 //! * domain and core are `#![no_std]`, keep `alloc`/`std` out of `default`,
 //!   and carry a crate-local `clippy.toml` with every workspace ban plus the
 //!   sans-IO ones (pillars 2, 4, 5);
@@ -124,7 +126,53 @@ fn lints(ws: &Workspace, r: &mut Report, name: &str, manifest: &Path, role: Role
             "{name} must set `[lints] workspace = true`: only a quarantine crate may differ from the workspace lints (pillar 6)"
         ));
     }
+    if role == Role::Quarantine {
+        let root: toml::Table = toml::from_str(&fs::read_to_string(ws.root.join("Cargo.toml"))?)?;
+        let want = root.get("workspace").and_then(|w| w.get("lints"));
+        for diff in quarantine_lints(want, doc.get("lints")) {
+            r.fail(
+                GATE,
+                ws.rel(manifest).to_string(),
+                format!("{name}, a quarantine crate, {diff}: it keeps every workspace lint but `unsafe_code` (pillar 6)"),
+            );
+        }
+    }
     Ok(())
+}
+
+/// How a quarantine crate's `[lints]` differ from the workspace's, ignoring
+/// `rust.unsafe_code`, as one sentence each.
+fn quarantine_lints(want: Option<&toml::Value>, have: Option<&toml::Value>) -> Vec<String> {
+    let mut out = Vec::new();
+    let table = |v: Option<&toml::Value>, group: &str| -> toml::Table {
+        let mut t = v
+            .and_then(|l| l.get(group))
+            .and_then(toml::Value::as_table)
+            .cloned()
+            .unwrap_or_default();
+        if group == "rust" {
+            t.remove("unsafe_code");
+        }
+        t
+    };
+    for group in ["rust", "clippy"] {
+        let (w, h) = (table(want, group), table(have, group));
+        for (lint, level) in &w {
+            match h.get(lint) {
+                None => out.push(format!("drops `{group}::{lint}`")),
+                Some(l) if l != level => out.push(format!(
+                    "sets `{group}::{lint}` to {l} where the workspace sets {level}"
+                )),
+                Some(_) => {}
+            }
+        }
+        for lint in h.keys().filter(|k| !w.contains_key(*k)) {
+            out.push(format!(
+                "adds `{group}::{lint}`, which the workspace does not set"
+            ));
+        }
+    }
+    out
 }
 
 fn has_no_std(src: &str) -> bool {
@@ -281,4 +329,32 @@ fn shape_of_core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Resu
         r.fail(GATE, name, "has no public method of `&self` or `&mut self` returning its `Effect`s on the type that takes the events: the host polls what the core owes, and the core never pushes (pillar 2)");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lints(text: &str) -> toml::Value {
+        toml::from_str::<toml::Table>(text).unwrap().into()
+    }
+
+    #[test]
+    fn a_quarantine_crate_keeps_every_lint_but_unsafe_code() {
+        let workspace = lints(
+            "[rust]\nunsafe_code = \"forbid\"\nunused = \"deny\"\n[clippy]\nundocumented_unsafe_blocks = \"deny\"\n",
+        );
+        let same = lints(
+            "[rust]\nunsafe_code = \"allow\"\nunused = \"deny\"\n[clippy]\nundocumented_unsafe_blocks = \"deny\"\n",
+        );
+        assert!(quarantine_lints(Some(&workspace), Some(&same)).is_empty());
+        let drifted = lints("[rust]\nunused = \"warn\"\nextra = \"allow\"\n[clippy]\n");
+        let found = quarantine_lints(Some(&workspace), Some(&drifted));
+        assert_eq!(
+            found.len(),
+            3,
+            "unused lowered, extra added, the clippy lint dropped: {found:?}"
+        );
+        assert_eq!(quarantine_lints(Some(&workspace), None).len(), 2);
+    }
 }

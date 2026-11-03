@@ -181,6 +181,29 @@ fn shape_cases(t: &Targets) -> Vec<Case> {
     ]
 }
 
+/// A quarantine crate that drops workspace lints along with `unsafe_code`: the
+/// bin, given that role, states only the one it may change.
+fn quarantine_cases(t: &Targets) -> Vec<Case> {
+    let (b, bd) = &t.bin;
+    vec![Case {
+        name: "a quarantine crate that drops workspace lints",
+        edits: vec![
+            Edit::Replace(
+                "layers.toml".into(),
+                format!("{b} = \"bin\""),
+                format!("{b} = \"quarantine\""),
+            ),
+            Edit::Replace(
+                bd.join("Cargo.toml"),
+                "[lints]\nworkspace = true".into(),
+                "[lints.rust]\nunsafe_code = \"allow\"".into(),
+            ),
+        ],
+        cmd: cmd("cargo xtask arch"),
+        reason: "a quarantine crate, drops".into(),
+    }]
+}
+
 fn arch_cases(t: &Targets) -> Vec<Case> {
     let (dd, (c, cd), (_, bd)) = (&t.domain.1, &t.core, &t.bin);
     vec![
@@ -576,6 +599,7 @@ pub(crate) fn run() -> Result<ExitCode> {
         budget_cases(&t),
         arch_cases(&t),
         shape_cases(&t),
+        quarantine_cases(&t),
         docs_cases(&t),
         sources_cases(),
         snippet_cases(),

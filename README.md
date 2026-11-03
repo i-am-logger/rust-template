@@ -21,7 +21,7 @@
 | 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on; features are additive | `cargo xtask layers`; `cargo hack --each-feature` |
 | 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak | clippy bans `Box::leak`/`mem::forget`; the allocation test |
 | 5 | `no_std` | Domain and core build with no std at all | `cargo xtask arch`; the `bare` check |
-| 6 | No `unsafe` | Forbidden workspace-wide; the only escape is a declared quarantine crate | the `forbid` lint; `cargo xtask arch` |
+| 6 | No `unsafe` | Forbidden workspace-wide; the only escape is a declared quarantine crate, which keeps every other workspace lint | the `forbid` lint; `cargo xtask arch` |
 
 Every gate runs a positive control first -- a fixture it knows is wrong --
 and fails if it does not find the fault, so a scanner that matches nothing
