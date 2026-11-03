@@ -6,9 +6,22 @@
 //! * domain and core are `#![no_std]`, keep `alloc`/`std` out of `default`,
 //!   and carry a crate-local `clippy.toml` with every workspace ban plus the
 //!   sans-IO ones (pillars 2, 4, 5);
-//! * core takes no callback in its public API, and has a `chunk_invariance_*`
-//!   test (pillar 2).
+//! * the workspace has a domain crate and a core crate;
+//! * domain and core hold no `extern crate std`, under any `cfg`: `alloc` may
+//!   be opt-in, std never, so no feature brings I/O in (pillars 2, 5);
+//! * core takes no callback in its public API, exposes `Event` and `Effect`,
+//!   takes events through a public `&mut self` method with an `Event`
+//!   parameter, and gives its effects through a public method of `&self` or
+//!   `&mut self` that returns them, so the host polls and the core never pushes
+//!   (pillar 2);
+//! * core has a `chunk_invariance_*` property: a test in a `proptest!` block
+//!   whose inputs include at least two generated ones, the input and how it
+//!   is split. A name check cannot tell a property from one fixed split; this
+//!   asks for the shape of one. The mutants-diff check is the second line
+//!   against a property that tests nothing: a mutant on a changed line that
+//!   no test kills fails it.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -16,6 +29,7 @@ use anyhow::{Context, Result};
 
 use crate::report::Report;
 use crate::scan::{self, Kind};
+use crate::shape::{self, Found};
 use crate::workspace::{Role, Workspace, files_under};
 
 const GATE: &str = "arch";
@@ -36,6 +50,21 @@ pub(crate) fn run(ws: &Workspace, r: &mut Report) -> Result<()> {
         }
         if role == Role::Core {
             core(ws, r, &m.name, m.dir())?;
+        }
+    }
+    for (role, what) in [
+        (Role::Domain, "the types every pillar holds"),
+        (Role::Core, "the event-driven machine"),
+    ] {
+        if !ws.members.iter().any(|m| ws.role(&m.name) == Some(role)) {
+            r.fail(
+                GATE,
+                "layers.toml",
+                format!(
+                    "no crate has role {}: the workspace has no home for {what} (pillars 1, 2, 5)",
+                    role.name()
+                ),
+            );
         }
     }
     r.checked(
@@ -127,6 +156,18 @@ fn pure(
             );
         }
     }
+    for file in files_under(&dir.join("src"), &["rs"])? {
+        let src = fs::read_to_string(&file)?;
+        for line in
+            shape::extern_std(&src).with_context(|| format!("parsing {}", file.display()))?
+        {
+            r.fail(
+                GATE,
+                format!("{}:{line}", ws.rel(&file)),
+                "`extern crate std` in a pure crate brings std's I/O back: `alloc` may be opt-in, std never (pillars 2, 5)",
+            );
+        }
+    }
     clippy_bans(ws, r, dir)
 }
 
@@ -192,12 +233,52 @@ fn core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Result<()> {
             );
         }
     }
-    let has_property = files_under(&dir.join("tests"), &["rs"])
-        .unwrap_or_default()
-        .iter()
-        .any(|f| fs::read_to_string(f).is_ok_and(|s| s.contains("fn chunk_invariance_")));
-    if !has_property {
-        r.fail(GATE, name, "needs a `chunk_invariance_*` test in tests/: effects must not depend on how input was split (pillar 2)");
+    shape_of_core(ws, r, name, dir)?;
+    let mut inputs = 0;
+    for f in files_under(&dir.join("tests"), &["rs"]).unwrap_or_default() {
+        let src = fs::read_to_string(&f)?;
+        inputs = inputs.max(
+            shape::invariance_inputs(&src).with_context(|| format!("parsing {}", f.display()))?,
+        );
+    }
+    if inputs < 2 {
+        r.fail(GATE, name, "needs a `chunk_invariance_*` property in tests/: a test in a `proptest!` block generating both the input and how it is split, whose effects must not depend on the split (pillar 2)");
+    }
+    Ok(())
+}
+
+/// Events in through a `&mut self` method, effects out through a method the
+/// host calls, both on types the crate root exposes as `Event` and `Effect`.
+fn shape_of_core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Result<()> {
+    let lib = dir.join("src/lib.rs");
+    let exposed = shape::exposed(&fs::read_to_string(&lib)?)
+        .with_context(|| format!("parsing {}", lib.display()))?;
+    for word in ["Event", "Effect"] {
+        if !exposed.contains(word) {
+            r.fail(
+                GATE,
+                ws.rel(&lib).to_string(),
+                format!("{name} does not expose `{word}` at its root: a core's whole vocabulary is events in and effects out (pillar 2)"),
+            );
+        }
+    }
+    let mut by_type: BTreeMap<String, shape::Ways> = BTreeMap::new();
+    for file in files_under(&dir.join("src"), &["rs"])? {
+        let found = shape::ways(&fs::read_to_string(&file)?)
+            .with_context(|| format!("parsing {}", file.display()))?;
+        for (ty, w) in found {
+            let entry = by_type.entry(ty).or_default();
+            *entry = entry.merge(w);
+        }
+    }
+    let entry = by_type.values().any(|w| w.entry == Found::Present);
+    let machine = by_type
+        .values()
+        .any(|w| w.entry == Found::Present && w.poll == Found::Present);
+    if !entry {
+        r.fail(GATE, name, "has no public `&mut self` method taking an `Event`: input reaches a core only as events (pillar 2)");
+    } else if !machine {
+        r.fail(GATE, name, "has no public method of `&self` or `&mut self` returning its `Effect`s on the type that takes the events: the host polls what the core owes, and the core never pushes (pillar 2)");
     }
     Ok(())
 }

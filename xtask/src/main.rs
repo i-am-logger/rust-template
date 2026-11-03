@@ -18,6 +18,7 @@ mod layers;
 mod measure;
 mod report;
 mod scan;
+mod shape;
 mod snippets;
 mod sources;
 mod tests_gate;

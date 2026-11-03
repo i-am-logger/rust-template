@@ -113,6 +113,74 @@ fn budget_cases(t: &Targets) -> Vec<Case> {
     ]
 }
 
+/// Pillar 2's shape: the property, the vocabulary, the way in and out, a core
+/// crate at all, and std kept out of it.
+fn shape_cases(t: &Targets) -> Vec<Case> {
+    let (c, cd) = &t.core;
+    vec![
+        Case {
+            name: "a chunk-invariance test that does not generate the split",
+            edits: vec![Edit::Replace(
+                cd.join("tests"),
+                "cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..8),".into(),
+                String::new(),
+            )],
+            cmd: cmd("cargo xtask arch"),
+            reason: "generating both the input and how it is split".into(),
+        },
+        Case {
+            name: "a core that does not expose Event",
+            edits: vec![Edit::Replace(
+                cd.join("src/lib.rs"),
+                "{Effect, Elapsed, Event, ".into(),
+                "{Effect, Elapsed, ".into(),
+            )],
+            cmd: cmd("cargo xtask arch"),
+            reason: "does not expose `Event`".into(),
+        },
+        Case {
+            name: "a core whose input is not an Event",
+            edits: vec![Edit::Replace(
+                cd.join("src"),
+                "pub fn handle(&mut self, event: Event<'_>)".into(),
+                "pub fn handle(&mut self, event: Wire<'_>)".into(),
+            )],
+            cmd: cmd("cargo xtask arch"),
+            reason: "taking an `Event`".into(),
+        },
+        Case {
+            name: "a core whose effects cannot be polled",
+            edits: vec![Edit::Replace(
+                cd.join("src"),
+                "pub fn effects(&self) -> &[Effect]".into(),
+                "pub fn effects(&self) -> usize".into(),
+            )],
+            cmd: cmd("cargo xtask arch"),
+            reason: "returning its `Effect`s".into(),
+        },
+        Case {
+            name: "a workspace with no core crate",
+            edits: vec![Edit::Replace(
+                "layers.toml".into(),
+                format!("{c} = \"core\""),
+                format!("{c} = \"adapter\""),
+            )],
+            cmd: cmd("cargo xtask arch"),
+            reason: "no crate has role core".into(),
+        },
+        Case {
+            name: "std brought into the core under a feature",
+            edits: vec![app(
+                cd,
+                "src/lib.rs",
+                "\n#[cfg(feature = \"alloc\")]\nextern crate std;\n",
+            )],
+            cmd: cmd("cargo xtask arch"),
+            reason: "`extern crate std` in a pure crate".into(),
+        },
+    ]
+}
+
 fn arch_cases(t: &Targets) -> Vec<Case> {
     let (dd, (c, cd), (_, bd)) = (&t.domain.1, &t.core, &t.bin);
     vec![
@@ -507,6 +575,7 @@ pub(crate) fn run() -> Result<ExitCode> {
     let cases: Vec<Case> = [
         budget_cases(&t),
         arch_cases(&t),
+        shape_cases(&t),
         docs_cases(&t),
         sources_cases(),
         snippet_cases(),
