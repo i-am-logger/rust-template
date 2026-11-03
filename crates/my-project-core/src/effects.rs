@@ -12,7 +12,15 @@ pub(crate) enum Queued {
     Dropped,
 }
 
-/// Up to `N` effects, in order. The host drains it between events.
+/// Up to `N` effects, in order. The host drains it between events; a
+/// machine's queue is read through [`crate::Machine::effects`].
+///
+/// ```rust
+/// use my_project_core::Effects;
+///
+/// let queue: Effects<4> = Effects::default();
+/// assert!(queue.as_slice().is_empty());
+/// ```
 #[derive(Clone, Debug)]
 pub struct Effects<const N: usize> {
     buf: [Effect; N],
@@ -30,7 +38,21 @@ const VACANT: Effect = Effect::Idle(Millis::ZERO);
 impl<const N: usize> Effects<N> {
     const NONZERO: () = assert!(N > 0, "an effect queue needs at least one slot");
 
-    /// An empty queue.
+    /// An empty queue. A queue of no slots does not compile.
+    ///
+    /// ```rust
+    /// use my_project_core::Effects;
+    ///
+    /// const QUEUE: Effects<2> = Effects::new();
+    /// assert_eq!(QUEUE.as_slice().len(), 0);
+    /// ```
+    ///
+    /// ```compile_fail,E0080
+    /// use my_project_core::Effects;
+    ///
+    /// let none: Effects<0> = Effects::new();
+    /// assert!(none.as_slice().is_empty());
+    /// ```
     #[must_use]
     pub const fn new() -> Self {
         let () = Self::NONZERO;
@@ -41,6 +63,14 @@ impl<const N: usize> Effects<N> {
     }
 
     /// The queued effects, oldest first. Borrowed: nothing is copied.
+    ///
+    /// ```rust
+    /// use my_project_core::{Effect, Effects};
+    ///
+    /// let queue: Effects<3> = Effects::new();
+    /// let queued: &[Effect] = queue.as_slice();
+    /// assert!(queued.is_empty(), "the slice stops at the length, not at N");
+    /// ```
     #[must_use]
     pub fn as_slice(&self) -> &[Effect] {
         &self.buf[..self.len.0]

@@ -11,6 +11,16 @@ use crate::effects::{Effects, Queued};
 
 /// What the machine refused, by kind. A refusal is always counted, never
 /// silent: the host reads these to know what it lost.
+///
+/// ```rust
+/// use my_project_core::{Elapsed, Event, Machine, Wire};
+///
+/// // One slot, two lines: the second line's effect is refused and counted.
+/// let mut machine: Machine<1> = Machine::new(Elapsed::threshold_ms(10));
+/// machine.handle(Event::Bytes(Wire::of(b"a\nb\n")));
+/// let refused = machine.refused();
+/// assert_eq!((refused.effects.get(), refused.bytes.get(), refused.after_end.get()), (1, 0, 0));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Refusals {
     /// Bytes beyond a line's maximum length.
@@ -29,6 +39,17 @@ impl Refusals {
     };
 
     /// Every refusal of every kind.
+    ///
+    /// ```rust
+    /// use my_project_core::{Elapsed, Event, Machine, Wire};
+    ///
+    /// let mut machine: Machine<1> = Machine::new(Elapsed::threshold_ms(10));
+    /// machine.handle(Event::Bytes(Wire::of(b"a\nb\n")));
+    /// machine.handle(Event::End);
+    /// machine.handle(Event::End);
+    /// // One effect found the queue full, one event came after the end.
+    /// assert_eq!(machine.refused().total().get(), 2);
+    /// ```
     #[must_use]
     pub const fn total(&self) -> Tally {
         self.bytes
@@ -60,6 +81,20 @@ enum Idle {
 
 /// Counts lines and words in a byte stream, and reports when the stream goes
 /// quiet. Holds at most `N` unread effects.
+///
+/// ```rust
+/// use my_project_core::{Effect, Elapsed, Event, Machine, Millis, Wire};
+///
+/// let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(100));
+/// machine.handle(Event::Bytes(Wire::of(b"one two\n")));
+/// machine.handle(Event::Tick(Millis::from_host(0)));
+/// machine.handle(Event::Tick(Millis::from_host(100)));
+/// let Some(Effect::Line(line)) = machine.effects().first() else {
+///     panic!("the line comes first");
+/// };
+/// assert_eq!((line.length().get(), line.words().get()), (7, 2));
+/// assert_eq!(machine.effects()[1], Effect::Idle(Millis::from_host(100)));
+/// ```
 #[derive(Debug)]
 pub struct Machine<const N: usize> {
     pos: BytePos,
@@ -76,6 +111,14 @@ pub struct Machine<const N: usize> {
 impl<const N: usize> Machine<N> {
     /// A machine at the start of a stream, reporting a quiet spell of
     /// `idle_after` or longer.
+    ///
+    /// ```rust
+    /// use my_project_core::{Elapsed, Machine};
+    ///
+    /// let machine: Machine<8> = Machine::new(Elapsed::threshold_ms(1_000));
+    /// assert!(machine.effects().is_empty());
+    /// assert_eq!(machine.refused().total().get(), 0);
+    /// ```
     #[must_use]
     pub const fn new(idle_after: Elapsed) -> Self {
         Self {
@@ -93,6 +136,16 @@ impl<const N: usize> Machine<N> {
 
     /// Takes one event. Never blocks, never allocates, never fails: what it
     /// cannot keep it refuses and counts in [`Machine::refused`].
+    ///
+    /// ```rust
+    /// use my_project_core::{Effect, Elapsed, Event, Machine, Wire};
+    ///
+    /// let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
+    /// // How the host splits the input into reads does not change the result.
+    /// machine.handle(Event::Bytes(Wire::of(b"spl")));
+    /// machine.handle(Event::Bytes(Wire::of(b"it\n")));
+    /// assert!(matches!(machine.effects(), [Effect::Line(l)] if l.length().get() == 5));
+    /// ```
     pub fn handle(&mut self, event: Event<'_>) {
         if self.phase == Phase::Ended {
             self.refused.after_end = self.refused.after_end.saturating_incr();
@@ -107,17 +160,55 @@ impl<const N: usize> Machine<N> {
 
     /// The effects owed since the last [`Machine::clear_effects`], oldest
     /// first. Borrowed: the host reads them where they sit.
+    ///
+    /// ```rust
+    /// use my_project_core::{Effect, Elapsed, Event, Machine, Wire};
+    ///
+    /// let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
+    /// machine.handle(Event::Bytes(Wire::of(b"a\nbc\n")));
+    /// let lengths: Vec<u32> = machine
+    ///     .effects()
+    ///     .iter()
+    ///     .filter_map(|e| match e {
+    ///         Effect::Line(l) => Some(l.length().get()),
+    ///         Effect::Idle(_) => None,
+    ///     })
+    ///     .collect();
+    /// assert_eq!(lengths, [1, 2], "oldest first");
+    /// ```
     #[must_use]
     pub fn effects(&self) -> &[Effect] {
         self.effects.as_slice()
     }
 
     /// Forgets the effects the host has read.
+    ///
+    /// ```rust
+    /// use my_project_core::{Elapsed, Event, Machine, Wire};
+    ///
+    /// let mut machine: Machine<1> = Machine::new(Elapsed::threshold_ms(10));
+    /// machine.handle(Event::Bytes(Wire::of(b"a\n")));
+    /// machine.clear_effects();
+    /// assert!(machine.effects().is_empty());
+    /// // The slot is free again: the next line is queued, not refused.
+    /// machine.handle(Event::Bytes(Wire::of(b"b\n")));
+    /// assert_eq!((machine.effects().len(), machine.refused().total().get()), (1, 0));
+    /// ```
     pub fn clear_effects(&mut self) {
         self.effects.clear();
     }
 
     /// Everything refused so far.
+    ///
+    /// ```rust
+    /// use my_project_core::{Elapsed, Event, Machine, Wire};
+    ///
+    /// let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
+    /// machine.handle(Event::End);
+    /// machine.handle(Event::Bytes(Wire::of(b"late\n")));
+    /// assert_eq!(machine.refused().after_end.get(), 1);
+    /// assert!(machine.effects().is_empty());
+    /// ```
     #[must_use]
     pub const fn refused(&self) -> Refusals {
         self.refused

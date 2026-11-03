@@ -42,6 +42,13 @@ computes, so the unit check runs it with the other tests. Domain and core
 crates also open their crate docs with a runnable example of their use, which
 the doctests check runs.
 
+In a domain or core crate every public item's doc holds an example that runs
+and asserts what the doc says: a plain `rust` block, never `ignore` or
+`no_run`. A `compile_fail` block may show misuse beside it, but it is not the
+example. Every domain type cites the source it models, `[[source: <key>]]`
+with a clause, the key pinned in `docs/research/sources/MANIFEST.toml`; where
+no literature stands behind a type, its doc says so.
+
 ## Branches
 
 All work lands on one shared `development` branch; there are no feature or
