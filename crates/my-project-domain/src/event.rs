@@ -6,7 +6,20 @@ use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, TryFromBytes};
 use crate::{ByteLen, BytePos, Millis, Wire, WordCount};
 
 /// Everything that can happen to the core. The host turns the outside world --
-/// a read, the clock, the end of input -- into one of these (pillar 2).
+/// a read, the clock, the end of input -- into one of these (pillar 2). The
+/// core is sans-I/O: "defined entirely in terms of synchronous functions
+/// returning synchronous results, and that does not block or wait for any
+/// form of I/O" [[source: sans-io]] "What Is An I/O-Free Protocol
+/// Implementation?".
+///
+/// ```rust
+/// use my_project_domain::{Event, Millis, ReadLen, Wire};
+///
+/// let buf = *b"hello\n";
+/// let read = Event::Bytes(Wire::of(&buf));
+/// assert!(matches!(read, Event::Bytes(w) if w.len() == ReadLen::of(&buf)));
+/// assert!(matches!(Event::Tick(Millis::ZERO), Event::Tick(t) if t == Millis::ZERO));
+/// ```
 #[derive(Clone, Copy, Debug)]
 pub enum Event<'a> {
     /// A read's bytes, borrowed.
@@ -18,7 +31,20 @@ pub enum Event<'a> {
 }
 
 /// Everything the core can owe the host. Queued, and polled by the host --
-/// never a callback.
+/// never a callback: produced "in response to the calling code's request"
+/// [[source: sans-io]] "Events".
+///
+/// ```rust
+/// use my_project_domain::{BytePos, Effect, Line, Millis, Pushed, Wire};
+///
+/// let mut line = Line::starting_at(BytePos::ZERO);
+/// for class in Wire::of(b"hi").classes() {
+///     assert_eq!(line.push(class), Pushed::Taken);
+/// }
+/// let owed = [Effect::Line(line.complete().record()), Effect::Idle(Millis::ZERO)];
+/// assert!(matches!(owed[0], Effect::Line(r) if r.length().get() == 2));
+/// assert_eq!(owed[1], Effect::Idle(Millis::from_host(0)));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Effect {
     /// A line ended.
@@ -34,7 +60,27 @@ const LINE_V1: u8 = 1;
 
 /// What a stored record is: the first byte of every record this crate
 /// defines. Read back through a checked accessor, since a byte off a disk or a
-/// socket is not necessarily one of these.
+/// socket is not necessarily one of these: "Rust's field-less enums can only
+/// legally hold the discriminant values"
+/// [[source: rust-reference-type-layout]] "The C representation", field-less
+/// enums, so the byte is read with zerocopy's `TryFromBytes`, for "types for
+/// which some bit patterns are valid" [[source: zerocopy-0.8.63-lib]]
+/// `TryFromBytes`.
+///
+/// ```rust
+/// use my_project_domain::{ByteLen, BytePos, LineRecord, RecordKind, WordCount};
+/// use zerocopy::{FromBytes, IntoBytes};
+///
+/// let record = LineRecord::new(BytePos::ZERO, ByteLen::ZERO, WordCount::ZERO);
+/// assert_eq!(record.kind(), Some(RecordKind::Line));
+///
+/// // A first byte that names no kind is refused, not trusted.
+/// let mut bytes = [0_u8; 18];
+/// bytes[0] = 0xff;
+/// let foreign = LineRecord::read_from_bytes(&bytes[..]).expect("18 bytes");
+/// assert_eq!(foreign.kind(), None);
+/// assert_eq!(record.as_bytes()[0], 1);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug, TryFromBytes, KnownLayout, Immutable)]
 #[repr(u8)]
 pub enum RecordKind {
@@ -43,7 +89,20 @@ pub enum RecordKind {
 }
 
 /// The layout of a [`LineRecord`]: its second byte. A new layout is a new
-/// variant, so stored bytes of an older one are still told apart.
+/// variant, so stored bytes of an older one are still told apart. One byte:
+/// "a field-less enum with a u8 representation can only have discriminants
+/// between 0 and 255 inclusive" [[source: rust-reference-type-layout]] "The
+/// primitive representations". Leading a record with its kind and layout is
+/// this crate's convention, with no literature behind it.
+///
+/// ```rust
+/// use my_project_domain::{ByteLen, BytePos, LineRecord, LineVersion, WordCount};
+/// use zerocopy::IntoBytes;
+///
+/// let record = LineRecord::new(BytePos::ZERO, ByteLen::ZERO, WordCount::ZERO);
+/// assert_eq!(record.version(), Some(LineVersion::V1));
+/// assert_eq!(record.as_bytes()[1], 1);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug, TryFromBytes, KnownLayout, Immutable)]
 #[repr(u8)]
 pub enum LineVersion {
@@ -57,6 +116,29 @@ pub enum LineVersion {
 /// host writes it with `as_bytes()` and reads it back with
 /// `read_from_bytes()`, no `unsafe` on either side, and checks
 /// [`LineRecord::kind`] and [`LineRecord::version`] before trusting the rest.
+///
+/// `repr(C)` lays the fields out "in declaration order"
+/// [[source: rust-reference-type-layout]] "`#[repr(C)]` Structs"; the
+/// multi-byte fields are zerocopy's byte-order types, which "have alignment 1,
+/// and take a type parameter specifying the byte order"
+/// [[source: zerocopy-0.8.63-byteorder]] module docs, so no padding falls
+/// between them.
+///
+/// ```rust
+/// use my_project_domain::{BytePos, LineRecord, Line, Pushed, Wire};
+/// use zerocopy::{FromBytes, IntoBytes};
+///
+/// let mut line = Line::starting_at(BytePos::ZERO);
+/// for class in Wire::of(b"one two").classes() {
+///     assert_eq!(line.push(class), Pushed::Taken);
+/// }
+/// let record = line.complete().record();
+///
+/// // 18 bytes out, the same record back.
+/// let bytes = record.as_bytes();
+/// assert_eq!(bytes.len(), 18);
+/// assert_eq!(LineRecord::read_from_bytes(bytes), Ok(record));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug, FromBytes, IntoBytes, Immutable, KnownLayout)]
 #[repr(C)]
 pub struct LineRecord {
@@ -73,6 +155,15 @@ const _: () = assert!(core::mem::size_of::<LineRecord>() == 18);
 impl LineRecord {
     /// A line of `len` bytes holding `words` words, starting at `start`, in
     /// the current layout.
+    ///
+    /// ```rust
+    /// use my_project_domain::{ByteLen, BytePos, LineRecord, WordCount};
+    ///
+    /// let record = LineRecord::new(BytePos::ZERO, ByteLen::ZERO, WordCount::ZERO);
+    /// assert_eq!(record.start(), BytePos::ZERO);
+    /// assert_eq!(record.length(), ByteLen::ZERO);
+    /// assert_eq!(record.words(), WordCount::ZERO);
+    /// ```
     #[must_use]
     pub const fn new(start: BytePos, len: ByteLen, words: WordCount) -> Self {
         Self {
@@ -86,6 +177,19 @@ impl LineRecord {
 
     /// What the stored bytes say this record is: `None` where its first byte
     /// names no kind.
+    ///
+    /// ```rust
+    /// use my_project_domain::{LineRecord, RecordKind};
+    /// use zerocopy::FromBytes;
+    ///
+    /// let mut bytes = [0_u8; 18];
+    /// bytes[0] = 1;
+    /// let ours = LineRecord::read_from_bytes(&bytes[..]).expect("18 bytes");
+    /// assert_eq!(ours.kind(), Some(RecordKind::Line));
+    /// bytes[0] = 9;
+    /// let other = LineRecord::read_from_bytes(&bytes[..]).expect("18 bytes");
+    /// assert_eq!(other.kind(), None);
+    /// ```
     #[must_use]
     pub fn kind(&self) -> Option<RecordKind> {
         RecordKind::try_read_from_bytes(&[self.kind]).ok()
@@ -93,24 +197,65 @@ impl LineRecord {
 
     /// Which layout the stored bytes say this is: `None` where its second
     /// byte names none.
+    ///
+    /// ```rust
+    /// use my_project_domain::{LineRecord, LineVersion};
+    /// use zerocopy::FromBytes;
+    ///
+    /// let mut bytes = [0_u8; 18];
+    /// bytes[1] = 1;
+    /// let v1 = LineRecord::read_from_bytes(&bytes[..]).expect("18 bytes");
+    /// assert_eq!(v1.version(), Some(LineVersion::V1));
+    /// bytes[1] = 2;
+    /// let newer = LineRecord::read_from_bytes(&bytes[..]).expect("18 bytes");
+    /// assert_eq!(newer.version(), None);
+    /// ```
     #[must_use]
     pub fn version(&self) -> Option<LineVersion> {
         LineVersion::try_read_from_bytes(&[self.version]).ok()
     }
 
     /// Where the line starts in the stream.
+    ///
+    /// ```rust
+    /// use my_project_domain::{ByteLen, BytePos, LineRecord, ReadLen, WordCount};
+    ///
+    /// let at = BytePos::ZERO.saturating_advance(ReadLen::of(b"first\n"));
+    /// let record = LineRecord::new(at, ByteLen::ZERO, WordCount::ZERO);
+    /// assert_eq!(record.start().get(), 6);
+    /// ```
     #[must_use]
     pub const fn start(&self) -> BytePos {
         BytePos(self.start.get())
     }
 
     /// Its length in bytes, newline excluded.
+    ///
+    /// ```rust
+    /// use my_project_domain::{BytePos, Line, Pushed, Wire};
+    ///
+    /// let mut line = Line::starting_at(BytePos::ZERO);
+    /// for class in Wire::of(b"abc").classes() {
+    ///     assert_eq!(line.push(class), Pushed::Taken);
+    /// }
+    /// assert_eq!(line.complete().record().length().get(), 3);
+    /// ```
     #[must_use]
     pub const fn length(&self) -> ByteLen {
         ByteLen(self.len.get())
     }
 
     /// How many words it holds.
+    ///
+    /// ```rust
+    /// use my_project_domain::{BytePos, Line, Pushed, Wire};
+    ///
+    /// let mut line = Line::starting_at(BytePos::ZERO);
+    /// for class in Wire::of(b"a b\tc").classes() {
+    ///     assert_eq!(line.push(class), Pushed::Taken);
+    /// }
+    /// assert_eq!(line.complete().record().words().get(), 3);
+    /// ```
     #[must_use]
     pub const fn words(&self) -> WordCount {
         WordCount(self.words.get())

@@ -8,17 +8,46 @@
 //! as their range (`u32` for a line length); `cargo xtask budgets` counts the
 //! seams so a new one is a reviewed change.
 
-/// An absolute position in the input stream, in bytes from its start.
+/// An absolute position in the input stream, in bytes from its start: the
+/// stream's counterpart of POSIX's file offset, "the byte position in the
+/// file where the next I/O operation begins", which POSIX does not define for
+/// a pipe [[source: posix-2024-definitions]] 3.148 File Offset. Here the
+/// reader counts it, so it exists for any stream.
+///
+/// ```rust
+/// use my_project_domain::{BytePos, ReadLen};
+///
+/// let next = BytePos::ZERO.saturating_advance(ReadLen::of(b"abc"));
+/// assert!(next > BytePos::ZERO);
+/// assert_eq!(next.get(), 3);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct BytePos(pub(crate) u64);
 
 impl BytePos {
     /// The start of the stream.
+    ///
+    /// ```rust
+    /// use my_project_domain::BytePos;
+    ///
+    /// assert_eq!(BytePos::ZERO.get(), 0);
+    /// ```
     pub const ZERO: Self = Self(0);
 
-    /// The position `by` bytes further on. Saturates at the end of the range,
-    /// and says so in its name: a stream of 2^64 bytes is refused, not wrapped.
+    /// The position `by` bytes further on, as a read moves the file offset
+    /// "by the number of bytes actually read" [[source: posix-2024-read]]
+    /// DESCRIPTION. Saturates at the end of the range, and says so in its
+    /// name: a stream of 2^64 bytes is refused, not wrapped.
+    ///
+    /// ```rust
+    /// use my_project_domain::{BytePos, ReadLen};
+    ///
+    /// let pos = BytePos::ZERO
+    ///     .saturating_advance(ReadLen::of(b"ab"))
+    ///     .saturating_advance(ReadLen::ONE);
+    /// assert_eq!(pos.get(), 3);
+    /// ```
     #[must_use]
     pub const fn saturating_advance(self, by: ReadLen) -> Self {
         // `usize` is at most 64 bits on every target this builds for, so the
@@ -27,44 +56,96 @@ impl BytePos {
     }
 
     /// The raw position, for interop. The only way out.
+    ///
+    /// ```rust
+    /// use my_project_domain::{BytePos, ReadLen};
+    ///
+    /// assert_eq!(BytePos::ZERO.saturating_advance(ReadLen::ONE).get(), 1_u64);
+    /// ```
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 }
 
-/// The length of one read: how many bytes a host handed over at once.
+/// The length of one read: how many bytes a host handed over at once, the
+/// count POSIX `read()` returns, "the number of bytes actually read"
+/// [[source: posix-2024-read]] RETURN VALUE.
 ///
 /// Distinct from [`ByteLen`] because the two have different ranges -- a read
 /// may be larger than any line we keep -- and a type that silently narrowed
-/// one into the other would truncate without saying so.
+/// one into the other would truncate without saying so
+/// [[source: rust-api-guidelines-type-safety]] C-NEWTYPE.
+///
+/// ```rust
+/// use my_project_domain::ReadLen;
+///
+/// assert_eq!(ReadLen::of(b"x"), ReadLen::ONE);
+/// assert!(ReadLen::of(b"xy") > ReadLen::ONE);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct ReadLen(pub(crate) usize);
 
 impl ReadLen {
     /// The single place a slice length becomes a read length.
+    ///
+    /// ```rust
+    /// use my_project_domain::{BytePos, ReadLen};
+    ///
+    /// let len = ReadLen::of(&[0_u8; 5]);
+    /// assert_eq!(BytePos::ZERO.saturating_advance(len).get(), 5);
+    /// ```
     #[must_use]
     pub const fn of(bytes: &[u8]) -> Self {
         Self(bytes.len())
     }
 
     /// One byte.
+    ///
+    /// ```rust
+    /// use my_project_domain::ReadLen;
+    ///
+    /// assert_eq!(ReadLen::ONE, ReadLen::of(b"\n"));
+    /// ```
     pub const ONE: Self = Self(1);
 }
 
-/// The length of a line, in bytes, newline excluded. Stored as `u32`: a line
-/// longer than 4 GiB is refused and counted ([`crate::Pushed::Refused`]), never
-/// wrapped.
+/// The length of a line, in bytes, newline excluded: the "zero or more
+/// non-`<newline>` characters" of a POSIX line
+/// [[source: posix-2024-definitions]] 3.185 Line. Stored as `u32`: a line
+/// longer than 4 GiB is refused and counted ([`crate::Pushed::Refused`]),
+/// never wrapped.
+///
+/// ```rust
+/// use my_project_domain::ByteLen;
+///
+/// let one = ByteLen::ZERO.checked_grow().expect("room for one byte");
+/// assert_eq!(one.get(), 1);
+/// assert!(one > ByteLen::ZERO);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct ByteLen(pub(crate) u32);
 
 impl ByteLen {
     /// An empty line.
+    ///
+    /// ```rust
+    /// use my_project_domain::ByteLen;
+    ///
+    /// assert_eq!(ByteLen::ZERO.get(), 0);
+    /// ```
     pub const ZERO: Self = Self(0);
 
     /// One byte longer, or `None` at the top of the range.
+    ///
+    /// ```rust
+    /// use my_project_domain::ByteLen;
+    ///
+    /// let two = ByteLen::ZERO.checked_grow().and_then(ByteLen::checked_grow);
+    /// assert_eq!(two.map(ByteLen::get), Some(2));
+    /// ```
     #[must_use]
     pub const fn checked_grow(self) -> Option<Self> {
         match self.0.checked_add(1) {
@@ -74,47 +155,105 @@ impl ByteLen {
     }
 
     /// The raw length, for interop. The only way out.
+    ///
+    /// ```rust
+    /// use my_project_domain::ByteLen;
+    ///
+    /// assert_eq!(ByteLen::ZERO.get(), 0_u32);
+    /// ```
     #[must_use]
     pub const fn get(self) -> u32 {
         self.0
     }
 }
 
-/// How many words a line holds. Saturates, and says so in its name.
+/// How many words a line holds, a word being "a non-zero-length string of
+/// characters delimited by white space" [[source: posix-2024-wc]]
+/// DESCRIPTION. Saturates, and says so in its name.
+///
+/// ```rust
+/// use my_project_domain::WordCount;
+///
+/// let two = WordCount::ZERO.saturating_incr().saturating_incr();
+/// assert_eq!(two.get(), 2);
+/// assert!(two > WordCount::ZERO);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct WordCount(pub(crate) u32);
 
 impl WordCount {
     /// No words.
+    ///
+    /// ```rust
+    /// use my_project_domain::WordCount;
+    ///
+    /// assert_eq!(WordCount::ZERO.get(), 0);
+    /// ```
     pub const ZERO: Self = Self(0);
 
     /// One more word, saturating at the top of the range.
+    ///
+    /// ```rust
+    /// use my_project_domain::WordCount;
+    ///
+    /// assert_eq!(WordCount::ZERO.saturating_incr().get(), 1);
+    /// ```
     #[must_use]
     pub const fn saturating_incr(self) -> Self {
         Self(self.0.saturating_add(1))
     }
 
     /// The raw count, for interop. The only way out.
+    ///
+    /// ```rust
+    /// use my_project_domain::WordCount;
+    ///
+    /// assert_eq!(WordCount::ZERO.saturating_incr().get(), 1_u32);
+    /// ```
     #[must_use]
     pub const fn get(self) -> u32 {
         self.0
     }
 }
 
-/// A point in time, in milliseconds on the host's monotonic clock.
+/// A point in time, in milliseconds on the host's monotonic clock: POSIX's
+/// `CLOCK_MONOTONIC`, whose reading is "the amount of time (in seconds and
+/// nanoseconds) since an unspecified point in the past"
+/// [[source: posix-2024-clock-getres]] DESCRIPTION, here in milliseconds.
 ///
 /// The core never reads a clock (pillar 2): the host reads one and hands the
 /// time in as [`crate::Event::Tick`]. Only the host creates these.
+///
+/// ```rust
+/// use my_project_domain::{Elapsed, Millis};
+///
+/// let boot = Millis::ZERO;
+/// let now = Millis::from_host(1_500);
+/// assert!(now > boot);
+/// assert_eq!(now.since(boot), Elapsed::threshold_ms(1_500));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct Millis(pub(crate) u64);
 
 impl Millis {
     /// The start of the host's clock.
+    ///
+    /// ```rust
+    /// use my_project_domain::Millis;
+    ///
+    /// assert_eq!(Millis::ZERO, Millis::from_host(0));
+    /// ```
     pub const ZERO: Self = Self(0);
 
     /// The host's clock reading, in milliseconds. The entry seam.
+    ///
+    /// ```rust
+    /// use my_project_domain::Millis;
+    ///
+    /// assert!(Millis::from_host(2) > Millis::from_host(1));
+    /// ```
     #[must_use]
     pub const fn from_host(ms: u64) -> Self {
         Self(ms)
@@ -122,21 +261,46 @@ impl Millis {
 
     /// How long ago `earlier` was. A clock that stepped backwards reads as
     /// no time at all rather than as a huge interval.
+    ///
+    /// ```rust
+    /// use my_project_domain::{Elapsed, Millis};
+    ///
+    /// let (earlier, later) = (Millis::from_host(5), Millis::from_host(9));
+    /// assert_eq!(later.since(earlier), Elapsed::threshold_ms(4));
+    /// assert_eq!(earlier.since(later), Elapsed::threshold_ms(0));
+    /// ```
     #[must_use]
     pub const fn since(self, earlier: Self) -> Elapsed {
         Elapsed(self.0.saturating_sub(earlier.0))
     }
 }
 
-/// An interval. There is no public constructor from an integer except the
-/// named threshold below: an `Elapsed` you hold came from [`Millis::since`] or
-/// is a deliberate configuration value, never a stray number.
+/// An interval between two readings of the monotonic clock, which "cannot be
+/// set via clock_settime()" [[source: posix-2024-clock-getres]] DESCRIPTION,
+/// so a difference of two readings is time that passed. There is no public
+/// constructor from an integer except the named threshold below: an `Elapsed`
+/// you hold came from [`Millis::since`] or is a deliberate configuration
+/// value, never a stray number.
+///
+/// ```rust
+/// use my_project_domain::{Elapsed, Millis};
+///
+/// let waited = Millis::from_host(1_200).since(Millis::from_host(100));
+/// assert!(waited >= Elapsed::threshold_ms(1_000));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct Elapsed(pub(crate) u64);
 
 impl Elapsed {
     /// A configured threshold, in milliseconds. The entry seam for settings.
+    ///
+    /// ```rust
+    /// use my_project_domain::{Elapsed, Millis};
+    ///
+    /// let second = Elapsed::threshold_ms(1_000);
+    /// assert_eq!(Millis::from_host(1_000).since(Millis::ZERO), second);
+    /// ```
     #[must_use]
     pub const fn threshold_ms(ms: u64) -> Self {
         Self(ms)
@@ -144,28 +308,64 @@ impl Elapsed {
 }
 
 /// How many times something happened. For counters the host reads: refusals,
-/// drops. Saturates, and says so in its name.
+/// drops. Saturates, and says so in its name. A type of its own so a count is
+/// not mistaken for any other number
+/// [[source: rust-api-guidelines-type-safety]] C-NEWTYPE; what it counts is
+/// this crate's design, with no literature behind it.
+///
+/// ```rust
+/// use my_project_domain::Tally;
+///
+/// let two = Tally::ZERO.saturating_incr().saturating_incr();
+/// assert_eq!(two.get(), 2);
+/// assert!(two > Tally::ZERO);
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
 pub struct Tally(pub(crate) u64);
 
 impl Tally {
     /// Nothing yet.
+    ///
+    /// ```rust
+    /// use my_project_domain::Tally;
+    ///
+    /// assert_eq!(Tally::ZERO.get(), 0);
+    /// ```
     pub const ZERO: Self = Self(0);
 
     /// One more, saturating at the top of the range.
+    ///
+    /// ```rust
+    /// use my_project_domain::Tally;
+    ///
+    /// assert_eq!(Tally::ZERO.saturating_incr().get(), 1);
+    /// ```
     #[must_use]
     pub const fn saturating_incr(self) -> Self {
         Self(self.0.saturating_add(1))
     }
 
     /// Both tallies together, saturating at the top of the range.
+    ///
+    /// ```rust
+    /// use my_project_domain::Tally;
+    ///
+    /// let one = Tally::ZERO.saturating_incr();
+    /// assert_eq!(one.saturating_add(one).get(), 2);
+    /// ```
     #[must_use]
     pub const fn saturating_add(self, other: Self) -> Self {
         Self(self.0.saturating_add(other.0))
     }
 
     /// The raw count, for interop. The only way out.
+    ///
+    /// ```rust
+    /// use my_project_domain::Tally;
+    ///
+    /// assert_eq!(Tally::ZERO.saturating_incr().get(), 1_u64);
+    /// ```
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0

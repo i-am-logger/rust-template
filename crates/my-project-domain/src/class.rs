@@ -5,7 +5,25 @@
 //! definition ([`reference()`]) exists only for the generator and the test,
 //! which checks every one of the 256 inputs against it.
 
-/// What a byte means to a line counter.
+/// What a byte means to a line counter: POSIX's white-space class, which in
+/// the POSIX locale holds "exactly `<space>`, `<form-feed>`, `<newline>`,
+/// `<carriage-return>`, `<tab>`, and `<vertical-tab>`"
+/// [[source: posix-2024-locale]] 7.3.1 LC_CTYPE, `space`. `<newline>` has a
+/// class of its own because it also ends a line
+/// [[source: posix-2024-definitions]] 3.185 Line.
+///
+/// ```rust
+/// use my_project_domain::{ByteClass, Wire};
+///
+/// // Vertical tab (0x0b) and form feed (0x0c) separate words too.
+/// let classes = Wire::of(b"a\x0b\x0c\n").classes();
+/// assert!(classes.eq([
+///     ByteClass::Other,
+///     ByteClass::Space,
+///     ByteClass::Space,
+///     ByteClass::Newline,
+/// ]));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum ByteClass {
