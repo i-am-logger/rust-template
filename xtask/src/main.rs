@@ -12,6 +12,7 @@ mod budgets;
 mod controls;
 mod coverage;
 mod docs;
+mod exempt;
 mod fresh;
 mod init;
 mod layers;

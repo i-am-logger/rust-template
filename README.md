@@ -48,7 +48,10 @@ copy and requires each gate to fail **for the planted reason**.
 Manual or scheduled: `qa:mutants` (every mutant), `qa:props` (20 000 cases,
 fresh seeds), `qa:advisories` (RustSec). Adopting the gates in an existing
 workspace: `cargo xtask init` (every budget 0) or `cargo xtask init
---ratchet` (today's counts, which may only shrink).
+--ratchet` (today's counts, which may only shrink, and an `exemptions.toml`
+holding the structural rules a workspace without a domain or core crate
+cannot meet yet; an entry nothing fails fails too, so it goes when its crate
+lands).
 
 The reasoning behind each rule, with its evidence, lives in the rust-pillars
 plugin's skills, which `.claude/settings.json` enables for Claude Code sessions

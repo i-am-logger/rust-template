@@ -226,6 +226,38 @@ fn record_cases(t: &Targets) -> Vec<Case> {
     ]
 }
 
+/// The structural exemptions: an entry nothing fails fails, and an entry holds
+/// only its own failure.
+fn exemption_cases(t: &Targets) -> Vec<Case> {
+    let c = &t.core.0;
+    let entry = |rule: &str| {
+        format!(
+            "[[exempt]]\nrule = \"{rule}\"\nplace = \"layers.toml\"\nreason = \"planted\"\nuntil = \"never\"\n"
+        )
+    };
+    vec![
+        Case {
+            name: "an exemption that no longer fires",
+            edits: vec![Edit::Write("exemptions.toml".into(), entry("no-core"))],
+            cmd: cmd("cargo xtask arch"),
+            reason: "`no-core` at `layers.toml` no longer fires".into(),
+        },
+        Case {
+            name: "an exemption that does not hold another failure",
+            edits: vec![
+                Edit::Write("exemptions.toml".into(), entry("no-domain")),
+                Edit::Replace(
+                    "layers.toml".into(),
+                    format!("{c} = \"core\""),
+                    format!("{c} = \"adapter\""),
+                ),
+            ],
+            cmd: cmd("cargo xtask arch"),
+            reason: "no crate has role core".into(),
+        },
+    ]
+}
+
 /// A quarantine crate that drops workspace lints along with `unsafe_code`: the
 /// bin, given that role, states only the one it may change.
 fn quarantine_cases(t: &Targets) -> Vec<Case> {
@@ -646,6 +678,7 @@ pub(crate) fn run() -> Result<ExitCode> {
         shape_cases(&t),
         quarantine_cases(&t),
         record_cases(&t),
+        exemption_cases(&t),
         docs_cases(&t),
         sources_cases(),
         snippet_cases(),

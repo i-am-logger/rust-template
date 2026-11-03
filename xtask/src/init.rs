@@ -8,7 +8,10 @@
 //! By default every budget is **0**, so each existing violation fails a gate
 //! and is fixed, which is what adopting the pillars means. `--ratchet`
 //! instead writes today's counts, freezing what exists so that it can only
-//! shrink: a way to start, not a place to stay.
+//! shrink: a way to start, not a place to stay. It also writes
+//! `exemptions.toml` with the two structural failures every adoption starts
+//! with, no domain crate and no core crate, so the gates pass until each
+//! lands and the entry, no longer firing, has to go.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -103,6 +106,19 @@ pub(crate) fn run(args: &[String]) -> Result<ExitCode> {
     layers.push_str(ROLES);
     write_new(&root.join("layers.toml"), &layers)?;
     write_new(&root.join("budgets.toml"), &budgets)?;
+    if ratchet {
+        // Every crate starts as `adapter`, so no domain and no core exist yet:
+        // the two structural failures every adoption begins with.
+        write_new(
+            &root.join("exemptions.toml"),
+            "# Structural rules of `cargo xtask arch` this workspace does not meet yet.\n\
+             # Each entry holds one failure; an entry nothing fails fails too, so\n\
+             # delete it when the work it waits for lands. Never add one by hand\n\
+             # without review. Written by `cargo xtask init --ratchet`.\n\n\
+             [[exempt]]\nrule = \"no-domain\"\nplace = \"layers.toml\"\nreason = \"no crate has role domain yet\"\nuntil = \"a domain crate is given its role in layers.toml\"\n\n\
+             [[exempt]]\nrule = \"no-core\"\nplace = \"layers.toml\"\nreason = \"no crate has role core yet\"\nuntil = \"a core crate is given its role in layers.toml\"\n",
+        )?;
+    }
     write_new(
         &root.join("ignores.toml"),
         "# Every #[ignore]d test, with why ([[ignore]] file, test, reason).\n",

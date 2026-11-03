@@ -39,6 +39,12 @@ impl Report {
     }
 
     /// Records what a gate covered, so a pass says how much it looked at.
+    /// How many findings there are.
+    #[cfg(test)]
+    pub(crate) fn count(&self) -> usize {
+        self.findings.len()
+    }
+
     pub(crate) fn checked(&mut self, gate: &'static str, what: impl Into<String>) {
         self.checked.push((gate, what.into()));
     }

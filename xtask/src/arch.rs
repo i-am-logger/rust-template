@@ -25,6 +25,10 @@
 //!   each field a byte, a byte array, a little-endian zerocopy type with its
 //!   byte order written in the type, or another record; and, if `repr(C)`,
 //!   `kind` and `version` first, so stored bytes say what they are;
+//! * the structural rules -- a domain and a core crate, the core's vocabulary,
+//!   way in, way out, and property -- may be held by an entry in
+//!   `exemptions.toml` while a workspace adopts the pillars (see `exempt.rs`);
+//!   an unlisted failure fails, and so does an entry nothing fails;
 //! * core has a `chunk_invariance_*` property: a test in a `proptest!` block
 //!   whose inputs include at least two generated ones, the input and how it
 //!   is split. A name check cannot tell a property from one fixed split; this
@@ -38,6 +42,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 
+use crate::exempt::Exemptions;
 use crate::report::Report;
 use crate::scan::{self, Kind};
 use crate::shape::{self, Found, Repr, Visible, Wire};
@@ -51,6 +56,7 @@ const SANS_IO_BANS: &[&str] = &["std::time::Instant", "std::time::SystemTime"];
 pub(crate) fn run(ws: &Workspace, r: &mut Report) -> Result<()> {
     control()?;
     roles(ws, r);
+    let mut ex = Exemptions::load(&ws.root)?;
     for m in &ws.members {
         let Some(role) = ws.role(&m.name) else {
             continue;
@@ -60,17 +66,19 @@ pub(crate) fn run(ws: &Workspace, r: &mut Report) -> Result<()> {
             pure(ws, r, &m.name, m.dir(), &m.features)?;
         }
         if role == Role::Core {
-            core(ws, r, &m.name, m.dir())?;
+            core(ws, r, &mut ex, &m.name, m.dir())?;
         }
     }
     records(ws, r)?;
-    for (role, what) in [
-        (Role::Domain, "the types every pillar holds"),
-        (Role::Core, "the event-driven machine"),
+    for (role, rule, what) in [
+        (Role::Domain, "no-domain", "the types every pillar holds"),
+        (Role::Core, "no-core", "the event-driven machine"),
     ] {
         if !ws.members.iter().any(|m| ws.role(&m.name) == Some(role)) {
-            r.fail(
+            ex.fail(
+                r,
                 GATE,
+                rule,
                 "layers.toml",
                 format!(
                     "no crate has role {}: the workspace has no home for {what} (pillars 1, 2, 5)",
@@ -79,9 +87,19 @@ pub(crate) fn run(ws: &Workspace, r: &mut Report) -> Result<()> {
             );
         }
     }
+    let held = ex.held();
+    ex.finish(r, GATE);
     r.checked(
         GATE,
-        format!("{} crates against their roles", ws.members.len()),
+        format!(
+            "{} crates against their roles{}",
+            ws.members.len(),
+            if held == 0 {
+                String::new()
+            } else {
+                format!(", {held} structural failure(s) held by exemptions.toml")
+            }
+        ),
     );
     Ok(())
 }
@@ -276,7 +294,7 @@ fn banned_paths(clippy_toml: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
-fn core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Result<()> {
+fn core(ws: &Workspace, r: &mut Report, ex: &mut Exemptions, name: &str, dir: &Path) -> Result<()> {
     for file in files_under(&dir.join("src"), &["rs"])? {
         let src = fs::read_to_string(&file)?;
         let hits = scan::scan(&src, &[]).with_context(|| format!("parsing {}", file.display()))?;
@@ -291,7 +309,7 @@ fn core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Result<()> {
             );
         }
     }
-    shape_of_core(ws, r, name, dir)?;
+    shape_of_core(ws, r, ex, name, dir)?;
     let mut inputs = 0;
     for f in files_under(&dir.join("tests"), &["rs"]).unwrap_or_default() {
         let src = fs::read_to_string(&f)?;
@@ -300,7 +318,7 @@ fn core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Result<()> {
         );
     }
     if inputs < 2 {
-        r.fail(GATE, name, "needs a `chunk_invariance_*` property in tests/: a test in a `proptest!` block generating both the input and how it is split, whose effects must not depend on the split (pillar 2)");
+        ex.fail(r, GATE, "invariance-property", name, "needs a `chunk_invariance_*` property in tests/: a test in a `proptest!` block generating both the input and how it is split, whose effects must not depend on the split (pillar 2)");
     }
     Ok(())
 }
@@ -398,14 +416,22 @@ fn last_name(ty: &syn::Type) -> String {
 
 /// Events in through a `&mut self` method, effects out through a method the
 /// host calls, both on types the crate root exposes as `Event` and `Effect`.
-fn shape_of_core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Result<()> {
+fn shape_of_core(
+    ws: &Workspace,
+    r: &mut Report,
+    ex: &mut Exemptions,
+    name: &str,
+    dir: &Path,
+) -> Result<()> {
     let lib = dir.join("src/lib.rs");
     let exposed = shape::exposed(&fs::read_to_string(&lib)?)
         .with_context(|| format!("parsing {}", lib.display()))?;
     for word in ["Event", "Effect"] {
         if !exposed.contains(word) {
-            r.fail(
+            ex.fail(
+                r,
                 GATE,
+                "core-vocabulary",
                 ws.rel(&lib).to_string(),
                 format!("{name} does not expose `{word}` at its root: a core's whole vocabulary is events in and effects out (pillar 2)"),
             );
@@ -425,9 +451,9 @@ fn shape_of_core(ws: &Workspace, r: &mut Report, name: &str, dir: &Path) -> Resu
         .values()
         .any(|w| w.entry == Found::Present && w.poll == Found::Present);
     if !entry {
-        r.fail(GATE, name, "has no public `&mut self` method taking an `Event`: input reaches a core only as events (pillar 2)");
+        ex.fail(r, GATE, "core-entry", name, "has no public `&mut self` method taking an `Event`: input reaches a core only as events (pillar 2)");
     } else if !machine {
-        r.fail(GATE, name, "has no public method of `&self` or `&mut self` returning its `Effect`s on the type that takes the events: the host polls what the core owes, and the core never pushes (pillar 2)");
+        ex.fail(r, GATE, "core-poll", name, "has no public method of `&self` or `&mut self` returning its `Effect`s on the type that takes the events: the host polls what the core owes, and the core never pushes (pillar 2)");
     }
     Ok(())
 }
