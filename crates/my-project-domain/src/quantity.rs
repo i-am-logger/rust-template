@@ -5,7 +5,7 @@
 //!
 //! The integer leaves through one named seam, `get()`, and enters through
 //! named constructors that say where it came from. Stored types are as narrow
-//! as their range (`u32` for a line length); `cargo xtask budgets` counts the
+//! as their range (`u32` for a line length); `accountable check budgets` counts the
 //! seams so a new one is a reviewed change.
 
 /// An absolute position in the input stream, in bytes from its start: the
@@ -51,7 +51,7 @@ impl BytePos {
     #[must_use]
     pub const fn saturating_advance(self, by: ReadLen) -> Self {
         // `usize` is at most 64 bits on every target this builds for, so the
-        // widening is exact; the one `as` here is counted by `xtask budgets`.
+        // widening is exact; the one `as` here is counted by `accountable check budgets`.
         Self(self.0.saturating_add(by.0 as u64))
     }
 

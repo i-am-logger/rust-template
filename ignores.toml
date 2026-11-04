@@ -1,4 +1,4 @@
-# Every #[ignore]d test, with why. `cargo xtask tests` fails on an ignored
+# Every #[ignore]d test, with why. `accountable check tests` fails on an ignored
 # test not listed here, on a listed one that no longer exists, and on an
 # empty reason: an ignore nobody counts is a test nobody runs.
 #

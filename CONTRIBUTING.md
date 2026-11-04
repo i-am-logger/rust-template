@@ -72,43 +72,43 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 
 | # | Pillar | The rule | Its gate |
 |---|---|---|---|
-| 1 | Type system | Every quantity is a type; no raw primitive in a domain or core public API outside a named seam; no `bool` parameter or field; illegal programs do not compile | `cargo xtask budgets`; trybuild cases with passing twins |
-| 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O; effects do not depend on how input was split | `cargo xtask arch`; clippy bans; the `chunk_invariance_*` property |
-| 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on; features are additive | `cargo xtask layers`; `cargo hack --each-feature` |
-| 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak; a record whose bytes cross a boundary is `repr(C)`, little-endian, private, size-pinned, and starts with its kind and version | clippy bans `Box::leak`/`mem::forget`; the allocation test; `cargo xtask arch` on every type deriving `IntoBytes` |
-| 5 | `no_std` | Domain and core build with no std at all | `cargo xtask arch`; the `bare` check |
-| 6 | No `unsafe` | Forbidden in every crate, with no exception; what needs it is reached through an audited crate that wraps it safely | the `forbid` lint; `cargo xtask arch` |
+| 1 | Type system | Every quantity is a type; no raw primitive in a domain or core public API outside a named seam; no `bool` parameter or field; illegal programs do not compile | `accountable check budgets`; trybuild cases with passing twins |
+| 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O; effects do not depend on how input was split | `accountable check arch`; clippy bans; the `chunk_invariance_*` property |
+| 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on; features are additive | `accountable check layers`; `cargo hack --each-feature` |
+| 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak; a record whose bytes cross a boundary is `repr(C)`, little-endian, private, size-pinned, and starts with its kind and version | clippy bans `Box::leak`/`mem::forget`; the allocation test; `accountable check arch` on every type deriving `IntoBytes` |
+| 5 | `no_std` | Domain and core build with no std at all | `accountable check arch`; the `bare` check |
+| 6 | No `unsafe` | Forbidden in every crate, with no exception; what needs it is reached through an audited crate that wraps it safely | the `forbid` lint; `accountable check arch`; `accountable check macros` |
 
 ### Tests that can fail, and how to measure
 
 | Gate | What it holds |
 |---|---|
-| `cargo xtask tests` | no test skips itself into a pass; controls state their count (`assert_eq!`, not `n > K`); every `#[ignore]` is listed in `ignores.toml` with its reason |
-| `cargo xtask coverage` | every public function of domain and core is called by some test |
-| the `mutants-diff` check | every mutant of a changed line in domain or core is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`cargo xtask fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
+| `accountable check tests` | no test skips itself into a pass; controls state their count (`assert_eq!`, not `n > K`); every `#[ignore]` is listed in `ignores.toml` with its reason |
+| `accountable check coverage` | every public function of domain and core is called by some test |
+| the `mutants-diff` check | every mutant of a changed line in domain or core is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`accountable fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
 | the `containment` check | what a mutation run relies on holds (`.cargo/contain-proof`), and the proof is seen failing for each reason; a mutation run also fails, before it tests a mutant and after, if its slowest test took more than a third of nextest's period (`.cargo/test-margin`), since a correct test past the period counts as catching a mutant |
 | the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
 | the `deny` check | licenses, bans and sources of every dependency |
 
 | Instrument | What it does |
 |---|---|
-| `cargo xtask arms <rev> <rev>` | builds both revisions from `git archive` at one path and compares the machine code first: byte-identical is neutral, with no timing |
-| `cargo xtask bench --arm a=<bin> --arm b=<bin> --aa` | timed launches, order rotated, first round dropped, medians with ranges, an A/A arm; overlapping ranges are no result |
+| `accountable measure arms <rev> <rev>` | builds both revisions from `git archive` at one path and compares the machine code first: byte-identical is neutral, with no timing |
+| `accountable measure bench --arm a=<bin> --arm b=<bin> --aa` | timed launches, order rotated, first round dropped, medians with ranges, an A/A arm; overlapping ranges are no result |
 | `MY_PROJECT_STARTUP=1` | the driver prints a mark per startup stage, which `bench` tabulates |
 
 Manual or scheduled: `qa:mutants` (every mutant), `qa:props` (20 000 cases,
 fresh seeds), `qa:advisories` (RustSec). Adopting the gates in an existing
-workspace: `cargo xtask init` (every budget 0) or `cargo xtask init
+workspace: `accountable init` (every budget 0) or `accountable init
 --ratchet` (today's counts, which may only shrink, and an `exemptions.toml`
 holding the structural rules a workspace without a domain or core crate
 cannot meet yet; an entry nothing fails fails too, so it goes when its crate
 lands).
 
-The reasoning behind each rule, with its evidence, lives in the rust-pillars
+The reasoning behind each rule, with its evidence, lives in the accountable
 plugin's skills, which `.claude/settings.json` enables for Claude Code sessions
 in this repository (after you trust the folder; each person installs it once
-with `claude plugin install rust-pillars@rust-pillars --scope project`). The
-marketplace is a local rust-pillars checkout, a `directory` source whose `path`
+with `claude plugin install accountable@accountable --scope project`). The
+marketplace is a local accountable checkout, a `directory` source whose `path`
 that file names, so nothing is fetched from a network; point it at your own
 checkout.
 

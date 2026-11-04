@@ -1,10 +1,10 @@
 {
   "extraKnownMarketplaces": {
-    "rust-pillars": {
+    "accountable": {
       "source": { "source": "directory", "path": "/home/logger/Code/logger/rust-pillars" }
     }
   },
   "enabledPlugins": {
-    "rust-pillars@rust-pillars": true
+    "accountable@accountable": true
   }
 }

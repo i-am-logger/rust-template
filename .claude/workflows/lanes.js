@@ -14,7 +14,7 @@ export const meta = {
   ],
 }
 
-const RULES = `Rules (the rust-qa skill, R1-R8): fix the acceptance test first and show it RED on the base before the change; for a parser or a core, red at every read size and at every split into two reads; at least two perturbations per mechanism, each turning its own named test red (a perturbation that does not compile is unbuilt, never red); run the gates on a pristine \`git archive\` of the commit, not a dirty tree; take counts, never state them; a performance claim needs \`cargo xtask arms\` first and \`cargo xtask bench --aa\` if the machine code differs; never raise a budget to make a gate pass; \`devenv test\` green before reporting; one commit per lane, conventional message.`
+const RULES = `Rules (the rust-qa skill, R1-R8): fix the acceptance test first and show it RED on the base before the change; for a parser or a core, red at every read size and at every split into two reads; at least two perturbations per mechanism, each turning its own named test red (a perturbation that does not compile is unbuilt, never red); run the gates on a pristine \`git archive\` of the commit, not a dirty tree; take counts, never state them; a performance claim needs \`accountable measure arms\` first and \`accountable measure bench --aa\` if the machine code differs; never raise a budget to make a gate pass; \`devenv test\` green before reporting; one commit per lane, conventional message.`
 
 const VERDICT = {
   type: 'object',

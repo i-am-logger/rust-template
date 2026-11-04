@@ -26,10 +26,7 @@ host=$(rustc -vV | sed -n 's/^host: //p')
 var=CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER
 export "$var=$runner" NEXTEST_PROFILE=mutants
 
-# The binary, not `cargo xtask`: `cargo run` would put xtask itself under the
-# runner, which clears its own variable, and the tests would run uncontained.
-cargo build --quiet --package xtask
-"${CARGO_TARGET_DIR:-target}/debug/xtask" fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
+accountable fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
 "$here/test-margin" "$period" "$CONTAIN_TMP/fresh-tests.log"
 
 started=$CONTAIN_TMP/started

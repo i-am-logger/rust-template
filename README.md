@@ -48,16 +48,16 @@ identically into `dev-fmt`, the `format` check, and `dev-commit`.
 
 | # | Pillar | The rule | Its gate |
 |---|---|---|---|
-| 1 | Type system | Every quantity is a type; illegal programs do not compile | `cargo xtask budgets`; trybuild cases with passing twins |
-| 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O | `cargo xtask arch`; clippy bans; the `chunk_invariance_*` property |
-| 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on | `cargo xtask layers`; `cargo hack --each-feature` |
-| 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak | clippy bans `Box::leak`/`mem::forget`; the allocation test; `cargo xtask arch` on every type deriving `IntoBytes` |
-| 5 | `no_std` | Domain and core build with no std at all | `cargo xtask arch`; the `bare` check |
-| 6 | No `unsafe` | Forbidden in every crate, with no exception | the `forbid` lint; `cargo xtask arch` |
+| 1 | Type system | Every quantity is a type; illegal programs do not compile | `accountable check budgets`; trybuild cases with passing twins |
+| 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O | `accountable check arch`; clippy bans; the `chunk_invariance_*` property |
+| 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on | `accountable check layers`; `cargo hack --each-feature` |
+| 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak | clippy bans `Box::leak`/`mem::forget`; the allocation test; `accountable check arch` on every type deriving `IntoBytes` |
+| 5 | `no_std` | Domain and core build with no std at all | `accountable check arch`; the `bare` check |
+| 6 | No `unsafe` | Forbidden in every crate, with no exception | the `forbid` lint; `accountable check arch`; `accountable check macros` |
 
 Every gate runs a positive control first -- a fixture it knows is wrong --
 and fails if it does not find the fault, so a scanner that matches nothing
-cannot read as a clean tree. `cargo xtask controls` (the `controls` check)
+cannot read as a clean tree. `accountable controls` (the `controls` check)
 goes further: it plants one violation per gate in a scratch
 copy and requires each gate to fail **for the planted reason**.
 
@@ -71,7 +71,6 @@ Each rule in full, the other gates and the measuring tools are in
 | `crates/my-project-domain` | domain | the type system: quantities, typestate, the event vocabulary |
 | `crates/my-project-core` | core | the machine: `handle(Event)`, effects polled |
 | `crates/my-project` | bin | the driver: stdin, the clock, stdout |
-| `xtask` | tool | the gates |
 
 ## Releases
 

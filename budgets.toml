@@ -1,8 +1,8 @@
-# Counted constructs, per crate. `cargo xtask budgets` fails when a count is
+# Counted constructs, per crate. `accountable check budgets` fails when a count is
 # over its budget (something was added) and when it is under (a budget above
 # the count measures nothing). Lower a budget in the same commit that lowers
 # the count; raise one only in a commit of its own that says why.
-# `cargo xtask budgets --print` shows the current counts.
+# `accountable list counts` shows the current counts.
 #
 # Domain and core are held on every kind; every other crate on casts,
 # suppressions and unsafe code. A kind left out of a table has budget 0.
@@ -16,7 +16,7 @@ names = ["get", "of", "from_host", "threshold_ms"]
 # Bytes of CLAUDE.md, which every agent session loads whole: it may only
 # shrink, and is lowered with it.
 [docs]
-claude_md_bytes = 2035
+claude_md_bytes = 2033
 
 [crates.my-project-domain]
 seam = 8
@@ -26,5 +26,3 @@ as_cast = 2
 [crates.my-project-core]
 
 [crates.my-project]
-
-[crates.xtask]

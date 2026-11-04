@@ -1,5 +1,5 @@
 # Every source a research note or a code comment cites, pinned by sha256.
-# `cargo xtask sources` re-hashes each retrieved file, fails on any file here
+# `accountable check sources` re-hashes each retrieved file, fails on any file here
 # that no entry names, and fails on any `[[source: key]]` that names no entry
 # or a gated one.
 #

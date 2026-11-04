@@ -1,4 +1,5 @@
 { pkgs
+, inputs
 , config
 , lib
 , ...
@@ -33,6 +34,9 @@ in
     pkgs.cargo-llvm-cov
     # unshare, for .cargo/contain-test.
     pkgs.util-linux
+
+    # The gates (`accountable check`), from the input devenv.yaml pins.
+    inputs.accountable.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
   # Release and CI tooling, from the releasable input devenv.yaml pins: its
@@ -177,7 +181,7 @@ in
       exec = ''
         export TMPDIR="''${XDG_CACHE_HOME:-$HOME/.cache}/cargo-mutants"
         mkdir -p "$TMPDIR" || exit 1
-        crates=$(cargo xtask crates --role domain,core) || exit 1
+        crates=$(accountable list crates --role domain,core) || exit 1
         # shellcheck disable=SC2086 # one word per -p argument
         PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates
       '';

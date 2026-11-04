@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "accountable": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "ref": "refs/tags/v0.12.22-beta",
+        "type": "git",
+        "url": "file:///home/logger/Code/logger/rust-pillars"
+      },
+      "original": {
+        "ref": "refs/tags/v0.12.22-beta",
+        "type": "git",
+        "url": "file:///home/logger/Code/logger/rust-pillars"
+      }
+    },
     "devenv": {
       "locked": {
         "dir": "src/modules",
@@ -106,6 +123,7 @@
     },
     "root": {
       "inputs": {
+        "accountable": "accountable",
         "devenv": "devenv",
         "nixpkgs": "nixpkgs",
         "releasable": "releasable",

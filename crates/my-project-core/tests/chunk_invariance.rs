@@ -1,7 +1,7 @@
 //! Pillar 2's property: the effects of an input do not depend on how the host
 //! split it into reads, and they agree with an independent model.
 //!
-//! `cargo xtask arch` requires a test named `chunk_invariance_*` in every core
+//! `accountable check arch` requires a test named `chunk_invariance_*` in every core
 //! crate. The model below is written against `std`'s own line and word
 //! splitting, not against the machine, so a defect shared by the machine and
 //! its test cannot pass both.

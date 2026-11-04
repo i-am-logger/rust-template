@@ -93,14 +93,14 @@ name = "format"
 on = "files"
 command = "treefmt --stdin"
 
-# The xtask gates read files across the whole tree (docs, policy files,
+# The accountable gates read files across the whole tree (docs, policy files,
 # sources, tests), so each reads every file. They are `on = "tree"`, not
 # `on = "tests"`: releasable takes the first `tests` check as the test runner,
 # whose log the tests badge and a pre-release read for the count.
 [[watch.check]]
 name = "sources"
 on = "tree"
-command = "cargo xtask sources"
+command = "accountable check sources"
 
 [[watch.check]]
 name = "clippy"
@@ -115,29 +115,36 @@ command = "cargo check --quiet --workspace --all-targets"
 [[watch.check]]
 name = "arch"
 on = "tree"
-command = "cargo xtask arch"
+command = "accountable check arch"
 
 [[watch.check]]
 name = "layers"
 on = "tree"
-command = "cargo xtask layers"
+command = "accountable check layers"
 
 [[watch.check]]
 name = "budgets"
 on = "tree"
-command = "cargo xtask budgets"
+command = "accountable check budgets"
+
+# No macro expands `unsafe` into a crate unless layers.toml [macros] approves
+# its crate.
+[[watch.check]]
+name = "macros"
+on = "tree"
+command = "accountable check macros"
 
 [[watch.check]]
 name = "docs"
 on = "tree"
-command = "cargo xtask docs"
+command = "accountable check docs"
 
 # Tests that can fail: none skips itself into a pass, every control states
 # its count, every #[ignore] is listed with its reason.
 [[watch.check]]
 name = "tests"
 on = "tree"
-command = "cargo xtask tests"
+command = "accountable check tests"
 
 # Every public function of domain and core is reached by some test. Not line
 # coverage, which reads high while saying little; mutation testing
@@ -145,14 +152,14 @@ command = "cargo xtask tests"
 [[watch.check]]
 name = "coverage"
 on = "tree"
-command = "cargo xtask coverage"
+command = "accountable check coverage"
 
 # Documents are claims: every Rust block in the Markdown compiles and runs
 # (rustdoc --test against the domain and core crates).
 [[watch.check]]
 name = "snippets"
 on = "tree"
-command = "cargo xtask snippets"
+command = "accountable check snippets"
 
 # The `qa` profile: release speed with overflow checks and `debug_assert!` on.
 # The proptest seed and case count are pinned so the check is deterministic;
@@ -185,7 +192,7 @@ name = "bare"
 on = "workspace"
 paths = ["layers.toml"]
 command = '''
-crates=$(cargo xtask crates --role domain,core) || exit 1
+crates=$(accountable list crates --role domain,core) || exit 1
 for t in x86_64-unknown-none thumbv7em-none-eabihf; do
   # shellcheck disable=SC2086 # one word per -p argument
   cargo build --quiet --no-default-features --target "$t" $crates || exit 1
@@ -248,7 +255,7 @@ if [ ! -s target/mutants.diff ]; then
   echo "no changed lines under crates/ since $base: no mutants to test"
   exit 0
 fi
-crates=$(cargo xtask crates --role domain,core) || exit 1
+crates=$(accountable list crates --role domain,core) || exit 1
 # shellcheck disable=SC2086 # one word per -p argument
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-diff target/mutants.diff
 '''
@@ -312,7 +319,7 @@ grep -q 'no passing test' "$c/err" || { echo "no timings: refused for another re
 [[watch.check]]
 name = "controls"
 on = "tree"
-command = "cargo xtask controls"
+command = "accountable controls"
 
 # The release records are what the release tags say. `releasable watch`
 # names itself in $RELEASABLE; without it, the releasable on the PATH runs.

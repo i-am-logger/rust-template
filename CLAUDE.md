@@ -1,11 +1,11 @@
 # Working notes
 
-Standing rules for agents in this repo. Records go in `docs/record.md`,
+Rules for agents in this repo. Records go in `docs/record.md`,
 numbers in `MEASUREMENTS.md`, decisions in `docs/decisions.md`; this file is
-loaded into every session whole, so it holds rules only and has a byte budget
-(`budgets.toml`, checked by `cargo xtask docs`).
+loaded into every session, so it holds rules only and has a byte budget
+(`budgets.toml`, checked by `accountable check docs`).
 
-The rust-pillars plugin skills hold the reasoning: `rust-domain`,
+The accountable plugin skills hold the reasoning: `rust-domain`,
 `rust-architecture`, `rust-idioms`, `rust-research`, `rust-measure`, `rust-qa`.
 
 ## The pillars are gates
@@ -33,8 +33,8 @@ its own that says why.
 
 - Read the governing text first and cite it as `[[source: <key>]]` with a
   clause; pin the source in `docs/research/sources/MANIFEST.toml`.
-- A performance claim needs a measurement: `cargo xtask bench`, an A/A arm,
+- A performance claim needs a measurement: `accountable measure bench`, an A/A arm,
   and ranges that do not overlap. Write "unmeasured" rather than estimate.
 - A test that cannot fail is not a test: red first, then green. Every gate
-  must be seen failing for its reason (`cargo xtask controls`).
+  must be seen failing for its reason (`accountable controls`).
 - Strike a wrong claim through in place and say what replaced it.

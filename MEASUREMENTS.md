@@ -6,7 +6,7 @@ and the repetitions, and its A/A spread. **If two ranges overlap there is no
 result.** A change under its row's floor is reverted, and the row is still
 recorded.
 
-Produced by `cargo xtask bench` (pillar M, the `rust-measure` skill).
+Produced by `accountable measure bench` (pillar M, the `rust-measure` skill).
 
 ## The `qa` profile without LTO
 

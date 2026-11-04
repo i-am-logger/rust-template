@@ -2,7 +2,7 @@
 //! to compile with the error pinned in its `.stderr`, and each has a twin in
 //! `ui/pass` that differs only in the illegal line and must compile. Without
 //! the twin a `compile_fail` case can fail for an unrelated reason -- a typo,
-//! a missing import -- and still read as a pass; `cargo xtask docs` checks
+//! a missing import -- and still read as a pass; `accountable check docs` checks
 //! every case has its twin.
 //!
 //! One test, not one per kind: trybuild builds every case in one shared project

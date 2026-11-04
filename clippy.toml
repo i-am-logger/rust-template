@@ -1,6 +1,6 @@
 # Workspace-wide clippy configuration. Clippy reads the clippy.toml nearest a
 # crate's manifest, so domain and core carry their own copy that adds the
-# sans-IO bans; `cargo xtask arch` checks those copies keep everything here.
+# sans-IO bans; `accountable check arch` checks those copies keep everything here.
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

@@ -1,6 +1,6 @@
 # Pillar 3: every crate has a role, and a role says what it may depend on.
-# `cargo xtask layers` checks every normal and build dependency edge against
-# this file; `cargo xtask arch` checks what each role must be. Dev
+# `accountable check layers` checks every normal and build dependency edge against
+# this file; `accountable check arch` checks what each role must be. Dev
 # dependencies are not checked: a test may use what the code may not.
 #
 #   domain     the type system          no_std, no I/O, no primitives in its API
@@ -18,7 +18,6 @@
 my-project-domain = "domain"
 my-project-core = "core"
 my-project = "bin"
-xtask = "tool"
 
 [roles.domain]
 may_depend_on = []
@@ -44,3 +43,11 @@ external = ["*"]
 [roles.harness]
 may_depend_on = ["domain", "core", "adapter", "bin", "harness"]
 external = ["*"]
+
+# Pillar 6 through macros: `forbid(unsafe_code)` does not see `unsafe` that
+# another crate's macro expands into the crate invoking it. `accountable check
+# macros` fails every invocation of a macro that expands `unsafe` unless its
+# crate is named here, and fails an entry no invocation needs.
+[macros]
+# zerocopy's derives: the domain's records (pillar 4).
+may_expand_unsafe = ["zerocopy-derive"]

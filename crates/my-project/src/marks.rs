@@ -1,7 +1,7 @@
 //! Startup and stage marks: how long the process took to reach each stage.
 //!
 //! Printed to stderr as `startup <ms> <stage>` when `MY_PROJECT_STARTUP=1`,
-//! and free otherwise: one branch on a value read once. `cargo xtask bench`
+//! and free otherwise: one branch on a value read once. `accountable measure bench`
 //! reads these lines, so a startup row can say which stage moved instead of
 //! only that the wall moved. They live here, in the driver: the core has no
 //! clock (pillar 2), and measuring it is the host's business.
