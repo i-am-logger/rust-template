@@ -101,3 +101,16 @@ another crate that makes a cargo project under its `TMPDIR`. One run per arm.
 The unmutated run goes through the runner: a planted test that passes only as
 PID 1 passed there, and one that fails only as PID 1 turned the run red before
 any mutant was tested.
+
+### A diff with no mutant in it
+
+`mutants-diff` lists the diff's mutants before it runs anything. One run of the
+check per row, in a scratch copy, at a load of 20 to 24 on 32 CPUs, so these
+show what each kind of commit does, not a comparison with ranges.
+
+| The commit | Before | After | What ran |
+|---|---|---|---|
+| one test, in a test file | 17 s | under 1 s | before: every test, then no mutants; after: nothing |
+| a comment inside a core function | not run | under 1 s | nothing |
+| one line in `Effects::clear` | not run | 21 s | every test, then 1 mutant, caught |
+| `.cargo/mutants.toml` unreadable | not run | under 1 s | red, naming the line |

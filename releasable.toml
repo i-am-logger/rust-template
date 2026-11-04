@@ -235,7 +235,8 @@ command = "cargo deny --log-level error check licenses bans sources"
 # that copy while the baseline runs only those of the mutated crates, so
 # .cargo/contained-mutants runs them all in such a copy first (fresh-tests): a
 # test that fails there for a reason outside the code would otherwise count as
-# catching every mutant. It
+# catching every mutant. A diff with no mutant in it stops before any of that,
+# since nothing would be tested; a config cargo-mutants cannot read is red. It
 # runs on a commit, not while a tree is being edited.
 [[watch.check]]
 name = "mutants-diff"
@@ -256,6 +257,12 @@ if [ ! -s target/mutants.diff ]; then
   exit 0
 fi
 crates=$(accountable list crates --role domain,core) || exit 1
+# shellcheck disable=SC2086 # one word per -p argument
+mutants=$(cargo mutants --list $crates --in-diff target/mutants.diff) || exit 1
+if [ -z "$mutants" ]; then
+  echo "no mutants in the lines changed since $base"
+  exit 0
+fi
 # shellcheck disable=SC2086 # one word per -p argument
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-diff target/mutants.diff
 '''
