@@ -8,7 +8,7 @@
 kind = "rust"
 
 [release]
-# The branch final releases happen from.
+# The branch releases happen from.
 branch = "master"
 
 # A `wip(<piece>):` commit is a step of a piece of work; the commit that
@@ -21,8 +21,8 @@ not-in-notes = ["wip"]
 worktrees = ".claude/worktrees"
 
 # Pre-releases are made on a second branch from commits of `development` that
-# passed every check and move the version: X.Y.Z-beta within the last final
-# release's major, X.Y.Z-beta.N toward a new one.
+# passed every check and move the version: X.Y.Z-beta within the major of the
+# last release on master, X.Y.Z-beta.N toward a new one.
 [release.pre-release]
 branch = "pre-release"
 identifier = "beta"

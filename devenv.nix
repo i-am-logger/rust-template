@@ -38,8 +38,8 @@ in
   # paths after a format check of exactly those) to the shell, and `devenv up`
   # runs the watch over releasable.toml's [watch] and its dashboard. With
   # betas on, it also makes a pre-release of each development commit every
-  # check passed, and rebases development onto master as a final release moves
-  # it. Final releases stay a person's.
+  # check passed, and rebases development onto master as a release moves it.
+  # A release on master stays a person's.
   releasable.betas = true;
 
   # There are no git hooks: a hook framework sets every unstaged change in the

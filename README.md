@@ -57,8 +57,9 @@ The reasoning behind each rule, with its evidence, lives in the rust-pillars
 plugin's skills, which `.claude/settings.json` enables for Claude Code sessions
 in this repository (after you trust the folder; each person installs it once
 with `claude plugin install rust-pillars@rust-pillars --scope project`). The
-marketplace is the local rust-pillars checkout, a `directory` source at
-`/home/logger/Code/logger/rust-pillars`, so nothing is fetched from a network.
+marketplace is a local rust-pillars checkout, a `directory` source whose `path`
+that file names, so nothing is fetched from a network; point it at your own
+checkout.
 
 ## Layout
 
@@ -94,11 +95,11 @@ identically into `dev-fmt`, the `format` check, and `dev-commit`.
 
 releasable computes the version from the commit types, writes
 `CHANGELOG.md` and tags the release, under the policy in `releasable.toml`:
-final releases on `master`, pre-releases on `pre-release`. Under `devenv up`
+releases on `master`, pre-releases on `pre-release`. Under `devenv up`
 each `development` commit that every check passed and that moves the version
-becomes a pre-release on its own: `X.Y.Z-beta` within the last final
-release's major, `X.Y.Z-beta.N` toward a new one. A final release is a
-person's. Versions are never edited by hand.
+becomes a pre-release on its own: `X.Y.Z-beta` within the major of the last
+release on `master`, `X.Y.Z-beta.N` toward a new one. A release on `master` is
+a person's. Versions are never edited by hand.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

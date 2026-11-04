@@ -52,7 +52,7 @@ no literature stands behind a type, its doc says so.
 ## Branches
 
 All work lands on one shared `development` branch; there are no feature or
-per-writer branches. Pre-releases are made on `pre-release`, final releases on
+per-writer branches. Pre-releases are made on `pre-release`, releases on
 `master`.
 
 ## Commits
@@ -90,11 +90,11 @@ version into `Cargo.toml` and the entry into `CHANGELOG.md`, and tags
 
 Pre-releases are automatic: under `devenv up`, each `development` commit
 that every check passed and that moves the version becomes a pre-release on
-`pre-release` (`X.Y.Z-beta` within the last final release's major,
+`pre-release` (`X.Y.Z-beta` within the major of the last release on `master`,
 `X.Y.Z-beta.N` toward a new one), made in the worktree `releasable init`
 checks `pre-release` out in (`[release] worktrees`). A `wip` commit moves no
 version, so it makes none.
-A final release is a person's: `releasable prepare --no-patch --from
+A release on `master` is a person's: `releasable prepare --no-patch --from
 <pre-release tag>` in the `master` worktree, then `releasable publish`.
 
 ## Code of Conduct
