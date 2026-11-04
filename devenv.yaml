@@ -14,7 +14,7 @@ inputs:
   # Release and CI tooling, pinned to a release tag. devenv does not lock a
   # local git input, so the tag is the pin.
   releasable:
-    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.21.38-beta
+    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.41.110-beta
 # The watch as devenv processes: `devenv up` runs the check list of
 # releasable.toml's [watch], its dashboard, and the pre-releases (devenv.nix).
 imports:

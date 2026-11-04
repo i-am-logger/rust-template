@@ -21,8 +21,8 @@ not-in-notes = ["wip"]
 worktrees = ".claude/worktrees"
 
 # Pre-releases are made on a second branch from commits of `development` that
-# passed every check and move the version: X.Y.Z-beta within the major of the
-# last release on master, X.Y.Z-beta.N toward a new one.
+# passed every check and move the version: X.Y.Z-beta, the version their
+# changes reach.
 [release.pre-release]
 branch = "pre-release"
 identifier = "beta"
@@ -30,7 +30,8 @@ from = "development"
 
 # What each commit type does to the version: `feat` moves the minor, and a
 # type not named moves the patch. A breaking change, marked by `!` or a
-# BREAKING CHANGE footer, is always major.
+# BREAKING CHANGE footer, moves the minor too: only `target` under [release]
+# makes a new major.
 [release.bump.types]
 wip = "none"
 

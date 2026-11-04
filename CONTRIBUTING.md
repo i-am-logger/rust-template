@@ -90,8 +90,8 @@ version into `Cargo.toml` and the entry into `CHANGELOG.md`, and tags
 
 Pre-releases are automatic: under `devenv up`, each `development` commit
 that every check passed and that moves the version becomes a pre-release on
-`pre-release` (`X.Y.Z-beta` within the major of the last release on `master`,
-`X.Y.Z-beta.N` toward a new one), made in the worktree `releasable init`
+`pre-release` (`X.Y.Z-beta`, the version its changes reach), made in the
+worktree `releasable init`
 checks `pre-release` out in (`[release] worktrees`). A `wip` commit moves no
 version, so it makes none.
 A release on `master` is a person's: `releasable prepare --no-patch --from
