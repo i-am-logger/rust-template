@@ -26,3 +26,27 @@ s) and is left out.
 
 The rebuild ranges do not overlap: about 4.5 s saved per change. The test-run
 ranges overlap: no result, so no measurable runtime cost.
+
+## Each test of a mutation run in a PID namespace
+
+One planted mutant, `+=` to `*=` in a `while` loop of core, so the loop never
+ends; three tests reach it: the test itself, a program it starts, and a program
+it starts that ignores SIGTERM. `cargo mutants --timeout 20`, then what the run
+left 10 s after it ended, and that CPU over the next 10 s. Host: AMD Ryzen 9
+9950X3D (32 threads), desktop on mains power, rustc 1.99.1. One run per arm.
+
+| Test runner | No nextest timeout | nextest `terminate-after` at 10 s |
+|---|---|---|
+| none | 1 process left, on 1 core | 1 process left, on 1 core |
+| a shell that stays the group's leader, then `unshare` | 5 processes left, on 2 cores | 5 processes left, on 2 cores |
+| `exec unshare` (`.cargo/contain-test`) | 0 left | 0 left |
+
+The second row is worse than none, so the `exec` is load-bearing. What the
+first row leaves is a started program, not a test binary; which of the two
+programs was not recorded.
+
+Cost: `cargo nextest run --workspace`, 55 tests, min–max wall time, interleaved,
+after one cold run of the plain arm is left out: 598–599 ms plain (2 runs),
+616–640 ms contained (3 runs). The ranges do not overlap: about 30 ms a pass. A
+pass makes 75 empty temporary folders, one per test and per binary listed;
+`.cargo/contained-mutants` removes them when the run ends.

@@ -31,6 +31,8 @@ in
     pkgs.cargo-deny
     pkgs.cargo-mutants
     pkgs.cargo-llvm-cov
+    # unshare, for .cargo/contain-test.
+    pkgs.util-linux
   ];
 
   # Release and CI tooling, from the releasable input devenv.yaml pins: its
@@ -177,7 +179,7 @@ in
         cargo xtask fresh-tests || exit 1
         crates=$(cargo xtask crates --role domain,core) || exit 1
         # shellcheck disable=SC2086 # one word per -p argument
-        PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo mutants $crates
+        PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates
       '';
     };
 
