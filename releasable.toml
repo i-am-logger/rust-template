@@ -223,8 +223,8 @@ command = "cargo deny --log-level error check licenses bans sources"
 # where HEAD left the default branch, so the branch refs are inputs too, and no
 # merge base is an error, not a pass: a check that cannot see the diff has
 # checked nothing. cargo-mutants builds each mutant in a copy of the tree under
-# $TMPDIR, put on disk here: /tmp is often a RAM disk, and a copy with its build
-# is about a gigabyte per job. Each mutant runs the whole workspace's tests in
+# $TMPDIR, about a gigabyte per job: the watch's folder for this run, on disk and
+# removed when the run ends, however it ends. Each mutant runs the whole workspace's tests in
 # that copy while the baseline runs only those of the mutated crates, so
 # .cargo/contained-mutants runs them all in such a copy first (fresh-tests): a
 # test that fails there for a reason outside the code would otherwise count as
@@ -248,8 +248,6 @@ if [ ! -s target/mutants.diff ]; then
   echo "no changed lines under crates/ since $base: no mutants to test"
   exit 0
 fi
-export TMPDIR="${XDG_CACHE_HOME:-$HOME/.cache}/cargo-mutants"
-mkdir -p "$TMPDIR" || exit 1
 crates=$(cargo xtask crates --role domain,core) || exit 1
 # shellcheck disable=SC2086 # one word per -p argument
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-diff target/mutants.diff
