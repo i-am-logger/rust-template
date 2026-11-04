@@ -12,8 +12,7 @@ refuse() {
   exit 1
 }
 
-mkdir -p target
-CONTAIN_TMP=$(mktemp -d "$PWD/target/contain-proof.XXXXXX")
+CONTAIN_TMP=$(mktemp -d)
 export CONTAIN_TMP
 trap 'rm -rf "$CONTAIN_TMP"' EXIT
 
@@ -24,6 +23,17 @@ out=$("$runner" sh -c 'sleep 5 & echo contained') || out=""
 [ "$out" = contained ] ||
   refuse "no PID namespace for a test: unshare needs Linux with unprivileged user namespaces allowed"
 [ $((SECONDS - started)) -lt 3 ] || refuse "a background child outlived its test"
+
+# A test may make a cargo project under its temporary folder. Under a workspace
+# that does not list it, cargo refuses it, and every mutant would count as caught.
+# shellcheck disable=SC2016 # expanded by the test's shell
+if ! err=$("$runner" sh -c '
+  mkdir -p "$TMPDIR/p/src" && : > "$TMPDIR/p/src/lib.rs" &&
+    printf "[package]\nname = \"p\"\nversion = \"0.0.0\"\nedition = \"2021\"\n" > "$TMPDIR/p/Cargo.toml" &&
+    cargo metadata --no-deps --offline --format-version 1 --manifest-path "$TMPDIR/p/Cargo.toml"
+' 2>&1 > /dev/null); then
+  refuse "a cargo project under a test's TMPDIR is refused, as it is inside a workspace: $err"
+fi
 
 # As nextest ends a test: SIGTERM to the group, and SIGKILL only while the
 # group's leader is alive.

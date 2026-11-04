@@ -35,7 +35,7 @@ copy and requires each gate to fail **for the planted reason**.
 |---|---|
 | `cargo xtask tests` | no test skips itself into a pass; controls state their count (`assert_eq!`, not `n > K`); every `#[ignore]` is listed in `ignores.toml` with its reason |
 | `cargo xtask coverage` | every public function of domain and core is called by some test |
-| the `mutants-diff` check | every mutant of a changed line in domain or core is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`cargo xtask fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
+| the `mutants-diff` check | every mutant of a changed line in domain or core is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`cargo xtask fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
 | the `containment` check | what a mutation run relies on holds (`.cargo/contain-proof`), and the proof is seen failing for each reason; a mutation run also fails, before it tests a mutant and after, if its slowest test took more than a third of nextest's period (`.cargo/test-margin`), since a correct test past the period counts as catching a mutant |
 | the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
 | the `deny` check | licenses, bans and sources of every dependency |

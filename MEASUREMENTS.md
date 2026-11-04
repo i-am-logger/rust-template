@@ -87,3 +87,17 @@ loaded can also fail the limit, so the message states the load. A test past the
 period logs no pass under a mutant, so the limit also reads the unmutated
 `fresh-tests` run. Not covered: a test that compiles, fast in that warm run and
 past the period in a mutant's cold copy.
+
+### A test's temporary folder, against the workspace
+
+One function no test calls, so both its mutants should survive, and a test in
+another crate that makes a cargo project under its `TMPDIR`. One run per arm.
+
+| The test's `TMPDIR` | `cargo mutants` | Mutants |
+|---|---|---|
+| inside the workspace | exit 0 | 2 caught, both logs with cargo's "believes it's in a workspace" |
+| outside it | exit 2 | 2 missed |
+
+The unmutated run goes through the runner: a planted test that passes only as
+PID 1 passed there, and one that fails only as PID 1 turned the run red before
+any mutant was tested.

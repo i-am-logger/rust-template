@@ -257,7 +257,8 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-dif
 # What a mutation run relies on (.cargo/contain-proof) holds, and the proof is
 # seen failing for each reason: an unshare that is refused, a runner with no PID
 # namespace, a runner that leaves its shell as the group's leader, and a nextest
-# profile whose kill does not go straight to SIGKILL. The limit on the slowest
+# profile whose kill does not go straight to SIGKILL, and a TMPDIR inside the
+# workspace, where a test's cargo project is refused. The limit on the slowest
 # test (.cargo/test-margin) is seen failing too, on logs written here.
 [[watch.check]]
 name = "containment"
@@ -293,6 +294,7 @@ chmod +x "$c/bin/unshare"
 refused "no PID namespace" "$c/no-pid" .config/nextest.toml "outlived its test" || exit 1
 refused "no exec" "$c/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
+(TMPDIR="$PWD/$c"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
 printf '\033[32m        PASS\033[0m [  19.000s] ( 1/2) a fits\n        PASS [   0.010s] ( 2/2) a quick\n' > "$c/fits.log"
 printf '        PASS [   0.010s] ( 1/2) a quick\n\033[32m        PASS\033[0m [  21.000s] ( 2/2) a slow\n' > "$c/slow.log"
 : > "$c/empty.log"

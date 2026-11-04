@@ -4,32 +4,38 @@
 # fails its test, and nothing it started outlives the run. A machine that gives
 # no namespace fails here and says so: without it a run can leak what it was
 # started to test. The run's timeout is three periods, so nextest's kill ends
-# inside it. Every test first runs unmutated (cargo xtask fresh-tests), which is
-# also where a test past the period shows its time: under a mutant it would only
-# time out. Arguments go to cargo mutants.
+# inside it. Every test first runs unmutated and contained, as it will under a
+# mutant, so a test that cannot pass that way is red here rather than counting as
+# catching every mutant; a test past the period also shows its time here, where
+# under a mutant it would only time out. Arguments go to cargo mutants.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 runner=$here/contain-test
 period=$("$here/contain-proof" "$runner" .config/nextest.toml)
 
-mkdir -p target
-CONTAIN_TMP=$(mktemp -d "$PWD/target/mutants-tests.XXXXXX")
+# In the run's TMPDIR, outside the workspace: a cargo project under a workspace
+# that does not list it fails to build (.cargo/contain-proof holds this).
+CONTAIN_TMP=$(mktemp -d)
 export CONTAIN_TMP
 trap 'rm -rf "$CONTAIN_TMP"' EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-cargo xtask fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
+host=$(rustc -vV | sed -n 's/^host: //p')
+var=CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER
+export "$var=$runner" NEXTEST_PROFILE=mutants
+
+# The binary, not `cargo xtask`: `cargo run` would put xtask itself under the
+# runner, which clears its own variable, and the tests would run uncontained.
+cargo build --quiet --package xtask
+"${CARGO_TARGET_DIR:-target}/debug/xtask" fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
 "$here/test-margin" "$period" "$CONTAIN_TMP/fresh-tests.log"
 
 started=$CONTAIN_TMP/started
 : > "$started"
-
-host=$(rustc -vV | sed -n 's/^host: //p')
-var=CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER
 status=0
-env "$var=$runner" NEXTEST_PROFILE=mutants cargo mutants --timeout $((period * 3)) "$@" || status=$?
+cargo mutants --timeout $((period * 3)) "$@" || status=$?
 
 # A test that compiles is slower in a mutant's cold copy than in fresh-tests'
 # warm one. The baseline tests only the mutated crates, and each mutant the
