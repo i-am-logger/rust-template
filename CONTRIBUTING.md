@@ -49,6 +49,23 @@ example. Every domain type cites the source it models, `[[source: <key>]]`
 with a clause, the key pinned in `docs/research/sources/MANIFEST.toml`; where
 no literature stands behind a type, its doc says so.
 
+## Mutation testing
+
+`.cargo/contained-mutants` runs cargo-mutants under nextest's `mutants` profile
+(`.config/nextest.toml`), for the `mutants-diff` check and `qa:mutants`. A
+workspace with tests that start the whole program should first try leaving them
+out of mutation runs, with a filter in that profile:
+
+```toml
+[profile.mutants]
+default-filter = "not binary(end_to_end)"
+```
+
+On one project, at one code state, the same 140 of 140 mutants were caught
+without such tests, and with no fixtures run, none were left behind. A later
+mutant only such a test could notice shows as a survivor: the fix is a test in
+the domain or core crate. The filtered tests still run in the `unit` check.
+
 ## Branches
 
 All work lands on one shared `development` branch; there are no feature or
