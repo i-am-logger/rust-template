@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # usage: contain-proof <test runner> <nextest config>
 #
-# Proves what a mutation run relies on, or says which part fails, and prints the
-# cargo-mutants timeout for the run: nextest's whole kill ends inside it because
-# the timeout is worked out from nextest's own period.
+# Proves what a mutation run relies on, or says which part fails, and prints
+# nextest's period in seconds.
 set -euo pipefail
 
 runner=$1
@@ -47,7 +46,7 @@ IFS= read -r -t 3 -u 3 line || status=$?
 [ "$status" -le 128 ] || refuse "SIGKILL to the group left the test running"
 exec 3<&-
 
-timeout=$(sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*period = "\([0-9][0-9]*\)s", terminate-after = 1, grace-period = "0s".*/\1/p' "$config")
-[ -n "$timeout" ] ||
+period=$(sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*period = "\([0-9][0-9]*\)s", terminate-after = 1, grace-period = "0s".*/\1/p' "$config")
+[ -n "$period" ] ||
   refuse "$config needs [profile.mutants] slow-timeout with a period in seconds, terminate-after = 1 and grace-period = \"0s\""
-echo $((timeout * 3))
+echo "$period"

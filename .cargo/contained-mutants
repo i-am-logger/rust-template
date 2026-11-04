@@ -3,12 +3,15 @@
 # nextest's mutants profile (.config/nextest.toml): a mutant that loops forever
 # fails its test, and nothing it started outlives the run. A machine that gives
 # no namespace fails here and says so: without it a run can leak what it was
-# started to test. Arguments go to cargo mutants.
+# started to test. The run's timeout is three periods, so nextest's kill ends
+# inside it. Every test first runs unmutated (cargo xtask fresh-tests), which is
+# also where a test past the period shows its time: under a mutant it would only
+# time out. Arguments go to cargo mutants.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 runner=$here/contain-test
-timeout=$("$here/contain-proof" "$runner" .config/nextest.toml)
+period=$("$here/contain-proof" "$runner" .config/nextest.toml)
 
 mkdir -p target
 CONTAIN_TMP=$(mktemp -d "$PWD/target/mutants-tests.XXXXXX")
@@ -17,8 +20,22 @@ trap 'rm -rf "$CONTAIN_TMP"' EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
+cargo xtask fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
+"$here/test-margin" "$period" "$CONTAIN_TMP/fresh-tests.log"
+
+started=$CONTAIN_TMP/started
+: > "$started"
+
 host=$(rustc -vV | sed -n 's/^host: //p')
 var=CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER
-export "$var=$runner"
-export NEXTEST_PROFILE=mutants
-cargo mutants --timeout "$timeout" "$@"
+status=0
+env "$var=$runner" NEXTEST_PROFILE=mutants cargo mutants --timeout $((period * 3)) "$@" || status=$?
+
+# A test that compiles is slower in a mutant's cold copy than in fresh-tests'
+# warm one. The baseline tests only the mutated crates, and each mutant the
+# whole workspace, so both are read. No log of this run means no test ran.
+mapfile -t logs < <(find mutants.out/log -name '*.log' -newer "$started" 2>/dev/null)
+if [ "${#logs[@]}" -gt 0 ]; then
+  "$here/test-margin" "$period" "${logs[@]}" || [ "$status" -ne 0 ] || status=1
+fi
+exit "$status"

@@ -65,4 +65,25 @@ own session, one run per arm, read the same way:
 Without the profile the same mutant is exit 3, a timeout. At no grace nextest
 sends SIGKILL to the group, so only the program in its own session outlives a
 run without the runner. The 10 s grace is spent on every hung test, since a
-contained test does not take SIGTERM.
+contained test does not take SIGTERM. The looping mutant is planted: this
+template's own runs have none, so the 60 s cost and the exit 0 rest on it.
+
+### The slowest test, against the period
+
+The slowest test is the cold trybuild test, in a fresh target folder, one run
+per CPU limit, on a machine already busy (load 21–26 on 32 CPUs at each start):
+
+| CPU limit | Slowest test |
+|---|---|
+| none | 8.7 s |
+| 8 CPUs | 9.2 s |
+| 2 CPUs | 9.8 s |
+| 1 CPU | 22.3 s |
+
+That is 2.6 times slower at the worst, so `.cargo/test-margin` allows a third of
+the period: 20 s of 60 s. One test, one kind of work (a compile): another test
+may slow differently. A live mutation run's baseline took 12.4 s. A run this
+loaded can also fail the limit, so the message states the load. A test past the
+period logs no pass under a mutant, so the limit also reads the unmutated
+`fresh-tests` run. Not covered: a test that compiles, fast in that warm run and
+past the period in a mutant's cold copy.

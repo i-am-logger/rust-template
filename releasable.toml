@@ -225,8 +225,9 @@ command = "cargo deny --log-level error check licenses bans sources"
 # $TMPDIR, put on disk here: /tmp is often a RAM disk, and a copy with its build
 # is about a gigabyte per job. Each mutant runs the whole workspace's tests in
 # that copy while the baseline runs only those of the mutated crates, so
-# fresh-tests runs them all in such a copy first: a test that fails there for a
-# reason outside the code would otherwise count as catching every mutant. It
+# .cargo/contained-mutants runs them all in such a copy first (fresh-tests): a
+# test that fails there for a reason outside the code would otherwise count as
+# catching every mutant. It
 # runs on a commit, not while a tree is being edited.
 [[watch.check]]
 name = "mutants-diff"
@@ -248,7 +249,6 @@ if [ ! -s target/mutants.diff ]; then
 fi
 export TMPDIR="${XDG_CACHE_HOME:-$HOME/.cache}/cargo-mutants"
 mkdir -p "$TMPDIR" || exit 1
-cargo xtask fresh-tests || exit 1
 crates=$(cargo xtask crates --role domain,core) || exit 1
 # shellcheck disable=SC2086 # one word per -p argument
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-diff target/mutants.diff
@@ -257,11 +257,12 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-dif
 # What a mutation run relies on (.cargo/contain-proof) holds, and the proof is
 # seen failing for each reason: an unshare that is refused, a runner with no PID
 # namespace, a runner that leaves its shell as the group's leader, and a nextest
-# profile whose kill does not go straight to SIGKILL.
+# profile whose kill does not go straight to SIGKILL. The limit on the slowest
+# test (.cargo/test-margin) is seen failing too, on logs written here.
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".cargo/contain-test", ".cargo/contain-proof", ".config/nextest.toml"]
+paths = [".cargo/contain-test", ".cargo/contain-proof", ".cargo/test-margin", ".config/nextest.toml"]
 command = '''
 mkdir -p target
 c=$(mktemp -d target/contain-controls.XXXXXX) || exit 1
@@ -292,6 +293,15 @@ chmod +x "$c/bin/unshare"
 refused "no PID namespace" "$c/no-pid" .config/nextest.toml "outlived its test" || exit 1
 refused "no exec" "$c/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
+printf '\033[32m        PASS\033[0m [  19.000s] ( 1/2) a fits\n        PASS [   0.010s] ( 2/2) a quick\n' > "$c/fits.log"
+printf '        PASS [   0.010s] ( 1/2) a quick\n\033[32m        PASS\033[0m [  21.000s] ( 2/2) a slow\n' > "$c/slow.log"
+: > "$c/empty.log"
+.cargo/test-margin 60 "$c/fits.log" 2> "$c/err" || { echo "a test inside the limit was refused:" >&2; cat "$c/err" >&2; exit 1; }
+grep -q 'slowest test: 19.000s (a fits)' "$c/err" || { echo "the slowest test was misread:" >&2; cat "$c/err" >&2; exit 1; }
+if .cargo/test-margin 60 "$c/slow.log" 2> "$c/err"; then echo "a slow test: not refused" >&2; exit 1; fi
+grep -q 'slowest test: 21.000s (a slow)' "$c/err" || { echo "a slow test: misread:" >&2; cat "$c/err" >&2; exit 1; }
+if .cargo/test-margin 60 "$c/empty.log" 2> "$c/err"; then echo "no timings: not refused" >&2; exit 1; fi
+grep -q 'no passing test' "$c/err" || { echo "no timings: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 '''
 
 # The gates' own gate: one violation planted per gate in a scratch copy
