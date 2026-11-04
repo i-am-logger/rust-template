@@ -1,13 +1,15 @@
 #!/bin/sh
 # The test runner of a mutation run (.cargo/contained-mutants): one test binary
 # in a PID namespace of its own, so when it ends the kernel ends whatever it
-# started. Nothing inside a mutated program can undo that. Its temporary folder
-# is its own too: pids repeat across namespaces.
+# started, a program in its own session included. Nothing inside a mutated
+# program can undo that. Its temporary folder is its own too: pids repeat across
+# namespaces.
 #
 # unshare must replace this shell. It ignores SIGTERM, and a test binary that
-# is PID 1 does not take one from outside, so a test ends by SIGKILL, which
-# nextest sends to the group only while the group's leader is alive. A shell
-# left as the leader dies at SIGTERM and the whole tree runs on.
+# is PID 1 does not take one from outside, so a termination that starts with
+# SIGTERM ends by SIGKILL, which nextest sends to the group only while the
+# group's leader is alive. A shell left as the leader dies at SIGTERM and the
+# whole tree runs on (.cargo/contain-proof holds this).
 #
 # The runner's own variable is cleared: what a test runs through cargo is not a
 # test of this run.

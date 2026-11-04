@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# usage: contain-proof <test runner> <nextest config>
+#
+# Proves what a mutation run relies on, or says which part fails, and prints the
+# cargo-mutants timeout for the run: nextest's whole kill ends inside it because
+# the timeout is worked out from nextest's own period.
+set -euo pipefail
+
+runner=$1
+config=$2
+refuse() {
+  echo "contain-proof: $*" >&2
+  exit 1
+}
+
+mkdir -p target
+CONTAIN_TMP=$(mktemp -d "$PWD/target/contain-proof.XXXXXX")
+export CONTAIN_TMP
+trap 'rm -rf "$CONTAIN_TMP"' EXIT
+
+# The command substitution returns only once nothing holds its pipe, so a
+# background child that outlived its test takes the sleep.
+started=$SECONDS
+out=$("$runner" sh -c 'sleep 5 & echo contained') || out=""
+[ "$out" = contained ] ||
+  refuse "no PID namespace for a test: unshare needs Linux with unprivileged user namespaces allowed"
+[ $((SECONDS - started)) -lt 3 ] || refuse "a background child outlived its test"
+
+# As nextest ends a test: SIGTERM to the group, and SIGKILL only while the
+# group's leader is alive.
+exec 3< <(exec setsid "$runner" sh -c 'echo ready; exec sleep 5')
+leader=$!
+IFS= read -r -t 3 -u 3 line || refuse "a test under the runner did not start"
+[ "$line" = ready ] || refuse "a test under the runner said: $line"
+kill -TERM -- "-$leader"
+sleep 1
+state=$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "/proc/$leader/status" 2>/dev/null || true)
+case $state in
+  "" | Z)
+    kill -KILL -- "-$leader" 2>/dev/null || true
+    refuse "the group's leader died at SIGTERM, so nextest would leave the test running: unshare must replace the runner's shell"
+    ;;
+esac
+kill -KILL -- "-$leader"
+status=0
+IFS= read -r -t 3 -u 3 line || status=$?
+[ "$status" -le 128 ] || refuse "SIGKILL to the group left the test running"
+exec 3<&-
+
+timeout=$(sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*period = "\([0-9][0-9]*\)s", terminate-after = 1, grace-period = "0s".*/\1/p' "$config")
+[ -n "$timeout" ] ||
+  refuse "$config needs [profile.mutants] slow-timeout with a period in seconds, terminate-after = 1 and grace-period = \"0s\""
+echo $((timeout * 3))

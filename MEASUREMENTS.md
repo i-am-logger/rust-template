@@ -50,3 +50,19 @@ after one cold run of the plain arm is left out: 598–599 ms plain (2 runs),
 616–640 ms contained (3 runs). The ranges do not overlap: about 30 ms a pass. A
 pass makes 75 empty temporary folders, one per test and per binary listed;
 `.cargo/contained-mutants` removes them when the run ends.
+
+With nextest's `mutants` profile (`.config/nextest.toml`, period 60 s,
+`cargo mutants --timeout 180`), and a fourth test whose program starts in its
+own session, one run per arm, read the same way:
+
+| Test runner, grace | `cargo mutants` | Took | Left |
+|---|---|---|---|
+| none, 0 s | exit 0, caught | 66 s | 1 process, on 1 core |
+| a shell that stays the leader, 0 s | exit 0, caught | 69 s | 0 |
+| `exec unshare`, 0 s | exit 0, caught | 67 s | 0 |
+| `exec unshare`, 10 s | exit 0, caught | 80 s | 0 |
+
+Without the profile the same mutant is exit 3, a timeout. At no grace nextest
+sends SIGKILL to the group, so only the program in its own session outlives a
+run without the runner. The 10 s grace is spent on every hung test, since a
+contained test does not take SIGTERM.

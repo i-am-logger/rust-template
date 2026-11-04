@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# cargo-mutants with every test in a PID namespace (.cargo/contain-test): a
-# mutant that loops forever can outlive its test's timeout, in a program the
-# test started, and nothing else ends it. Arguments go to cargo mutants.
+# cargo-mutants with every test in a PID namespace (.cargo/contain-test) and
+# nextest's mutants profile (.config/nextest.toml): a mutant that loops forever
+# fails its test, and nothing it started outlives the run. A machine that gives
+# no namespace fails here and says so: without it a run can leak what it was
+# started to test. Arguments go to cargo mutants.
 set -euo pipefail
 
-runner=$(cd "$(dirname "$0")" && pwd -P)/contain-test
+here=$(cd "$(dirname "$0")" && pwd -P)
+runner=$here/contain-test
+timeout=$("$here/contain-proof" "$runner" .config/nextest.toml)
+
 mkdir -p target
 CONTAIN_TMP=$(mktemp -d "$PWD/target/mutants-tests.XXXXXX")
 export CONTAIN_TMP
@@ -12,18 +17,8 @@ trap 'rm -rf "$CONTAIN_TMP"' EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 
-# The namespace is required, not preferred: without it a run can leak what it
-# was started to test. The command substitution returns only once nothing
-# holds its pipe, so a background child that outlived the test takes the sleep.
-started=$SECONDS
-out=$("$runner" sh -c 'sleep 30 & echo contained') || out=""
-if [ "$out" != contained ] || [ $((SECONDS - started)) -ge 10 ]; then
-  echo "mutation runs need a PID namespace for each test, and this machine did not give one:" >&2
-  echo "unshare needs Linux with unprivileged user namespaces allowed." >&2
-  exit 1
-fi
-
 host=$(rustc -vV | sed -n 's/^host: //p')
 var=CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER
 export "$var=$runner"
-cargo mutants "$@"
+export NEXTEST_PROFILE=mutants
+cargo mutants --timeout "$timeout" "$@"

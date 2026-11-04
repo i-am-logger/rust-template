@@ -66,6 +66,7 @@ port = 7842
 paths = [
   "Cargo.lock",
   "Cargo.toml",
+  ".config/nextest.toml",
   "devenv.lock",
   "devenv.nix",
   "devenv.yaml",
@@ -251,6 +252,46 @@ cargo xtask fresh-tests || exit 1
 crates=$(cargo xtask crates --role domain,core) || exit 1
 # shellcheck disable=SC2086 # one word per -p argument
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-diff target/mutants.diff
+'''
+
+# What a mutation run relies on (.cargo/contain-proof) holds, and the proof is
+# seen failing for each reason: an unshare that is refused, a runner with no PID
+# namespace, a runner that leaves its shell as the group's leader, and a nextest
+# profile whose kill does not go straight to SIGKILL.
+[[watch.check]]
+name = "containment"
+on = "inputs"
+paths = [".cargo/contain-test", ".cargo/contain-proof", ".config/nextest.toml"]
+command = '''
+mkdir -p target
+c=$(mktemp -d target/contain-controls.XXXXXX) || exit 1
+trap 'rm -rf "$c"' EXIT
+mkdir "$c/bin"
+.cargo/contain-proof .cargo/contain-test .config/nextest.toml > /dev/null || exit 1
+refused() {
+  if .cargo/contain-proof "$2" "$3" > /dev/null 2> "$c/err"; then
+    echo "$1: the proof passed" >&2
+    return 1
+  fi
+  grep -q "$4" "$c/err" || {
+    echo "$1: refused for another reason:" >&2
+    cat "$c/err" >&2
+    return 1
+  }
+}
+sed 's/ --pid --fork --kill-child --mount-proc//' .cargo/contain-test > "$c/no-pid"
+sed 's/^exec unshare/unshare/' .cargo/contain-test > "$c/no-exec"
+sed 's/grace-period = "0s"/grace-period = "10s"/' .config/nextest.toml > "$c/grace.toml"
+! cmp -s .cargo/contain-test "$c/no-pid" || { echo "no-pid: nothing planted" >&2; exit 1; }
+! cmp -s .cargo/contain-test "$c/no-exec" || { echo "no-exec: nothing planted" >&2; exit 1; }
+! cmp -s .config/nextest.toml "$c/grace.toml" || { echo "grace: nothing planted" >&2; exit 1; }
+chmod +x "$c/no-pid" "$c/no-exec"
+printf '#!/bin/sh\nexit 1\n' > "$c/bin/unshare"
+chmod +x "$c/bin/unshare"
+(PATH="$PWD/$c/bin:$PATH"; refused "refused unshare" .cargo/contain-test .config/nextest.toml "no PID namespace") || exit 1
+refused "no PID namespace" "$c/no-pid" .config/nextest.toml "outlived its test" || exit 1
+refused "no exec" "$c/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
+refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 '''
 
 # The gates' own gate: one violation planted per gate in a scratch copy
