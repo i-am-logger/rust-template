@@ -225,10 +225,12 @@ command = "cargo deny --log-level error check licenses bans sources"
 # is about a gigabyte per job. Each mutant runs the whole workspace's tests in
 # that copy while the baseline runs only those of the mutated crates, so
 # fresh-tests runs them all in such a copy first: a test that fails there for a
-# reason outside the code would otherwise count as catching every mutant.
+# reason outside the code would otherwise count as catching every mutant. It
+# runs on a commit, not while a tree is being edited.
 [[watch.check]]
 name = "mutants-diff"
 on = "workspace"
+committed-only = true
 paths = ["layers.toml"]
 refs = ["HEAD", "refs/heads/master", "refs/remotes/origin/"]
 command = '''
