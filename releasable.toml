@@ -308,8 +308,7 @@ tier = "on-commit"
 base = "passed"
 paths = ["layers.toml"]
 command = '''
-base="${RELEASABLE_BASE:-}"
-[ -n "$base" ] || base=$(git rev-parse --verify --quiet HEAD^) || base=$(git hash-object -t tree /dev/null)
+base="${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}"
 mkdir -p target
 git diff "$base" -- '*.rs' > target/mutants.diff
 if [ ! -s target/mutants.diff ]; then
