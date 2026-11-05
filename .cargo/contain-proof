@@ -42,7 +42,9 @@ leader=$!
 IFS= read -r -t 3 -u 3 line || refuse "a test under the runner did not start"
 [ "$line" = ready ] || refuse "a test under the runner said: $line"
 kill -TERM -- "-$leader"
-sleep 1
+# Blocks on the test's pipe, which closes if everything died at once; a leader
+# that lives holds it, and the deadline ends the wait.
+IFS= read -r -t 1 -u 3 line || true
 state=$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "/proc/$leader/status" 2>/dev/null || true)
 case $state in
   "" | Z)

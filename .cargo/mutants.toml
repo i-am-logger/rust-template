@@ -11,5 +11,6 @@ test_tool = "nextest"
 # it the copy takes every ignored file too, such as the target/ folders of the
 # release worktrees under .claude/worktrees/, gigabytes per run.
 gitignore = true
-# Which crates are mutated is chosen by role (the mutants-diff check in
-# releasable.toml): domain and core, from layers.toml.
+# Every crate a diff touches is mutated: the mutants-diff check in releasable.toml
+# passes --workspace, since with no package named cargo-mutants takes only the
+# default members.

@@ -210,3 +210,17 @@ the `qa` profile, 3 seeds each, load 27 to 40:
 The time follows the cases, about 12 µs a case. `.cargo/properties` takes 20 000: a
 choice, since no source gives a number. It keeps the cost under a second here, and
 about 12 s for a property 50 times slower.
+
+### Every crate, not only domain and core
+
+Every mutant of the workspace through `.cargo/contained-mutants --workspace`. With
+no package named, cargo-mutants takes only the default members, here the driver.
+
+| The run | Mutants | Caught | Missed | Unviable |
+|---|---|---|---|---|
+| the driver, before it had tests of its own | 10 | 3 | 6 | 1 |
+| the workspace, with `crates/my-project/tests/driver.rs` | 89 | 50 | 0 | 39 |
+
+The 6 were real gaps: `run` replaced by `Ok(())`, `main` by a default exit code, and
+the marks' switch. Each of those lines would have gone red the first time a commit
+touched it. 40 s, one run, slowest test 0.07 s.

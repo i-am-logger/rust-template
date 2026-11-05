@@ -286,7 +286,7 @@ tier = "on-commit"
 command = ".cargo/properties"
 
 # The strength gate: every mutant of a line changed since the last commit that
-# passed, in domain or core, must be caught by some test (cargo-mutants,
+# passed, in any crate, must be caught by some test (cargo-mutants,
 # whole-workspace tests; .cargo/mutants.toml). A survivor is a change no test
 # notices. Its cost follows the change: a commit is compared only with what has
 # not been judged, $RELEASABLE_BASE, so what did not pass is compared again with
@@ -306,7 +306,6 @@ name = "mutants-diff"
 on = "workspace"
 tier = "on-commit"
 base = "passed"
-paths = ["layers.toml"]
 command = '''
 base="${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}"
 mkdir -p target
@@ -315,15 +314,12 @@ if [ ! -s target/mutants.diff ]; then
   echo "no Rust lines changed since $base: no mutants to test"
   exit 0
 fi
-crates=$(accountable list crates --role domain,core) || exit 1
-# shellcheck disable=SC2086 # one word per -p argument
-mutants=$(cargo mutants --list $crates --in-diff target/mutants.diff) || exit 1
+mutants=$(cargo mutants --list --workspace --in-diff target/mutants.diff) || exit 1
 if [ -z "$mutants" ]; then
   echo "no mutants in the lines changed since $base"
   exit 0
 fi
-# shellcheck disable=SC2086 # one word per -p argument
-PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-diff target/mutants.diff
+PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in-diff target/mutants.diff
 '''
 
 # What a mutation run relies on (.cargo/contain-proof) holds, and the proof is

@@ -73,7 +73,7 @@ default-filter = "not binary(end_to_end)"
 On one project, at one code state, the same 140 of 140 mutants were caught
 without such tests, and with no fixtures run, none were left behind. A later
 mutant only such a test could notice shows as a survivor: the fix is a test in
-the domain or core crate. The filtered tests still run in the `unit` check.
+the crate the mutant is in. The filtered tests still run in the `unit` check.
 
 ## Gates and instruments
 
@@ -94,7 +94,7 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 |---|---|
 | `accountable check tests` | no test skips itself into a pass; controls state their count (`assert_eq!`, not `n > K`); every `#[ignore]` is listed in `ignores.toml` with its reason |
 | `accountable check coverage` | every public function of domain and core is called by some test |
-| the `mutants-diff` check | every mutant of a line changed since the last commit that passed, in domain or core, is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`accountable fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
+| the `mutants-diff` check | every mutant of a line changed since the last commit that passed, in any crate, is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`accountable fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
 | the `containment` check | what a mutation run relies on holds (`.cargo/contain-proof`), and the proof is seen failing for each reason; a mutation run also fails, before it tests a mutant and after, if its slowest test took more than a third of nextest's period (`.cargo/test-margin`), since a correct test past the period counts as catching a mutant |
 | the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
 | the `properties` check | the properties of the crates a commit changed and what depends on them, at 20 000 cases, with a seed from its content; on red it says whether the same seed fails at the parent, and a failure stays in `unit` once its regressions file is committed |
