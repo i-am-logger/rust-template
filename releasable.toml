@@ -400,7 +400,11 @@ printf "$timeout_log" > "$fx/log/m.log"
 cat > "$c/fx-bin/cargo" <<'SH'
 #!/bin/sh
 case "$1" in
-  nextest) [ "$RC_UNMUTATED" = passed ] ;;
+  nextest)
+    [ "$RC_UNMUTATED" != passed ] || exit 0
+    [ "$RC_UNMUTATED" != TIMEOUT ] || echo "        TIMEOUT [  30.003s] ( 1/2) core::t a_test"
+    exit 100
+    ;;
   mutants)
     while [ "$1" != --output ]; do shift; done
     mkdir -p "$2/mutants.out/log"
@@ -415,6 +419,8 @@ grep -q 'CAUGHT-BY TIMEOUT core::t a_test a.rs:1:1: replace x' "$c/err" || { ech
 grep -q 'RECHECK core::t a_test unmutated passed mutant TIMEOUT => caught' "$c/err" || { echo "the recheck was misread:" >&2; cat "$c/err" >&2; exit 1; }
 if recheck TIMEOUT TIMEOUT; then echo "a test that overruns unmutated: not refused" >&2; exit 1; fi
 grep -q 'overruns with no mutant' "$c/err" || { echo "a slow test: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+if recheck failed TIMEOUT; then echo "a test run that failed: not refused" >&2; exit 1; fi
+grep -q 'does not pass with no mutant (failed)' "$c/err" || { echo "a test run that failed: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 if recheck passed passed; then echo "a mutant that did not overrun again: not refused" >&2; exit 1; fi
 grep -q 'the first time was the machine' "$c/err" || { echo "a false catch: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 printf '\n*** a.rs:1:1: replace x\n        FAIL [   0.010s] ( 1/2) core::t a_test\n' > "$fx/log/m.log"

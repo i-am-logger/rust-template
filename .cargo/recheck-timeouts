@@ -51,18 +51,24 @@ for log in "${logs[@]}"; do
   [ "$verb" = TIMEOUT ] || continue
   binary=${test_id%% *}
   test_name=${test_id#* }
-  if cargo nextest run --workspace --cargo-quiet -E "binary_id(=$binary) & test(=$test_name)" > /dev/null 2>&1; then
+  ran=$(mktemp)
+  if cargo nextest run --workspace --cargo-quiet -E "binary_id(=$binary) & test(=$test_name)" > "$ran" 2>&1; then
     unmutated=passed
   else
-    unmutated=TIMEOUT
+    unmutated=$(first_failure "$ran" | awk '{print $1}')
+    unmutated=${unmutated:-failed}
+    tail -n 20 "$ran" >&2
   fi
+  rm -f "$ran"
   again=$(mutant_again "$name" "$@")
   if [ "$unmutated" = passed ] && [ "$again" = TIMEOUT ]; then
     echo "RECHECK $test_id unmutated $unmutated mutant $again => caught"
   else
     red=1
-    if [ "$unmutated" != passed ]; then
+    if [ "$unmutated" = TIMEOUT ]; then
       why="the test overruns with no mutant, so it caught nothing"
+    elif [ "$unmutated" != passed ]; then
+      why="the test does not pass with no mutant ($unmutated), so it caught nothing"
     else
       why="the mutant did not overrun again, so the first time was the machine"
     fi
