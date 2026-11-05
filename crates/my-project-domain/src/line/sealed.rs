@@ -2,8 +2,10 @@
 
 /// A line's typestate: "an abstraction of the operations currently
 /// available on an object, which may change as the program executes"
-/// [[source: aldrich-2009-typestate]] section 1. Sealed, so no other crate
+/// [[source: aldrich-2009-typestate §1]]. Sealed, so no other crate
 /// can add a state.
+///
+/// [[concept: line-state]].
 ///
 /// ```rust
 /// use my_project_domain::{Building, BytePos, Complete, Line};

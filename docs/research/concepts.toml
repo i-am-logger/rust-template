@@ -1,0 +1,71 @@
+# What this project's own words mean, for a type no source gives a meaning for: a kind of
+# something, and what sets it apart. `accountable check sources` holds each entry; a type
+# names one as [[concept: <name>]], and many types may name one. `accountable list
+# concepts` reads each aloud as "a <parent> that <differentia>".
+#
+# [concepts.<name>]
+# is_a = "..."           # another concept, or a source as `key §locator`
+# elucidation = "..."    # in place of `is_a`: what it is, where nothing can be its parent
+# differentia = "that ..."
+# searched = ["<terms>: <what they found>"]   # where no source names it
+# decision = "D3"        # optional: why this design
+
+[concepts.tally]
+elucidation = "A whole number of things."
+differentia = "that it counts what was refused or dropped, and stops at its limit"
+searched = ["counter type, tally in domain modelling, saturating counter: T10 06-175r0 defines a saturating counter, one that stays at its maximum; nothing on a tally as a domain term"]
+
+[concepts.host-event]
+elucidation = "Something that happened, as a machine's host tells it."
+differentia = "that it reaches the machine as one call: a read, a clock reading or the end of input"
+searched = ["discrete event system, definition of an event: the state of such a system moves by discrete events, and the standard text's own wording could not be read"]
+
+[concepts.owed-output]
+elucidation = "Something a machine owes the world outside it."
+differentia = "that it waits in a queue until the host reads it"
+searched = ["Mealy machine output, functional core and imperative shell, effect: a Mealy output belongs to a transition, and a shell carries out what its core returns; no source names an output the host polls for"]
+
+[concepts.stored-record]
+elucidation = "A value written out as bytes, to be read back later."
+differentia = "that its bytes are a contract: a fixed layout, with its kind and version first"
+searched = ["serialization record header, version field, type tag: implementations hold fixed headers with a version and a type byte; no standard defines the term"]
+
+[concepts.line-record]
+is_a = "stored-record"
+differentia = "that it summarises one line: where it starts, its length and its words"
+searched = ["summary record of a line: in the search for stored-record, nothing names one"]
+
+[concepts.record-tag]
+elucidation = "A byte at a known place in a stored record, saying how to read the rest."
+differentia = "that an unknown value reads as unknown, not as a fault"
+searched = ["serialization record header, version field, type tag: implementations hold a version and a type byte; no standard defines the term"]
+
+[concepts.record-kind]
+is_a = "record-tag"
+differentia = "that it says what the record is"
+searched = ["record type tag: in the search for record-tag, implementations hold a type byte; no standard defines it"]
+
+[concepts.line-version]
+is_a = "record-tag"
+differentia = "that it says which layout of a line record follows"
+searched = ["layout version field: in the search for record-tag, implementations hold a version; no standard defines it"]
+
+[concepts.line-state]
+elucidation = "How far a line has got in being read."
+differentia = "that the type system holds it, so each stage has its own operations"
+searched = ["line under construction, line buffer, state of a line being read, typestate: shells' lexers hold parser states, and typestate papers give the form; no source names these stages"]
+
+[concepts.line-building]
+is_a = "line-state"
+differentia = "that its line still takes bytes"
+searched = ["a line still being read: in the search for line-state, no source names this stage"]
+
+[concepts.line-complete]
+is_a = "line-state"
+differentia = "that its line has ended"
+searched = ["a line that has ended: POSIX defines a line and an incomplete line, not this stage"]
+
+[concepts.push-outcome]
+elucidation = "What became of one byte offered to a line."
+differentia = "that it was taken or refused"
+searched = ["result of offering to a bounded buffer, accepted or rejected, backpressure outcome: libraries name their own results, among them accepted, refused and rejected; no standard term"]

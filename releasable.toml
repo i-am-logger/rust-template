@@ -94,8 +94,7 @@ on = "files"
 command = "treefmt --stdin"
 
 # An accountable gate reruns for what it reads: `sources`, `docs` and `snippets`
-# read every file, and `arch` looks for an exemptions.toml a list may not name
-# while it does not exist, so they are `on = "tree"`; the others read the crates
+# and `arch` read every file, so they are `on = "tree"`; the others read the crates
 # and the policy files each names, as strace shows of them. A move of the
 # accountable pin traces them again, since a list that names too little reuses a
 # stale green. None is `on = "tests"`: releasable takes the first `tests` check as
@@ -108,7 +107,8 @@ command = "accountable check sources"
 [[watch.check]]
 name = "clippy"
 on = "workspace"
-command = "cargo clippy --quiet --workspace --all-targets --all-features -- -D warnings"
+paths = ["budgets.toml"]
+command = "accountable check clippy"
 
 [[watch.check]]
 name = "check"
@@ -129,7 +129,7 @@ command = "accountable check layers"
 [[watch.check]]
 name = "budgets"
 on = "workspace"
-paths = ["budgets.toml", "layers.toml"]
+paths = ["budgets.toml", "docs/research/sources/MANIFEST.toml", "layers.toml"]
 command = "accountable check budgets"
 
 # No macro expands `unsafe` into a crate unless layers.toml [macros] approves
@@ -200,7 +200,7 @@ name = "bare"
 on = "workspace"
 paths = ["layers.toml"]
 command = '''
-crates=$(accountable list crates --role domain,core) || exit 1
+crates=$(accountable list crates --holds pure) || exit 1
 for t in x86_64-unknown-none thumbv7em-none-eabihf; do
   # shellcheck disable=SC2086 # one word per -p argument
   cargo build --quiet --no-default-features --target "$t" $crates || exit 1
@@ -271,6 +271,31 @@ case "$out" in
 esac
 rm -f "$planted"
 deny
+'''
+
+# layers.toml says what this project requires and which role holds it, and each line
+# is what keeps a gate on: with no `holds`, a role is held to nothing, and the gates
+# stop applying without a word. A copy with each line dropped must be told apart.
+[[watch.check]]
+name = "obligations"
+on = "inputs"
+paths = ["layers.toml"]
+command = '''
+stands() {
+  grep -qx 'requires = \["types", "machine"\]' "$1" &&
+    sed -n '/^\[roles\.domain\]$/,/^\[/p' "$1" | grep -qx 'holds = \["pure", "types"\]' &&
+    sed -n '/^\[roles\.core\]$/,/^\[/p' "$1" | grep -qx 'holds = \["pure", "machine"\]'
+}
+stands layers.toml || { echo "layers.toml no longer requires types and machine, or a role no longer holds them" >&2; exit 1; }
+copy=$(mktemp) || exit 1
+trap 'rm -f "$copy"' EXIT
+for line in '^requires = ' '^holds = \["pure", "types"\]$' '^holds = \["pure", "machine"\]$'; do
+  sed "/$line/d" layers.toml > "$copy"
+  if stands "$copy"; then echo "dropping $line went unseen" >&2; exit 1; fi
+done
+for holds in pure types machine; do
+  [ -n "$(accountable list crates --holds "$holds")" ] || { echo "no crate holds $holds" >&2; exit 1; }
+done
 '''
 
 # Every property at depth, with a seed from the commit's content (.cargo/properties),

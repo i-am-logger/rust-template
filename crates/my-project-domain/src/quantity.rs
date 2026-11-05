@@ -12,7 +12,7 @@
 ///
 /// the stream's counterpart of POSIX's file offset, "the byte position in the
 /// file where the next I/O operation begins", which POSIX does not define for
-/// a pipe [[source: posix-2024-definitions]] 3.148 File Offset. Here the
+/// a pipe [[source: posix-2024-definitions §3.148 File Offset]]. Here the
 /// reader counts it, so it exists for any stream.
 ///
 /// ```rust
@@ -43,8 +43,7 @@ impl BytePos {
     }
 
     /// The position `by` bytes further on, as a read moves the file offset
-    /// "by the number of bytes actually read" [[source: posix-2024-read]]
-    /// DESCRIPTION. Saturates at the end of the range, and says so in its
+    /// "by the number of bytes actually read" [[source: posix-2024-read §DESCRIPTION]]. Saturates at the end of the range, and says so in its
     /// name: a stream of 2^64 bytes is refused, not wrapped.
     ///
     /// ```rust
@@ -80,12 +79,12 @@ impl BytePos {
 
 /// The length of one read: how many bytes a host handed over at once, the
 /// count POSIX `read()` returns, "the number of bytes actually read"
-/// [[source: posix-2024-read]] RETURN VALUE.
+/// [[source: posix-2024-read §RETURN VALUE]].
 ///
 /// Distinct from [`ByteLen`] because the two have different ranges -- a read
 /// may be larger than any line we keep -- and a type that silently narrowed
 /// one into the other would truncate without saying so
-/// [[source: rust-api-guidelines-type-safety]] C-NEWTYPE.
+/// [[source: rust-api-guidelines-type-safety §C-NEWTYPE]].
 ///
 /// ```rust
 /// use my_project_domain::ReadLen;
@@ -125,7 +124,7 @@ impl ReadLen {
 ///
 /// the "zero or more
 /// non-`<newline>` characters" of a POSIX line
-/// [[source: posix-2024-definitions]] 3.185 Line. Stored as `u32`: a line
+/// [[source: posix-2024-definitions §3.185 Line]]. Stored as `u32`: a line
 /// longer than 4 GiB is refused and counted ([`crate::Pushed::Refused`]),
 /// never wrapped.
 ///
@@ -186,8 +185,7 @@ impl ByteLen {
 }
 
 /// How many words a line holds, a word being "a non-zero-length string of
-/// characters delimited by white space" [[source: posix-2024-wc]]
-/// DESCRIPTION. Saturates, and says so in its name.
+/// characters delimited by white space" [[source: posix-2024-wc §DESCRIPTION]]. Saturates, and says so in its name.
 ///
 /// ```rust
 /// use my_project_domain::WordCount;
@@ -246,7 +244,7 @@ impl WordCount {
 /// POSIX's
 /// `CLOCK_MONOTONIC`, whose reading is "the amount of time (in seconds and
 /// nanoseconds) since an unspecified point in the past"
-/// [[source: posix-2024-clock-getres]] DESCRIPTION, here in milliseconds.
+/// [[source: posix-2024-clock-getres §DESCRIPTION]], here in milliseconds.
 ///
 /// The core never reads a clock (pillar 2): the host reads one and hands the
 /// time in as [`crate::Event::Tick`]. Only the host creates these.
@@ -314,7 +312,7 @@ impl Millis {
 }
 
 /// An interval between two readings of the monotonic clock, which "cannot be
-/// set via `clock_settime()`" [[source: posix-2024-clock-getres]] DESCRIPTION,
+/// set via `clock_settime()`" [[source: posix-2024-clock-getres §DESCRIPTION]],
 /// so a difference of two readings is time that passed.
 ///
 /// There is no public
@@ -352,8 +350,8 @@ impl Elapsed {
 /// For counters the host reads: refusals,
 /// drops. Saturates, and says so in its name. A type of its own so a count is
 /// not mistaken for any other number
-/// [[source: rust-api-guidelines-type-safety]] C-NEWTYPE; what it counts is
-/// this crate's design, with no literature behind it.
+/// [[source: rust-api-guidelines-type-safety §C-NEWTYPE]]. What it counts is
+/// [[concept: tally]].
 ///
 /// ```rust
 /// use my_project_domain::Tally;

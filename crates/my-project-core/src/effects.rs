@@ -46,8 +46,8 @@ impl<const N: usize> Effects<N> {
     /// ```rust
     /// use my_project_core::Effects;
     ///
-    /// const QUEUE: Effects<2> = Effects::new();
-    /// assert_eq!(QUEUE.as_slice().len(), 0);
+    /// let queue: Effects<2> = Effects::new();
+    /// assert_eq!(queue.as_slice().len(), 0);
     /// ```
     ///
     /// ```compile_fail,E0080

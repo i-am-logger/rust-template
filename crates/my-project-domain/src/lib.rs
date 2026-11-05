@@ -40,7 +40,7 @@
 #![deny(clippy::float_arithmetic)]
 #![expect(
     non_ascii_idents,
-    reason = "zerocopy's derive expands to a name that isn't ASCII; rustc takes this lint only at a crate's root"
+    reason = "zerocopy's derive expands to a name that isn't ASCII, and rustc takes this lint only at a crate's root; so a real non-ASCII name in this crate goes uncaught"
 )]
 #![no_std]
 

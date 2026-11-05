@@ -11,8 +11,9 @@ use crate::{ByteLen, BytePos, Millis, Wire, WordCount};
 /// a read, the clock, the end of input -- into one of these (pillar 2). The
 /// core is sans-I/O: "defined entirely in terms of synchronous functions
 /// returning synchronous results, and that does not block or wait for any
-/// form of I/O" [[source: sans-io]] "What Is An I/O-Free Protocol
-/// Implementation?".
+/// form of I/O" [[source: sans-io §What Is An I/O-Free Protocol Implementation?]].
+///
+/// [[concept: host-event]].
 ///
 /// ```rust
 /// use my_project_domain::{Event, Millis, ReadLen, Wire};
@@ -34,7 +35,9 @@ pub enum Event<'input> {
 
 /// Everything the core can owe the host. Queued, and polled by the host --
 /// never a callback: produced "in response to the calling code's request"
-/// [[source: sans-io]] "Events".
+/// [[source: sans-io §Events]].
+///
+/// [[concept: owed-output]].
 ///
 /// ```rust
 /// use my_project_domain::{BytePos, Effect, Line, Millis, Pushed, Wire};
@@ -68,10 +71,11 @@ const LINE_V1: u8 = 1;
 /// Read back through a checked accessor, since a byte off a disk or a
 /// socket is not necessarily one of these: "Rust's field-less enums can only
 /// legally hold the discriminant values"
-/// [[source: rust-reference-type-layout]] "The C representation", field-less
+/// [[source: rust-reference-type-layout §The C representation]], field-less
 /// enums, so the byte is read with zerocopy's `TryFromBytes`, for "types for
-/// which some bit patterns are valid" [[source: zerocopy-0.8.63-lib]]
-/// `TryFromBytes`.
+/// which some bit patterns are valid" [[source: zerocopy-0.8.63-lib §`TryFromBytes`]].
+///
+/// [[concept: record-kind]].
 ///
 /// ```rust
 /// use my_project_domain::{ByteLen, BytePos, LineRecord, RecordKind, WordCount};
@@ -99,9 +103,9 @@ pub enum RecordKind {
 /// A new layout is a new
 /// variant, so stored bytes of an older one are still told apart. One byte:
 /// "a field-less enum with a u8 representation can only have discriminants
-/// between 0 and 255 inclusive" [[source: rust-reference-type-layout]] "The
-/// primitive representations". Leading a record with its kind and layout is
-/// this crate's convention, with no literature behind it.
+/// between 0 and 255 inclusive" [[source: rust-reference-type-layout §The primitive representations]].
+///
+/// [[concept: line-version]].
 ///
 /// ```rust
 /// use my_project_domain::{ByteLen, BytePos, LineRecord, LineVersion, WordCount};
@@ -128,11 +132,13 @@ pub enum LineVersion {
 /// [`LineRecord::kind`] and [`LineRecord::version`] before trusting the rest.
 ///
 /// `repr(C)` lays the fields out "in declaration order"
-/// [[source: rust-reference-type-layout]] "`#[repr(C)]` Structs"; the
+/// [[source: rust-reference-type-layout §`#[repr(C)]` Structs]]; the
 /// multi-byte fields are zerocopy's byte-order types, which "have alignment 1,
 /// and take a type parameter specifying the byte order"
-/// [[source: zerocopy-0.8.63-byteorder]] module docs, so no padding falls
+/// [[source: zerocopy-0.8.63-byteorder §module docs]], so no padding falls
 /// between them.
+///
+/// [[concept: line-record]].
 ///
 /// ```rust
 /// use my_project_domain::{BytePos, LineRecord, Line, Pushed, Wire};

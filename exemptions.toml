@@ -1,0 +1,8 @@
+# Failures a structural rule holds off, each with why. `accountable check arch` fails an
+# entry that no longer holds one.
+
+[[exempt]]
+rule = "lint-not-lowered"
+place = "Cargo.toml [workspace.lints.clippy] redundant_pub_crate"
+reason = "It is in `nursery` and contradicts rustc's `unreachable_pub`, which is denied."
+until = "Clippy stops contradicting rustc here."

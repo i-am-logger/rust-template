@@ -9,9 +9,9 @@
 /// POSIX's white-space class, which in
 /// the POSIX locale holds "exactly `<space>`, `<form-feed>`, `<newline>`,
 /// `<carriage-return>`, `<tab>`, and `<vertical-tab>`"
-/// [[source: posix-2024-locale]] 7.3.1 `LC_CTYPE`, `space`. `<newline>` has a
+/// [[source: posix-2024-locale §7.3.1 `LC_CTYPE`]], `space`. `<newline>` has a
 /// class of its own because it also ends a line
-/// [[source: posix-2024-definitions]] 3.185 Line.
+/// [[source: posix-2024-definitions §3.185 Line]].
 ///
 /// ```rust
 /// use my_project_domain::{ByteClass, Wire};

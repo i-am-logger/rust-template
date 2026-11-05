@@ -7,8 +7,10 @@ use crate::{ByteClass, ByteLen, BytePos, LineRecord, WordCount};
 mod sealed;
 
 /// A line still taking bytes: the state in which `push` exists
-/// [[source: aldrich-2009-typestate]] section 1. Uninhabited: it exists only
+/// [[source: aldrich-2009-typestate §1]]. Uninhabited: it exists only
 /// as a type.
+///
+/// [[concept: line-building]].
 ///
 /// ```rust
 /// use my_project_domain::{Building, BytePos, Line, Pushed, Wire};
@@ -22,8 +24,10 @@ mod sealed;
 #[derive(Clone, Copy, Debug)]
 pub enum Building {}
 /// A line that has ended: the state in which `record` exists
-/// [[source: aldrich-2009-typestate]] section 1. Uninhabited: it exists only
+/// [[source: aldrich-2009-typestate §1]]. Uninhabited: it exists only
 /// as a type.
+///
+/// [[concept: line-complete]].
 ///
 /// ```rust
 /// use my_project_domain::{BytePos, Complete, Line};
@@ -38,7 +42,9 @@ impl sealed::State for Building {}
 impl sealed::State for Complete {}
 
 /// What happened to a pushed byte: a type that says so, rather than a `bool`
-/// [[source: rust-api-guidelines-type-safety]] C-CUSTOM-TYPE.
+/// [[source: rust-api-guidelines-type-safety §C-CUSTOM-TYPE]].
+///
+/// [[concept: push-outcome]].
 ///
 /// ```rust
 /// use my_project_domain::{BytePos, Line, Pushed, Wire};
@@ -61,10 +67,10 @@ pub enum Pushed {
 ///
 /// POSIX's line is "a sequence of zero or more
 /// non-`<newline>` characters plus a terminating `<newline>` character"
-/// [[source: posix-2024-definitions]] 3.185 Line; one completed without its
+/// [[source: posix-2024-definitions §3.185 Line]]; one completed without its
 /// newline is POSIX's incomplete line, "one or more non-`<newline>`
 /// characters at the end of the file" (3.172). The states are typestate
-/// [[source: aldrich-2009-typestate]] section 1.
+/// [[source: aldrich-2009-typestate §1]].
 ///
 /// ```rust
 /// use my_project_domain::{BytePos, Line, Pushed, Wire};

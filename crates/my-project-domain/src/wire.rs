@@ -4,7 +4,7 @@ use crate::{ByteClass, ReadLen};
 
 /// One read's bytes, borrowed from the host's buffer (pillar 4: zero-copy):
 /// what POSIX `read()` leaves "into the buffer pointed to by buf"
-/// [[source: posix-2024-read]] DESCRIPTION.
+/// [[source: posix-2024-read §DESCRIPTION]].
 ///
 /// The core sees only [`ByteClass`]es, never the raw `u8`s: the one place a
 /// byte becomes a meaning is here.

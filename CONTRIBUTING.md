@@ -46,9 +46,12 @@ the doctests check runs.
 In a domain or core crate every public item's doc holds an example that runs
 and asserts what the doc says: a plain `rust` block, never `ignore` or
 `no_run`. A `compile_fail` block may show misuse beside it, but it is not the
-example. Every domain type cites the source it models, `[[source: <key>]]`
-with a clause, the key pinned in `docs/research/sources/MANIFEST.toml`; where
-no literature stands behind a type, its doc says so.
+example. Every domain type says where its meaning comes from: `[[source: <key> §<where>]]`
+with a clause, the key pinned in `docs/research/sources/MANIFEST.toml` with `about = "meaning"`,
+or `[[concept: <name>]]`, an entry in `docs/research/concepts.toml` saying what it is a kind of
+and what sets it apart. A source about form, such as how to shape a type, may stand beside
+either but does not give a type its meaning. `accountable list concepts` reads each concept
+aloud; if the sentence is false, the parent is wrong.
 
 ## Mutation testing
 
