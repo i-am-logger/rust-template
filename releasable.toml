@@ -323,7 +323,7 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-dif
 # test (.cargo/test-margin) is seen failing too, on logs written here. The flags of
 # .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
 # const fn that never ends, and .cargo/contained-mutants hands cargo-mutants those
-# flags and no shared target folder.
+# flags, and no shared target folder once there is more than one job.
 [[watch.check]]
 name = "containment"
 on = "inputs"
@@ -386,10 +386,27 @@ printf '#!/bin/sh\nif [ "$1" = mutants ]; then printf "%%s|%%s\\n" "${CARGO_TARG
 printf '#!/bin/sh\necho "        PASS [   0.010s] ( 1/1) a quick"\n' > "$c/bin/accountable"
 rm "$c/bin/unshare"
 chmod +x "$c/bin/cargo" "$c/bin/accountable"
-(PATH="$PWD/$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder .cargo/contained-mutants) || { echo "the wrapper, with cargo-mutants planted, failed" >&2; exit 1; }
-case "$(cat "$c/told")" in
+told() {
+  (PATH="$PWD/$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder "$@") > "$c/wrapper.log" 2>&1 || { echo "the wrapper, with cargo-mutants planted, failed:" >&2; cat "$c/wrapper.log" >&2; exit 1; }
+  cat "$c/told"
+}
+case "$(told .cargo/contained-mutants)" in
+  "/a/shared/folder|"*"$flags") ;;
+  *) echo "one job: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
+esac
+case "$(told .cargo/contained-mutants --jobs 2)" in
   "none|"*"$flags") ;;
-  *) echo "the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
+  *) echo "--jobs 2: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
+esac
+case "$(told .cargo/contained-mutants -j2)" in
+  "none|"*"$flags") ;;
+  *) echo "-j2: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
+esac
+cp -r .cargo "$c/dotcargo"
+printf 'jobs = 2\n' >> "$c/dotcargo/mutants.toml"
+case "$(told "$c/dotcargo/contained-mutants")" in
+  "none|"*"$flags") ;;
+  *) echo "jobs in mutants.toml: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
 esac
 '''
 

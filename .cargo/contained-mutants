@@ -39,9 +39,16 @@ accountable fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
 started=$CONTAIN_TMP/started
 : > "$started"
 status=0
-# Each job builds in its own copy: jobs that share a target folder overwrite each
-# other's binaries and report false catches.
-env -u CARGO_TARGET_DIR cargo mutants --timeout $((period * 3)) "$@" || status=$?
+# One job builds in the target folder it was given, warm, so a run's cost follows
+# its diff. Jobs that share a folder overwrite each other's binaries and report
+# false catches, so more than one job builds apart, each in its own copy.
+case " $* " in
+  *" --jobs"* | *" -j"*) unset CARGO_TARGET_DIR ;;
+esac
+if grep -q '^jobs' "$here/mutants.toml"; then
+  unset CARGO_TARGET_DIR
+fi
+cargo mutants --timeout $((period * 3)) "$@" || status=$?
 
 # A test that compiles is slower in a mutant's cold copy than in fresh-tests'
 # warm one. The baseline tests only the mutated crates, and each mutant the

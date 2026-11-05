@@ -172,3 +172,25 @@ naming one absolute folder, one run per row, load 28 to 54:
 | `--jobs 4`, one folder shared | 58 | 21 |
 
 The same 41 in the first two rows; 17 of the 58 are false catches.
+
+At one job, the folder it was given is the cheaper. One changed line, 1 mutant,
+the whole script, 5 runs each way in turn, load 44 to 77:
+
+| Target folder | Median | Range |
+|---|---|---|
+| the given folder, warm | 4 s | 4–37 s |
+| removed, so built in the mutant's copy | 14 s | 11–21 s |
+
+The ranges overlap only through the first run of the first arm. The removed arm
+builds again whatever the size of the change, so one job keeps the folder.
+
+The compile-fail test judges no mutant here. Every mutant, 2 runs each way, load
+35 to 87:
+
+| The mutation profile | Caught | Unviable | Slowest test |
+|---|---|---|---|
+| with `binary(typesystem)` | 41 | 38 | 14.3 s, 11.0 s |
+| without it | 41 | 38 | 0.10 s, 0.12 s |
+
+The same 41 in both. Its slowest test is what passed the 20 s limit under load
+(20.2 s at load 73, 22.7 s at load 58), and those runs were red for no mutant.
