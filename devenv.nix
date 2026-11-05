@@ -4,6 +4,9 @@
 , lib
 , ...
 }:
+# The tools build only for this system, and the checks need systemd and unshare.
+# Not read from `pkgs`: at this point that is infinite recursion.
+assert builtins.currentSystem == "x86_64-linux" || throw "this dev shell needs x86_64 Linux, so a Mac cannot enter it: releasable and accountable build only there, and the checks need systemd and unshare. This machine is ${builtins.currentSystem}.";
 let
   # A virtual workspace has no [package]: the project's name and description
   # live in [workspace.metadata.project], its version in [workspace.package].

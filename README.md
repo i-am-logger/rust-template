@@ -8,9 +8,9 @@
 
 </div>
 
-> A Rust workspace built on six pillars: a domain type system, an
-> event-driven core, enforced layering, zero-copy, `no_std` and no `unsafe` --
-> each one a gate that fails the build, not a guideline.
+> Start a Rust project whose architecture can't drift: if a rule breaks, the build
+> fails. Six pillars hold it: a domain type system, an event-driven core, enforced
+> layering, zero-copy, `no_std` and no `unsafe`.
 
 ## What you get
 
@@ -25,6 +25,9 @@
   check and moves the version becomes one.
 
 ## Start here
+
+This needs x86_64 Linux: the tools build only there, and the checks need systemd
+and `unshare`. A Mac cannot enter the dev shell.
 
 ```bash
 # Enter devenv shell
