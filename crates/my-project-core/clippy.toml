@@ -23,6 +23,7 @@ disallowed-methods = [
   { path = "std::mem::ManuallyDrop::new", reason = "pillar 4: own, don't leak -- use an RAII guard" },
   { path = "core::mem::forget", reason = "pillar 4: own, don't leak -- use an RAII guard" },
   { path = "core::mem::ManuallyDrop::new", reason = "pillar 4: own, don't leak -- use an RAII guard" },
+  { path = "std::thread::sleep", reason = "wait on the event, not the clock: block on what changes, with a deadline if one is needed" },
   # Sans-IO (pillar 2): no thread, no ambient randomness. `rand` is not in the
   # graph, so its paths are marked allow-invalid: they cost nothing until
   # someone adds the crate, which is exactly when they must fire.
