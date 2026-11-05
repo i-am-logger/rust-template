@@ -1,8 +1,8 @@
-//! The byte classes, as a `match` on the byte.
+//! The byte classes, as a table.
 //!
-//! [`ByteClass::of`] is the definition: it needs no initialiser at startup and
-//! holds no data. The test checks every one of the 256 inputs against a
-//! definition written independently of it.
+//! [`ByteClass::of`] loads one entry per byte. The table is built at compile time, and
+//! the test checks every one of the 256 inputs against a definition written
+//! independently of it.
 
 /// What a byte means to a line counter:
 ///
@@ -36,16 +36,26 @@ pub enum ByteClass {
     Other,
 }
 
+/// Each byte's class. One load per byte: 5.5% fewer instructions than a `match` over
+/// the same bytes (`MEASUREMENTS.md`).
+static CLASS: [ByteClass; 256] = {
+    let mut table = [ByteClass::Other; 256];
+    table[0x0a] = ByteClass::Newline;
+    table[0x09] = ByteClass::Space;
+    table[0x0b] = ByteClass::Space;
+    table[0x0c] = ByteClass::Space;
+    table[0x0d] = ByteClass::Space;
+    table[0x20] = ByteClass::Space;
+    table
+};
+
 impl ByteClass {
-    /// The class of one byte.
+    /// The class of one byte. A `u8` always indexes 256 entries, so the compiler drops
+    /// the check, and `Other` is never what this returns for a byte the table holds.
     #[must_use]
     #[inline]
-    pub(crate) const fn of(byte: u8) -> Self {
-        match byte {
-            b'\n' => Self::Newline,
-            b' ' | b'\t' | b'\r' | 0x0b | 0x0c => Self::Space,
-            _ => Self::Other,
-        }
+    pub(crate) fn of(byte: u8) -> Self {
+        CLASS.get(usize::from(byte)).copied().unwrap_or(Self::Other)
     }
 }
 

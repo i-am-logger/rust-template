@@ -47,7 +47,7 @@ Every clippy group, the restriction lints and what rustc leaves off are denied i
 
 Held by other means: `clippy::float_arithmetic` is denied at the root of each pure crate and free in a program. `non_ascii_idents` is denied, with one `#![expect]` at the domain crate's root: zerocopy's derive expands to a name that isn't ASCII, and rustc takes this lint only at a crate's root, so a real non-ASCII name in that crate goes uncaught. `clippy::multiple_crate_versions` holds, with `allowed-duplicate-crates = ["syn"]`: `syn` 2 through zerocopy-derive, `syn` 3 through clap_derive and thiserror-impl.
 
-**Evidence:** each exclusion by reading the lint and, for those last ruled on, by planting its fault in a scratch crate. Paying the set down changed no outcome: every mutant, 85, 48 caught, 0 missed, 37 unviable. A run on 200 MB of input took a median of 439.5 ms against 431.5 ms, with an A/A arm at 439.5 ms and ranges that overlap (`MEASUREMENTS.md`).
+**Evidence:** each exclusion by reading the lint and, for those last ruled on, by planting its fault in a scratch crate. Paying the set down changed no outcome, 0 missed, and it cost +6.1% in instructions on a fixed input, mostly a table written as a `match`; the table came back, and the rest is +0.3% (`MEASUREMENTS.md`).
 
 **Cost:** a lint table of about 170 lines, and code written to it: a word for a one-letter name, a doc comment on every private item.
 

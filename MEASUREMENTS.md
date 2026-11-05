@@ -240,8 +240,9 @@ turn, load about 70:
 | before, repeated | 439.5 ms | 399–527 ms |
 | after | 439.5 ms | 416–482 ms |
 
-The ranges overlap, so this shows no result: no measured cost from the class table
-becoming a `match`, or the checked arithmetic. Every mutant of the workspace after
+~~The ranges overlap, so this shows no result: no measured cost from the class table
+becoming a `match`, or the checked arithmetic.~~ Time could not see it: instructions
+did (below, "Instructions on a fixed input"), and the table is back. Every mutant of the workspace after
 it: 85, 48 caught, 0 missed, 37 unviable, 144 s.
 
 ### A catch by timeout
@@ -291,3 +292,25 @@ holds a test that asks for a signature itself. One run each, stand-ins only:
 A census of what would reach a signer has to remove these entries to run, and must
 override both `gpg.program` and `gpg.openpgp.program`, since a machine's config can set
 the second, and it takes precedence for OpenPGP.
+
+### Instructions on a fixed input
+
+`valgrind --tool=cachegrind --cache-sim=no` over a program that drives `Machine` with
+every event kind on a fixed input of about 400 kB, built in release. Four runs at load
+156 gave the same number each time, on another program and on the driver.
+
+Over the 26 first-parent commits to 680f93e, 25 moved the count by 0.000%, in release
+and in `qa`. One commit touching code among them is a thin sample of what unrelated
+code does to inlining; adding a comment moved nothing.
+
+| Commit or arm | Instructions | Against the one before |
+|---|---|---|
+| 67e4e2c, before the strict lints | 11,994,399 | |
+| 0a92380, the strict lints | 12,726,175 | +6.1% |
+| the class table back, with `get` | 12,026,210 | -5.5%, and +0.3% on the first row |
+| a guard before the `match`, not kept | 13,591,016 | +6.8% on 0a92380 |
+| `+=` in `Effects::push`, not kept | 12,666,181 | -0.5% on 0a92380 |
+
+Every mutant after the table came back: 83, 46 caught, 0 missed, 37 unviable. The
+timing above could not see a 6.1% rise, with its arms' ranges overlapping, which is why
+instructions are the measure to hold.
