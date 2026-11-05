@@ -237,8 +237,9 @@ command = "cargo deny --log-level error check licenses bans sources"
 # that or for a dependency change. It reads a copy of that revision made for this
 # run, a git repository because cargo-deny requires one, and uses
 # no network. A planted advisory for a crate in Cargo.lock must turn it red first.
-# A new advisory reaches nothing until the revision moves, and nothing here says
-# how old the revision is: cargo-deny dates a copy by when it was made.
+# A new advisory reaches nothing until the revision moves. Each run says the date
+# of the revision, and no age turns this red: cargo-deny dates a copy by when it
+# was made.
 [[watch.check]]
 name = "advisories"
 on = "inputs"
@@ -252,6 +253,7 @@ work=$(mktemp -d) || exit 1
 trap 'rm -rf "$work"' EXIT
 git clone --quiet --shared --no-checkout "$from" "$work/$name" || exit 1
 git -C "$work/$name" checkout --quiet --detach "$rev" || { echo "the RustSec database at $from does not hold $rev"; exit 1; }
+echo "RustSec database as of $(git -C "$work/$name" log -1 --format=%cs)"
 sed "s|^\[advisories\]$|&\ndb-path = \"$work\"|" deny.toml > "$work/deny.toml"
 grep -q '^db-path = ' "$work/deny.toml" || { echo "deny.toml has no [advisories] table to name the copy in"; exit 1; }
 deny() { cargo deny --offline --log-level error check --config "$work/deny.toml" advisories; }
