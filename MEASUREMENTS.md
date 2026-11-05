@@ -278,3 +278,14 @@ stand-in signer that counts, one run each. A doctest reads the variable.
 
 With `SSH_AUTH_SOCK` empty, `ssh-add -l` says "Could not open a connection to your
 authentication agent": empty means no agent.
+
+A signer that always refuses, `gpg.program = false` through git's environment config,
+holds a test that asks for a signature itself. One run each, stand-ins only:
+
+| A test that | With it | Without those entries |
+|---|---|---|
+| sets `commit.gpgsign` and `gpg.program` in its repository | commit fails, nobody asked | red, the stand-in asked |
+| passes `-S`, with a `gpg` first on `PATH` | commit fails, nobody asked | red, that `gpg` asked |
+| passes `git -c gpg.program=<stand-in> -S` | the stand-in asked | the same |
+
+A census of what would reach a signer has to remove these entries to run.

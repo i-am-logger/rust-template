@@ -1,9 +1,16 @@
 # Whatever cargo runs, tests included, cannot sign with a key of this machine: git reads
-# no global or system config, so nothing asks it to sign, and no agent is reachable. A
-# test that needs git settings sets its own. `cargo run` gets this too, so a real release
-# runs a built binary. A shell script a check starts directly is outside it.
+# no global or system config, finds no agent, and any signer it is asked for is `false`,
+# whatever a repository's own config says. A test that really needs a signer names it in
+# its own line, `git -c gpg.program=...`, and every other git setting it needs it sets
+# itself. `cargo run` gets this too, so a real release runs a built binary. Outside it: a
+# shell script a check starts directly, and a test that calls `gpg` itself.
 [env]
 GIT_CONFIG_GLOBAL = { value = "/dev/null", force = true }
 GIT_CONFIG_NOSYSTEM = { value = "1", force = true }
+GIT_CONFIG_COUNT = { value = "2", force = true }
+GIT_CONFIG_KEY_0 = { value = "gpg.program", force = true }
+GIT_CONFIG_VALUE_0 = { value = "false", force = true }
+GIT_CONFIG_KEY_1 = { value = "gpg.openpgp.program", force = true }
+GIT_CONFIG_VALUE_1 = { value = "false", force = true }
 SSH_AUTH_SOCK = { value = "", force = true }
 GPG_AGENT_INFO = { value = "", force = true }
