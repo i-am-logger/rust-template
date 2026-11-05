@@ -298,6 +298,31 @@ for holds in pure types machine; do
 done
 '''
 
+# A copy of the template can still become a project of its own: .cargo/new-project on
+# a copy of the tracked tree, then what a rename can break. In a project already made,
+# no such crate is here and this passes. Its cost does not follow the change: it runs
+# for any tree change, in about 8 s here.
+[[watch.check]]
+name = "new-project"
+on = "tree"
+command = '''
+[ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
+work=$(mktemp -d) || exit 1
+trap 'rm -rf "$work"' EXIT
+git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done | tar -c --null -T - | tar -x -C "$work" || exit 1
+cd "$work" || exit 1
+git init -q -b development || exit 1
+git add -A || exit 1
+.cargo/new-project some-tool || exit 1
+if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-project'; then echo "the old name is still here" >&2; exit 1; fi
+[ -d crates/some-tool-domain ] || { echo "the crates did not move" >&2; exit 1; }
+accountable check docs || exit 1
+accountable check layers || exit 1
+treefmt --fail-on-change || exit 1
+cargo metadata --offline --locked --format-version 1 > /dev/null || exit 1
+if .cargo/new-project other-tool 2> /dev/null; then echo "a second run was not refused" >&2; exit 1; fi
+'''
+
 # Every property at depth, with a seed from the commit's content (.cargo/properties),
 # so each change explores new cases where `unit` repeats its pinned ones, in the
 # crates it changed and what depends on them. It reruns for what the workspace holds,

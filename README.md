@@ -15,8 +15,8 @@
 ## What you get
 
 - **A small program in the right shape.** `crates/` holds a line and word
-  counter split into its domain, core and driver. Rename `my-project` and
-  replace the counter with your program.
+  counter split into its domain, core and driver. `dev-new <name>` makes it yours;
+  then replace the counter with your program.
 - **Rules that fail the build.** Each pillar below has its checks, and `dev-ci`
   runs them all.
 - **A watch.** `devenv up` reruns each check as what it reads changes, with a
@@ -28,6 +28,20 @@
 
 This needs x86_64 Linux: the tools build only there, and the checks need systemd
 and `unshare`. A Mac cannot enter the dev shell.
+
+To make a project of your own, in a copy of this tree with no history:
+
+```bash
+git init -b development && git add -A
+direnv allow                      # or: devenv shell
+dev-new acme-tool                 # the name everywhere, the lock file and what follows
+git commit -m "feat(tool): a first commit"
+git branch master                 # the branch releases are made on
+releasable init                   # its worktrees, and pre-release
+devenv up                         # the watch; this commit becomes a first pre-release
+```
+
+The program's own commands, here or in that copy:
 
 ```bash
 # Enter devenv shell

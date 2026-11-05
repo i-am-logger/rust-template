@@ -77,6 +77,11 @@ in
   '';
 
   # Every check: `devenv test` runs one pass of releasable.toml's [watch].
+  scripts.dev-new.exec = ''
+    .cargo/new-project "$@"
+  '';
+  scripts.dev-new.description = "Make this copy of the template a project of its own";
+
   scripts.dev-ci.exec = ''
     echo "Running every gate..."
     devenv test
@@ -124,6 +129,7 @@ in
       echo "  dev-run       - Run the application"
       echo "  dev-build     - Build the application"
       echo "  dev-commit    - Commit named paths after a format check"
+      echo "  dev-new       - Make this copy of the template a project of its own"
       echo ""
     } >&2
   '';

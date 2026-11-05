@@ -67,7 +67,8 @@ not mutated.
 `.cargo/mutant-rustflags`, so a mutant that only leaves something unused is tested
 rather than refused by the workspace's lints. End-to-end tests stay in mutation runs
 and run last (`[[profile.mutants.overrides]]` in that file): a mutant most tests
-catch stops before them, and one only they can notice is still judged. The
+catch stops before them, and one only they can notice is still judged. That order saves
+time only: it says nothing about which tests are strong. The
 compile-fail cases are left out, since they judge no mutant; they run in the `unit`
 check.
 

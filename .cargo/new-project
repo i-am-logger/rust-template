@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# usage: new-project <name>
+#
+# Makes this checkout a project called <name>, in lowercase words and hyphens: the
+# crates' folders, every name in the files git tracks, the lock file and the CLAUDE.md
+# budget that follow from them, and what formatting then moves. It commits nothing.
+set -euo pipefail
+
+name=${1:-}
+case $name in
+  "" | *[!a-z0-9-]* | -* | *-) echo "new-project: a name is lowercase words and hyphens, such as acme-tool" >&2; exit 1 ;;
+esac
+old=my-project
+[ -d "crates/$old-domain" ] || { echo "new-project: no crates/$old-domain here: this has run, or this is no copy of the template" >&2; exit 1; }
+snake=$(printf '%s' "$name" | tr - _)
+upper=$(printf '%s' "$snake" | tr '[:lower:]' '[:upper:]')
+
+mapfile -t files < <(git ls-files --cached --others --exclude-standard)
+for file in "${files[@]}"; do
+  [ "$file" != .cargo/new-project ] && [ -f "$file" ] && grep -q -I -E 'my-project|my_project|MY_PROJECT' "$file" || continue
+  sed -i "s/my-project/$name/g; s/my_project/$snake/g; s/MY_PROJECT/$upper/g" "$file"
+done
+for suffix in -domain -core ""; do
+  git mv "crates/$old$suffix" "crates/$name$suffix"
+done
+
+sed -i "s/^claude_md_bytes = .*/claude_md_bytes = $(wc -c < CLAUDE.md)/" budgets.toml
+cargo update --offline --workspace --quiet
+git add -A
+treefmt > /dev/null
+git add -A
