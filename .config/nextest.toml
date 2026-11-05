@@ -10,3 +10,7 @@ fail-fast = { max-fail = 1, terminate = "immediate" }
 # The compile-fail cases judge no mutant here, and compile under load past what
 # the margin allows. They still run in the `unit` check.
 default-filter = "not binary(typesystem)"
+# End-to-end tests stay, and run last: a mutant most tests catch stops before them.
+[[profile.mutants.overrides]]
+filter = "kind(test)"
+priority = -10

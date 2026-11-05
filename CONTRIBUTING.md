@@ -61,19 +61,11 @@ not mutated.
 `.cargo/contained-mutants` runs cargo-mutants under nextest's `mutants` profile
 (`.config/nextest.toml`), which stops at the first failure, and with
 `.cargo/mutant-rustflags`, so a mutant that only leaves something unused is tested
-rather than refused by the workspace's lints. A workspace with tests that start the
-whole program should first try leaving them out of mutation runs, with a filter in
-that profile:
-
-```toml
-[profile.mutants]
-default-filter = "not binary(end_to_end)"
-```
-
-On one project, at one code state, the same 140 of 140 mutants were caught
-without such tests, and with no fixtures run, none were left behind. A later
-mutant only such a test could notice shows as a survivor: the fix is a test in
-the crate the mutant is in. The filtered tests still run in the `unit` check.
+rather than refused by the workspace's lints. End-to-end tests stay in mutation runs
+and run last (`[[profile.mutants.overrides]]` in that file): a mutant most tests
+catch stops before them, and one only they can notice is still judged. The
+compile-fail cases are left out, since they judge no mutant; they run in the `unit`
+check.
 
 ## Gates and instruments
 
