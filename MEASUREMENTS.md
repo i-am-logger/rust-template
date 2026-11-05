@@ -70,6 +70,9 @@ template's own runs have none, so the 60 s cost and the exit 0 rest on it.
 
 ### The slowest test, against the period
 
+The limit this measured for has gone: a catch by timeout is now run
+once more (below, "A catch by timeout"), since the third moved with the load.
+
 The slowest test is the cold trybuild test, in a fresh target folder, one run
 per CPU limit, on a machine already busy (load 21–26 on 32 CPUs at each start):
 
@@ -80,7 +83,7 @@ per CPU limit, on a machine already busy (load 21–26 on 32 CPUs at each start)
 | 2 CPUs | 9.8 s |
 | 1 CPU | 22.3 s |
 
-That is 2.6 times slower at the worst, so `.cargo/test-margin` allows a third of
+That is 2.6 times slower at the worst, so the limit allowed a third of
 the period: 20 s of 60 s. One test, one kind of work (a compile): another test
 may slow differently. A live mutation run's baseline took 12.4 s. A run this
 loaded can also fail the limit, so the message states the load. A test past the
@@ -240,3 +243,11 @@ turn, load about 70:
 The ranges overlap, so this shows no result: no measured cost from the class table
 becoming a `match`, or the checked arithmetic. Every mutant of the workspace after
 it: 85, 48 caught, 0 missed, 37 unviable, 144 s.
+
+### A catch by timeout
+
+A planted loop in a scratch copy, one run: 7 mutants, 7 caught, 121 s including the
+checks of the wrapper. `i *= 1` in the loop was caught by `TIMEOUT` at the 30 s period;
+the test then passed unmutated and the mutant overran again, so the catch stood:
+`RECHECK … unmutated passed mutant TIMEOUT => caught`. That one catch cost about two
+periods more, and the other six catches, by `FAIL`, were not run again.

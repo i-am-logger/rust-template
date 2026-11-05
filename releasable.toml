@@ -351,15 +351,16 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in
 # seen failing for each reason: an unshare that is refused, a runner with no PID
 # namespace, a runner that leaves its shell as the group's leader, and a nextest
 # profile whose kill does not go straight to SIGKILL, and a TMPDIR inside the
-# workspace, where a test's cargo project is refused. The limit on the slowest
-# test (.cargo/test-margin) is seen failing too, on logs written here. The flags of
+# workspace, where a test's cargo project is refused.
+# A catch by timeout is run once more (.cargo/recheck-timeouts), seen failing both ways
+# on logs written here. The flags of
 # .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
 # const fn that never ends, and .cargo/contained-mutants hands cargo-mutants those
 # flags, and no shared target folder once there is more than one job.
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".cargo/contain-test", ".cargo/contain-proof", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/test-margin", ".config/nextest.toml"]
+paths = [".cargo/contain-test", ".cargo/contain-proof", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml"]
 command = '''
 mkdir -p target
 c=$(mktemp -d target/contain-controls.XXXXXX) || exit 1
@@ -391,15 +392,35 @@ refused "no PID namespace" "$c/no-pid" .config/nextest.toml "outlived its test" 
 refused "no exec" "$c/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 (TMPDIR="$PWD/$c"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
-printf '\033[32m        PASS\033[0m [  19.000s] ( 1/2) a fits\n        PASS [   0.010s] ( 2/2) a quick\n' > "$c/fits.log"
-printf '        PASS [   0.010s] ( 1/2) a quick\n\033[32m        PASS\033[0m [  21.000s] ( 2/2) a slow\n' > "$c/slow.log"
-: > "$c/empty.log"
-.cargo/test-margin 60 "$c/fits.log" 2> "$c/err" || { echo "a test inside the limit was refused:" >&2; cat "$c/err" >&2; exit 1; }
-grep -q 'slowest test: 19.000s (a fits)' "$c/err" || { echo "the slowest test was misread:" >&2; cat "$c/err" >&2; exit 1; }
-if .cargo/test-margin 60 "$c/slow.log" 2> "$c/err"; then echo "a slow test: not refused" >&2; exit 1; fi
-grep -q 'slowest test: 21.000s (a slow)' "$c/err" || { echo "a slow test: misread:" >&2; cat "$c/err" >&2; exit 1; }
-if .cargo/test-margin 60 "$c/empty.log" 2> "$c/err"; then echo "no timings: not refused" >&2; exit 1; fi
-grep -q 'no passing test' "$c/err" || { echo "no timings: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+mkdir -p "$c/fx/mutants.out/log" "$c/fx-bin"
+fx=$c/fx/mutants.out
+printf 'a.rs:1:1: replace x\n' > "$fx/caught.txt"
+timeout_log='\n*** a.rs:1:1: replace x\n\033[31m        TIMEOUT\033[0m [  30.003s] ( 1/2) core::t a_test\n'
+printf "$timeout_log" > "$fx/log/m.log"
+cat > "$c/fx-bin/cargo" <<'SH'
+#!/bin/sh
+case "$1" in
+  nextest) [ "$RC_UNMUTATED" = passed ] ;;
+  mutants)
+    while [ "$1" != --output ]; do shift; done
+    mkdir -p "$2/mutants.out/log"
+    if [ "$RC_MUTANT" = TIMEOUT ]; then echo "        TIMEOUT [  30.003s] ( 1/2) core::t a_test" > "$2/mutants.out/log/m.log"; else : > "$2/mutants.out/log/m.log"; fi
+    ;;
+esac
+SH
+chmod +x "$c/fx-bin/cargo"
+recheck() { PATH="$PWD/$c/fx-bin:$PATH" RC_UNMUTATED=$1 RC_MUTANT=$2 .cargo/recheck-timeouts 30 "$fx/log/m.log" -- > "$c/err" 2>&1; }
+recheck passed TIMEOUT || { echo "a real timeout catch was refused:" >&2; cat "$c/err" >&2; exit 1; }
+grep -q 'CAUGHT-BY TIMEOUT core::t a_test a.rs:1:1: replace x' "$c/err" || { echo "the catch was not named:" >&2; cat "$c/err" >&2; exit 1; }
+grep -q 'RECHECK core::t a_test unmutated passed mutant TIMEOUT => caught' "$c/err" || { echo "the recheck was misread:" >&2; cat "$c/err" >&2; exit 1; }
+if recheck TIMEOUT TIMEOUT; then echo "a test that overruns unmutated: not refused" >&2; exit 1; fi
+grep -q 'overruns with no mutant' "$c/err" || { echo "a slow test: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+if recheck passed passed; then echo "a mutant that did not overrun again: not refused" >&2; exit 1; fi
+grep -q 'the first time was the machine' "$c/err" || { echo "a false catch: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+printf '\n*** a.rs:1:1: replace x\n        FAIL [   0.010s] ( 1/2) core::t a_test\n' > "$fx/log/m.log"
+recheck TIMEOUT TIMEOUT || { echo "a catch by assertion was run again:" >&2; cat "$c/err" >&2; exit 1; }
+grep -q 'CAUGHT-BY FAIL core::t a_test' "$c/err" || { echo "a catch by assertion was not named:" >&2; cat "$c/err" >&2; exit 1; }
+! grep -q RECHECK "$c/err" || { echo "a catch by assertion was run again:" >&2; cat "$c/err" >&2; exit 1; }
 flags=$(cat .cargo/mutant-rustflags)
 mkdir -p "$c/p/src"
 printf '[package]\nname = "p"\nversion = "0.0.0"\nedition = "2021"\n[lib]\npath = "src/lib.rs"\n[lints.rust]\nunused = { level = "deny", priority = -1 }\n[workspace]\n' > "$c/p/Cargo.toml"

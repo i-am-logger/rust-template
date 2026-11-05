@@ -1,6 +1,6 @@
 # Only for mutation runs (.cargo/contained-mutants): a mutant that loops forever
 # fails its test instead of timing out the whole run, which no test could fix.
-# The period is at least three times the slowest test (.cargo/test-margin holds that). No
+# A catch by this period is run once more (.cargo/recheck-timeouts). No
 # grace: a test in a PID namespace does not take SIGTERM, so a grace is only a
 # wait.
 [profile.mutants]

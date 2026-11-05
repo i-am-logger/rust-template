@@ -6,8 +6,7 @@
 # started to test. The run's timeout is three periods, so nextest's kill ends
 # inside it. Every test first runs unmutated and contained, as it will under a
 # mutant, so a test that cannot pass that way is red here rather than counting as
-# catching every mutant; a test past the period also shows its time here, where
-# under a mutant it would only time out. Arguments go to cargo mutants.
+# catching every mutant. Arguments go to cargo mutants.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -33,8 +32,7 @@ export "$var=$runner" NEXTEST_PROFILE=mutants
 RUSTFLAGS="${RUSTFLAGS:-} $(cat "$here/mutant-rustflags")"
 export RUSTFLAGS
 
-accountable fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
-"$here/test-margin" "$period" "$CONTAIN_TMP/fresh-tests.log"
+accountable fresh-tests
 
 started=$CONTAIN_TMP/started
 : > "$started"
@@ -50,11 +48,9 @@ if grep -q '^jobs' "$here/mutants.toml"; then
 fi
 cargo mutants --timeout $((period * 3)) "$@" || status=$?
 
-# A test that compiles is slower in a mutant's cold copy than in fresh-tests'
-# warm one. The baseline tests only the mutated crates, and each mutant the
-# whole workspace, so both are read. No log of this run means no test ran.
+# Each catch says what caught it, and a catch by timeout is run once more (.cargo/recheck-timeouts).
 mapfile -t logs < <(find mutants.out/log -name '*.log' -newer "$started" 2>/dev/null)
 if [ "${#logs[@]}" -gt 0 ]; then
-  "$here/test-margin" "$period" "${logs[@]}" || [ "$status" -ne 0 ] || status=1
+  "$here/recheck-timeouts" "$period" "${logs[@]}" -- "$@" || [ "$status" -ne 0 ] || status=1
 fi
 exit "$status"
