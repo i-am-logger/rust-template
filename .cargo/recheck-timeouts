@@ -38,6 +38,12 @@ mutant_again() {
   rm -rf "$again"
 }
 
+# The test unmutated builds in a folder of its own. The folder the mutants built in
+# holds the last mutant's build, newer than this tree's sources, so cargo would run
+# that as fresh.
+unmutated_target=$(mktemp -d)
+trap 'rm -rf "$unmutated_target"' EXIT
+
 red=0
 for log in "${logs[@]}"; do
   out=$(dirname "$(dirname "$log")")
@@ -52,7 +58,7 @@ for log in "${logs[@]}"; do
   binary=${test_id%% *}
   test_name=${test_id#* }
   ran=$(mktemp)
-  if cargo nextest run --workspace --cargo-quiet -E "binary_id(=$binary) & test(=$test_name)" > "$ran" 2>&1; then
+  if CARGO_TARGET_DIR=$unmutated_target cargo nextest run --workspace --cargo-quiet -E "binary_id(=$binary) & test(=$test_name)" > "$ran" 2>&1; then
     unmutated=passed
   else
     unmutated=$(first_failure "$ran" | awk '{print $1}')

@@ -401,6 +401,7 @@ cat > "$c/fx-bin/cargo" <<'SH'
 #!/bin/sh
 case "$1" in
   nextest)
+    [ "${CARGO_TARGET_DIR-}" != /a/mutants/folder ] || exit 1
     [ "$RC_UNMUTATED" != passed ] || exit 0
     [ "$RC_UNMUTATED" != TIMEOUT ] || echo "        TIMEOUT [  30.003s] ( 1/2) core::t a_test"
     exit 100
@@ -413,7 +414,7 @@ case "$1" in
 esac
 SH
 chmod +x "$c/fx-bin/cargo"
-recheck() { PATH="$PWD/$c/fx-bin:$PATH" RC_UNMUTATED=$1 RC_MUTANT=$2 .cargo/recheck-timeouts 30 "$fx/log/m.log" -- > "$c/err" 2>&1; }
+recheck() { CARGO_TARGET_DIR=/a/mutants/folder PATH="$PWD/$c/fx-bin:$PATH" RC_UNMUTATED=$1 RC_MUTANT=$2 .cargo/recheck-timeouts 30 "$fx/log/m.log" -- > "$c/err" 2>&1; }
 recheck passed TIMEOUT || { echo "a real timeout catch was refused:" >&2; cat "$c/err" >&2; exit 1; }
 grep -q 'CAUGHT-BY TIMEOUT core::t a_test a.rs:1:1: replace x' "$c/err" || { echo "the catch was not named:" >&2; cat "$c/err" >&2; exit 1; }
 grep -q 'RECHECK core::t a_test unmutated passed mutant TIMEOUT => caught' "$c/err" || { echo "the recheck was misread:" >&2; cat "$c/err" >&2; exit 1; }

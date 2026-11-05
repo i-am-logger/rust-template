@@ -256,3 +256,10 @@ Not seen yet: a catch by timeout under the watch itself, since no diff here has 
 one. A limit: a mutant that only slows a test may overrun twice on a busy machine and
 stand as caught. It did change the test's behaviour, even if a quiet machine would have
 let it pass.
+
+With the mutants' target folder named by `$CARGO_TARGET_DIR`, as under the watch, the
+test "unmutated" ran the last mutant's build, which cargo took as fresh, and a real
+catch went red: `unmutated TIMEOUT mutant TIMEOUT`, twice, one run per folder state. The
+unmutated run now builds in a folder of its own: `unmutated passed mutant TIMEOUT =>
+caught`, 102 s, one run. A second run in the same folder had a clean baseline, one
+sample.
