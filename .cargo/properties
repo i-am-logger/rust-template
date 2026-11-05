@@ -1,17 +1,45 @@
 #!/usr/bin/env bash
-# usage: properties [nextest argument]...
+# usage: properties [revision to compare with]
 #
-# Runs the properties at depth, with a seed from this commit's content: a commit
-# explores new cases, and the same content gives the same verdict. 20 000 cases
-# take 0.24 s here (MEASUREMENTS.md), so a property 50 times slower still costs
-# about 12 s. On red it reruns that seed on the parent and says whether the commit
-# brought the failure; red holds either way.
+# Runs the properties at depth, in what the commit can reach, with a seed from its
+# content: a commit explores new cases, and the same content gives the same verdict.
+# 20 000 cases take 0.24 s here (MEASUREMENTS.md), so a property 50 times slower
+# still costs about 12 s. On red it reruns that seed on the parent and says whether
+# the commit brought the failure; red holds either way.
 set -euo pipefail
 
 cases=20000
 # 60 bits of the tree's id, in decimal: proptest parses only a u64, and on anything
 # else warns and runs random, which could not be reproduced.
 seed=$((16#$(git rev-parse 'HEAD^{tree}' | cut -c1-15)))
+parent=$(git rev-parse --verify --quiet HEAD^) || parent=""
+since=${1:-${parent:-$(git hash-object -t tree /dev/null)}}
+
+# The crate holding a path: its nearest manifest with a package.
+owner() {
+  local dir=$1
+  while dir=$(dirname "$dir"); do
+    if [ -f "$dir/Cargo.toml" ] && grep -q '^\[package\]' "$dir/Cargo.toml"; then
+      sed -n '/^\[package\]/,/^\[/s/^name = "\(.*\)"$/\1/p' "$dir/Cargo.toml"
+      return
+    fi
+    [ "$dir" != . ] || return 0
+  done
+}
+
+# What the dependency graph moves can reach anything; otherwise each changed crate
+# and what depends on it.
+changed=$(git diff --name-only "$since" HEAD)
+if grep -q -x -e Cargo.lock -e Cargo.toml <<< "$changed"; then
+  reach='all()'
+else
+  reach=$(while IFS= read -r path; do owner "$path"; done <<< "$changed" |
+    sort -u | sed 's/.*/rdeps(&)/' | paste -sd '|')
+fi
+if [ -z "$reach" ]; then
+  echo "no crate changed since $since: no property to explore"
+  exit 0
+fi
 
 log=$(mktemp)
 work=$(mktemp -d)
@@ -22,32 +50,35 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Every test but the compile-fail cases, which hold no property.
+# Every reached test but the compile-fail cases, which hold no property.
 explore() {
   PROPTEST_CASES=$cases PROPTEST_RNG_SEED=$seed cargo nextest run --workspace --all-features \
-    --cargo-profile qa --no-fail-fast --cargo-quiet --no-capture -E 'not binary(typesystem)' "$@" > "$log" 2>&1
+    --cargo-profile qa --no-fail-fast --no-tests=pass --cargo-quiet --no-capture \
+    -E "($reach) & not binary(typesystem)" > "$log" 2>&1
 }
 
-if explore "$@"; then
+if explore; then
   if grep -q "can't be parsed as u64" "$log"; then
     echo "proptest did not take seed $seed, so these cases cannot be reproduced" >&2
     exit 1
   fi
-  echo "$cases cases, seed $seed: passed"
+  echo "$cases cases, seed $seed, $reach: passed"
   exit 0
 fi
 
 cat "$log"
-echo "$cases cases, seed $seed: red at $(git rev-parse --short HEAD)" >&2
+echo "$cases cases, seed $seed, $reach: red at $(git rev-parse --short HEAD)" >&2
 echo "reproduce: PROPTEST_CASES=$cases PROPTEST_RNG_SEED=$seed cargo nextest run --workspace --all-features --cargo-profile qa, and commit the regressions file it writes" >&2
-if ! parent=$(git rev-parse --verify --quiet HEAD^); then
+if [ -z "$parent" ]; then
   echo "no parent to compare with" >&2
   exit 1
 fi
 git worktree add --quiet --detach "$work/parent" "$parent"
-if (cd "$work/parent" && explore "$@"); then
-  echo "that seed passes at the parent ${parent:0:7}: this commit brought the failure" >&2
-else
-  echo "that seed also fails at the parent ${parent:0:7}: this commit did not bring the failure" >&2
-fi
+status=0
+(cd "$work/parent" && explore) || status=$?
+case $status in
+  0) echo "that seed passes at the parent ${parent:0:7}: this commit brought the failure" >&2 ;;
+  100) echo "that seed also fails at the parent ${parent:0:7}: this commit did not bring the failure" >&2 ;;
+  *) echo "that seed could not run at the parent ${parent:0:7}, exit $status: nothing to compare" >&2 ;;
+esac
 exit 1

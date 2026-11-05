@@ -274,11 +274,11 @@ deny
 '''
 
 # Every property at depth, with a seed from the commit's content (.cargo/properties),
-# so each change explores new cases where `unit` repeats its pinned ones. It reruns
-# for what the workspace holds, so a commit that changes none of it explores nothing,
-# and a commit reaches only what it runs: an old bug in a property's input is found
-# when a seed happens on it, and then the commit it turns red is told it did not
-# bring it.
+# so each change explores new cases where `unit` repeats its pinned ones, in the
+# crates it changed and what depends on them. It reruns for what the workspace holds,
+# so a commit that changes none of it explores nothing, and a commit reaches only
+# what it runs: an old bug is found when a seed happens on it, and that commit is
+# told it did not bring it.
 [[watch.check]]
 name = "properties"
 on = "workspace"
@@ -290,9 +290,9 @@ command = ".cargo/properties"
 # whole-workspace tests; .cargo/mutants.toml). A survivor is a change no test
 # notices. Its cost follows the change: a commit is compared only with what has
 # not been judged, $RELEASABLE_BASE, so what did not pass is compared again with
-# the next commit, and no run tests every mutant. With nothing to compare against
-# it is an error, not a pass: a check that cannot see the diff has checked
-# nothing. cargo-mutants builds each mutant in a copy of the tree under
+# the next commit, and no run tests every mutant. With nothing that passed it is
+# the commit's own diff, the whole of it on a first commit. cargo-mutants builds
+# each mutant in a copy of the tree under
 # $TMPDIR, about a gigabyte per job: the watch's folder for this run, on disk and
 # removed when the run ends, however it ends. Each mutant runs the whole workspace's tests in
 # that copy while the baseline runs only those of the mutated crates, so
@@ -309,11 +309,11 @@ base = "passed"
 paths = ["layers.toml"]
 command = '''
 base="${RELEASABLE_BASE:-}"
-[ -n "$base" ] || { echo "no commit that passed to compare against, and no merge base with the default branch: fetch full history"; exit 1; }
+[ -n "$base" ] || base=$(git rev-parse --verify --quiet HEAD^) || base=$(git hash-object -t tree /dev/null)
 mkdir -p target
-git diff "$base" -- crates > target/mutants.diff
+git diff "$base" -- '*.rs' > target/mutants.diff
 if [ ! -s target/mutants.diff ]; then
-  echo "no changed lines under crates/ since $base: no mutants to test"
+  echo "no Rust lines changed since $base: no mutants to test"
   exit 0
 fi
 crates=$(accountable list crates --role domain,core) || exit 1
@@ -400,7 +400,7 @@ rm "$c/bin/unshare"
 chmod +x "$c/bin/cargo" "$c/bin/accountable"
 sed 's/^seed=.*/seed=abc/' .cargo/properties > "$c/bad-seed"
 chmod +x "$c/bad-seed"
-if "$c/bad-seed" -E 'test(chunk_invariance)' > "$c/err" 2>&1; then echo "a seed proptest cannot parse: not refused" >&2; exit 1; fi
+if "$c/bad-seed" "$(git hash-object -t tree /dev/null)" > "$c/err" 2>&1; then echo "a seed proptest cannot parse: not refused" >&2; exit 1; fi
 grep -q 'cannot be reproduced' "$c/err" || { echo "a seed proptest cannot parse: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 told() {
   (PATH="$PWD/$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder "$@") > "$c/wrapper.log" 2>&1 || { echo "the wrapper, with cargo-mutants planted, failed:" >&2; cat "$c/wrapper.log" >&2; exit 1; }
