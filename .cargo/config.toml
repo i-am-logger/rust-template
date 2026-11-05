@@ -1,0 +1,9 @@
+# Whatever cargo runs, tests included, cannot sign with a key of this machine: git reads
+# no global or system config, so nothing asks it to sign, and no agent is reachable. A
+# test that needs git settings sets its own. `cargo run` gets this too, so a real release
+# runs a built binary. A shell script a check starts directly is outside it.
+[env]
+GIT_CONFIG_GLOBAL = { value = "/dev/null", force = true }
+GIT_CONFIG_NOSYSTEM = { value = "1", force = true }
+SSH_AUTH_SOCK = { value = "", force = true }
+GPG_AGENT_INFO = { value = "", force = true }

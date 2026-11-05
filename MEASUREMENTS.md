@@ -263,3 +263,18 @@ catch went red: `unmutated TIMEOUT mutant TIMEOUT`, twice, one run per folder st
 unmutated run now builds in a folder of its own: `unmutated passed mutant TIMEOUT =>
 caught`, 102 s, one run. A second run in the same folder had a clean baseline, one
 sample.
+
+### A test and the machine's signing key
+
+`.cargo/config.toml`'s `[env]`, with a home directory that asks for a signature and a
+stand-in signer that counts, one run each. A doctest reads the variable.
+
+| Runner | With `[env]` | Without it |
+|---|---|---|
+| `cargo test` | passed, signer not asked | exit 101, "the signer was asked" |
+| `cargo nextest run` | passed, signer not asked | exit 100, "the signer was asked" |
+| `cargo test --doc` | passed | exit 101, the variable not present |
+| `.cargo/contained-mutants` | 1 mutant, caught | exit 1, before any mutant |
+
+With `SSH_AUTH_SOCK` empty, `ssh-add -l` says "Could not open a connection to your
+authentication agent": empty means no agent.
