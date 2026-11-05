@@ -393,9 +393,10 @@ printf '#!/bin/sh\nif [ "$1" = mutants ]; then printf "%%s|%%s\\n" "${CARGO_TARG
 printf '#!/bin/sh\necho "        PASS [   0.010s] ( 1/1) a quick"\n' > "$c/bin/accountable"
 rm "$c/bin/unshare"
 chmod +x "$c/bin/cargo" "$c/bin/accountable"
-sed 's/^seed=.*/seed=abc/' .cargo/properties > "$c/bad-seed"
-chmod +x "$c/bad-seed"
-if "$c/bad-seed" "$(git hash-object -t tree /dev/null)" > "$c/err" 2>&1; then echo "a seed proptest cannot parse: not refused" >&2; exit 1; fi
+mkdir "$c/seed-bin"
+printf '#!/bin/sh\necho "proptest: The env-var PROPTEST_RNG_SEED=abc can'"'"'t be parsed as u64, using default of random."\n' > "$c/seed-bin/cargo"
+chmod +x "$c/seed-bin/cargo"
+if PATH="$PWD/$c/seed-bin:$PATH" .cargo/properties "$(git hash-object -t tree /dev/null)" > "$c/err" 2>&1; then echo "a seed proptest cannot parse: not refused" >&2; exit 1; fi
 grep -q 'cannot be reproduced' "$c/err" || { echo "a seed proptest cannot parse: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 told() {
   (PATH="$PWD/$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder "$@") > "$c/wrapper.log" 2>&1 || { echo "the wrapper, with cargo-mutants planted, failed:" >&2; cat "$c/wrapper.log" >&2; exit 1; }

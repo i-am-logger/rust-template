@@ -173,5 +173,11 @@ in
   # One pass of every check of releasable.toml's [watch], reusing each result
   # stored for the same inputs. Each verdict is in
   # target/releasable/watch/status.json and each log beside it.
-  enterTest = lib.mkForce "releasable-watch";
+  enterTest = lib.mkForce ''
+    status=0
+    while IFS= read -r check; do
+      releasable watch pass "$check" || status=1
+    done < <(sed -n '/^\[\[watch\.check\]\]$/,+1s/^name = "\(.*\)"$/\1/p' releasable.toml)
+    exit "$status"
+  '';
 }

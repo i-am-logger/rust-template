@@ -22,7 +22,8 @@ dev-ci
 
 `dev-ci` is `devenv test`, which runs one pass of every check in
 `releasable.toml`'s `[watch]`, reusing each result already stored for the same
-inputs. `releasable watch pass <check>` runs one check, and `enterShell` lists
+inputs; a check that holds a commit waits for one. `releasable watch pass <check>`
+runs one check, and `enterShell` lists
 the individual scripts (`dev-fmt`, `dev-lint`, `dev-check`, `dev-test`).
 
 `devenv up` runs the watch: a stream of every check, rerun as what it reads
