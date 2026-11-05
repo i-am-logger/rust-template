@@ -14,17 +14,21 @@
 # needs it is reached through an audited crate that wraps it safely, named in
 # the role's `external` list, so adding one is a reviewed change here.
 
+requires = ["types", "machine"]
+
 [crates]
 my-project-domain = "domain"
 my-project-core = "core"
 my-project = "bin"
 
 [roles.domain]
+holds = ["pure", "types"]
 may_depend_on = []
 # Derive-only, no default features: costs no std and no unsafe in our code.
 external = ["zerocopy"]
 
 [roles.core]
+holds = ["pure", "machine"]
 may_depend_on = ["domain"]
 external = []
 
