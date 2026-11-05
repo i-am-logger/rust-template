@@ -93,10 +93,13 @@ name = "format"
 on = "files"
 command = "treefmt --stdin"
 
-# The accountable gates read files across the whole tree (docs, policy files,
-# sources, tests), so each reads every file. They are `on = "tree"`, not
-# `on = "tests"`: releasable takes the first `tests` check as the test runner,
-# whose log the tests badge and a pre-release read for the count.
+# An accountable gate reruns for what it reads: `sources`, `docs` and `snippets`
+# read every file, and `arch` looks for an exemptions.toml a list may not name
+# while it does not exist, so they are `on = "tree"`; the others read the crates
+# and the policy files each names, as strace shows of them. A move of the
+# accountable pin traces them again, since a list that names too little reuses a
+# stale green. None is `on = "tests"`: releasable takes the first `tests` check as
+# the test runner, whose log the tests badge and a pre-release read for the count.
 [[watch.check]]
 name = "sources"
 on = "tree"
@@ -119,19 +122,22 @@ command = "accountable check arch"
 
 [[watch.check]]
 name = "layers"
-on = "tree"
+on = "workspace"
+paths = ["layers.toml"]
 command = "accountable check layers"
 
 [[watch.check]]
 name = "budgets"
-on = "tree"
+on = "workspace"
+paths = ["budgets.toml", "layers.toml"]
 command = "accountable check budgets"
 
 # No macro expands `unsafe` into a crate unless layers.toml [macros] approves
 # its crate.
 [[watch.check]]
 name = "macros"
-on = "tree"
+on = "workspace"
+paths = ["layers.toml"]
 command = "accountable check macros"
 
 [[watch.check]]
@@ -143,7 +149,8 @@ command = "accountable check docs"
 # its count, every #[ignore] is listed with its reason.
 [[watch.check]]
 name = "tests"
-on = "tree"
+on = "workspace"
+paths = ["ignores.toml", "layers.toml"]
 command = "accountable check tests"
 
 # Every public function of domain and core is reached by some test. Not line
@@ -151,7 +158,8 @@ command = "accountable check tests"
 # (mutants-diff) is the strength gate.
 [[watch.check]]
 name = "coverage"
-on = "tree"
+on = "workspace"
+paths = ["layers.toml"]
 command = "accountable check coverage"
 
 # Documents are claims: every Rust block in the Markdown compiles and runs
