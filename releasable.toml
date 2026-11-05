@@ -319,11 +319,14 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates --in-dif
 # namespace, a runner that leaves its shell as the group's leader, and a nextest
 # profile whose kill does not go straight to SIGKILL, and a TMPDIR inside the
 # workspace, where a test's cargo project is refused. The limit on the slowest
-# test (.cargo/test-margin) is seen failing too, on logs written here.
+# test (.cargo/test-margin) is seen failing too, on logs written here. The flags of
+# .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
+# const fn that never ends, and .cargo/contained-mutants hands cargo-mutants those
+# flags and no shared target folder.
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".cargo/contain-test", ".cargo/contain-proof", ".cargo/test-margin", ".config/nextest.toml"]
+paths = [".cargo/contain-test", ".cargo/contain-proof", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/test-margin", ".config/nextest.toml"]
 command = '''
 mkdir -p target
 c=$(mktemp -d target/contain-controls.XXXXXX) || exit 1
@@ -364,6 +367,29 @@ if .cargo/test-margin 60 "$c/slow.log" 2> "$c/err"; then echo "a slow test: not 
 grep -q 'slowest test: 21.000s (a slow)' "$c/err" || { echo "a slow test: misread:" >&2; cat "$c/err" >&2; exit 1; }
 if .cargo/test-margin 60 "$c/empty.log" 2> "$c/err"; then echo "no timings: not refused" >&2; exit 1; fi
 grep -q 'no passing test' "$c/err" || { echo "no timings: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+flags=$(cat .cargo/mutant-rustflags)
+mkdir -p "$c/p/src"
+printf '[package]\nname = "p"\nversion = "0.0.0"\nedition = "2021"\n[lib]\npath = "src/lib.rs"\n[lints.rust]\nunused = { level = "deny", priority = -1 }\n[workspace]\n' > "$c/p/Cargo.toml"
+printf 'fn dead() {}\n' > "$c/p/src/lib.rs"
+if cargo check --quiet --offline --manifest-path "$c/p/Cargo.toml" 2> "$c/err"; then echo "a denied lint: nothing planted" >&2; exit 1; fi
+grep -q 'never used' "$c/err" || { echo "a denied lint: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+RUSTFLAGS="$flags" cargo check --quiet --offline --manifest-path "$c/p/Cargo.toml" 2> "$c/err" || { echo "$flags: a denied lint still refuses the build:" >&2; cat "$c/err" >&2; exit 1; }
+printf 'const fn f() -> u32 {\n    let mut i = 1;\n    while i < 2 {\n        i *= 1;\n    }\n    i\n}\npub const X: u32 = f();\n' > "$c/p/src/lib.rs"
+status=0
+RUSTFLAGS="$flags" timeout 120 cargo check --quiet --offline --manifest-path "$c/p/Cargo.toml" 2> "$c/err" || status=$?
+[ "$status" -ne 124 ] || { echo "$flags: a const fn that never ends hangs its build" >&2; exit 1; }
+[ "$status" -ne 0 ] || { echo "$flags: a const fn that never ends was not refused" >&2; exit 1; }
+grep -q 'constant evaluation is taking a long time' "$c/err" || { echo "a const fn that never ends: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+real=$(command -v cargo)
+printf '#!/bin/sh\nif [ "$1" = mutants ]; then printf "%%s|%%s\\n" "${CARGO_TARGET_DIR-none}" "${RUSTFLAGS-none}" > "%s/told"; exit 0; fi\nexec "%s" "$@"\n' "$PWD/$c" "$real" > "$c/bin/cargo"
+printf '#!/bin/sh\necho "        PASS [   0.010s] ( 1/1) a quick"\n' > "$c/bin/accountable"
+rm "$c/bin/unshare"
+chmod +x "$c/bin/cargo" "$c/bin/accountable"
+(PATH="$PWD/$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder .cargo/contained-mutants) || { echo "the wrapper, with cargo-mutants planted, failed" >&2; exit 1; }
+case "$(cat "$c/told")" in
+  "none|"*"$flags") ;;
+  *) echo "the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
+esac
 '''
 
 # The gates' own gate: one violation planted per gate in a scratch copy

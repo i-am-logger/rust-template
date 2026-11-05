@@ -124,3 +124,40 @@ read-only, one run per row.
 |---|---|---|
 | default | exit 1, before any mutant | `unshare: mount /proc failed: Operation not permitted`, which it quotes |
 | `--security-opt unmask=ALL` | exit 0, every part holds | |
+
+### What a mutation run tests, by its flags
+
+Every mutant of domain and core, 79 of them, through
+`.cargo/contained-mutants`, at a load of 21 to 86 on 32 CPUs. These ran to compare
+what each setting tests; no run like this is part of any check. Outcomes are the
+same between runs of an arm, so a set is compared by its contents.
+
+| The run | Caught | Missed | Unviable | Timed out | Exit |
+|---|---|---|---|---|---|
+| as the workspace's lints leave it (2 runs) | 35 | 0 | 44 | 0 | 0 |
+| first failure stops the test run (2 runs) | 35 | 0 | 44 | 0 | 0, and 1 when the slowest test passed its limit at load 64 |
+| also `-A unused` (2 runs) | 41 | 0 | 38 | 0 | 0 |
+| first failure and `cap_lints = true`, no build timeout | stopped at 22 minutes, `rustc` on one mutant | | | | |
+| first failure, `cap_lints = true` and `--build-timeout 120` | 41 | 0 | 37 | 1 | 3 |
+
+- `-A unused` takes effect over `unused = deny` in the workspace's `[lints]`: 6
+  more mutants build, and tests catch all 6. They were `replace Machine<N>::tick
+  with ()` and its like, real changes of behaviour that only left something unused.
+- `i *= 1` in the `const fn` at `crates/my-project-domain/src/class.rs:56` never
+  ends. With `-A unused` rustc refuses it, `long_running_const_eval`, and it counts
+  as unviable. `cap_lints` lifts that limit too: with no build timeout the build
+  does not end, and with one the run exits 3, a red no test can fix.
+- Stopping at the first failure shows no gain at this size: 44 and 126 s against
+  112 and 106 s, ranges that overlap, under a load that moved between runs. It
+  caught the same set.
+
+Each job needs its own target folder. Through the wrapper, with `$CARGO_TARGET_DIR`
+naming one absolute folder, one run per row, load 28 to 54:
+
+| The run | Caught | Unviable |
+|---|---|---|
+| one job | 41 | 38 |
+| `--jobs 4`, the variable removed for cargo-mutants | 41 | 38 |
+| `--jobs 4`, one folder shared | 58 | 21 |
+
+The same 41 in the first two rows; 17 of the 58 are false catches.

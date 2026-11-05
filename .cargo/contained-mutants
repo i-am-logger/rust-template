@@ -26,13 +26,22 @@ host=$(rustc -vV | sed -n 's/^host: //p')
 var=CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER
 export "$var=$runner" NEXTEST_PROFILE=mutants
 
+# A mutant that only leaves something unused still changes what the code does, so
+# a test judges it rather than the workspace's `unused = deny` refusing its build.
+# Only this lint: --cap-lints would also lift the limit on const evaluation, and a
+# mutant that loops in a const fn would then hang its build.
+RUSTFLAGS="${RUSTFLAGS:-} $(cat "$here/mutant-rustflags")"
+export RUSTFLAGS
+
 accountable fresh-tests 2>&1 | tee "$CONTAIN_TMP/fresh-tests.log"
 "$here/test-margin" "$period" "$CONTAIN_TMP/fresh-tests.log"
 
 started=$CONTAIN_TMP/started
 : > "$started"
 status=0
-cargo mutants --timeout $((period * 3)) "$@" || status=$?
+# Each job builds in its own copy: jobs that share a target folder overwrite each
+# other's binaries and report false catches.
+env -u CARGO_TARGET_DIR cargo mutants --timeout $((period * 3)) "$@" || status=$?
 
 # A test that compiles is slower in a mutant's cold copy than in fresh-tests'
 # warm one. The baseline tests only the mutated crates, and each mutant the

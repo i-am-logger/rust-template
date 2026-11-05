@@ -58,9 +58,11 @@ makes no mutants, so a weakened test goes unseen, and a line no diff has touched
 is not mutated.
 
 `.cargo/contained-mutants` runs cargo-mutants under nextest's `mutants` profile
-(`.config/nextest.toml`). A workspace with tests that start the whole program
-should first try leaving them out of mutation runs, with a filter in that
-profile:
+(`.config/nextest.toml`), which stops at the first failure, and with
+`.cargo/mutant-rustflags`, so a mutant that only leaves something unused is tested
+rather than refused by the workspace's lints. A workspace with tests that start the
+whole program should first try leaving them out of mutation runs, with a filter in
+that profile:
 
 ```toml
 [profile.mutants]
