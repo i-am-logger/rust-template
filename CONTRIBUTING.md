@@ -95,6 +95,7 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 | the `containment` check | what a mutation run relies on holds (`.cargo/contain-proof`), and the proof is seen failing for each reason; a mutation run also fails, before it tests a mutant and after, if its slowest test took more than a third of nextest's period (`.cargo/test-margin`), since a correct test past the period counts as catching a mutant |
 | the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
 | the `deny` check | licenses, bans and sources of every dependency |
+| the `advisories` check | every dependency against the RustSec database at the revision in `advisory-db.rev`, with no network, a planted advisory seen red first; a new advisory reaches nothing until a commit moves that revision |
 
 | Instrument | What it does |
 |---|---|
@@ -102,8 +103,8 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 | `accountable measure bench --arm a=<bin> --arm b=<bin> --aa` | timed launches, order rotated, first round dropped, medians with ranges, an A/A arm; overlapping ranges are no result |
 | `MY_PROJECT_STARTUP=1` | the driver prints a mark per startup stage, which `bench` tabulates |
 
-Manual or scheduled: `qa:props` (20 000 cases, fresh seeds), `qa:advisories`
-(RustSec). Adopting the gates in an existing workspace: `accountable init`
+Manual or scheduled: `qa:props` (20 000 cases, fresh seeds). Adopting the gates
+in an existing workspace: `accountable init`
 (every budget 0) or `accountable init --ratchet` (today's counts, which may only
 shrink, and an `exemptions.toml` holding the structural rules a workspace
 without a domain or core crate cannot meet yet; an entry nothing fails fails

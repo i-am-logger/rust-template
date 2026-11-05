@@ -178,11 +178,6 @@ in
     "qa:props" = {
       exec = "PROPTEST_CASES=20000 cargo nextest run --workspace --all-features --cargo-profile qa";
     };
-
-    # Needs the network.
-    "qa:advisories" = {
-      exec = "cargo deny check advisories";
-    };
   };
 
   # https://devenv.sh/tests/
