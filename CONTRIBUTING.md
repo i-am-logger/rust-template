@@ -51,11 +51,12 @@ no literature stands behind a type, its doc says so.
 
 ## Mutation testing
 
-The `mutants-diff` check tests the mutants of changed lines. No check, task or
-release step tests every mutant, since a check's cost follows the size of the
-change. What a diff cannot see stays a limit: a commit that only changes a test
-makes no mutants, so a weakened test goes unseen, and a line no diff has touched
-is not mutated.
+The `mutants-diff` check tests the mutants of lines changed since the last commit
+that passed, so what did not pass is compared again with the next commit. No check,
+task or release step tests every mutant, since a check's cost follows the size of
+the change. What a diff cannot see stays a limit: a commit that only changes a test
+makes no mutants, so a weakened test goes unseen, and a line no diff has touched is
+not mutated.
 
 `.cargo/contained-mutants` runs cargo-mutants under nextest's `mutants` profile
 (`.config/nextest.toml`), which stops at the first failure, and with
@@ -93,7 +94,7 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 |---|---|
 | `accountable check tests` | no test skips itself into a pass; controls state their count (`assert_eq!`, not `n > K`); every `#[ignore]` is listed in `ignores.toml` with its reason |
 | `accountable check coverage` | every public function of domain and core is called by some test |
-| the `mutants-diff` check | every mutant of a changed line in domain or core is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`accountable fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
+| the `mutants-diff` check | every mutant of a line changed since the last commit that passed, in domain or core, is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`accountable fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
 | the `containment` check | what a mutation run relies on holds (`.cargo/contain-proof`), and the proof is seen failing for each reason; a mutation run also fails, before it tests a mutant and after, if its slowest test took more than a third of nextest's period (`.cargo/test-margin`), since a correct test past the period counts as catching a mutant |
 | the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
 | the `deny` check | licenses, bans and sources of every dependency |

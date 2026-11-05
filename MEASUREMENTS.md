@@ -125,6 +125,17 @@ read-only, one run per row.
 | default | exit 1, before any mutant | `unshare: mount /proc failed: Operation not permitted`, which it quotes |
 | `--security-opt unmask=ALL` | exit 0, every part holds | |
 
+### What a commit is compared with
+
+`cargo mutants --list` for domain and core, over the 25 first-parent commits up to
+5cb19d2, summed. The parent stands in for the last commit that passed; 2 of the 25
+have no record of passing, and each lists no mutant.
+
+| Compared with | Listed in total | Commits listing none |
+|---|---|---|
+| where the branch left the default branch | 184 | 2 |
+| the commit before | 8 | 24 |
+
 ### What a mutation run tests, by its flags
 
 Every mutant of domain and core, 79 of them, through
