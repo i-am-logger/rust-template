@@ -97,6 +97,7 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 | the `mutants-diff` check | every mutant of a line changed since the last commit that passed, in domain or core, is caught (cargo-mutants), after every test passes in a copy of the tracked tree (`accountable fresh-tests`); each test runs in a PID namespace (`.cargo/contain-test`), the whole workspace unmutated first, so a mutant that loops forever fails its test and cannot outlive its run, and a machine that refuses one fails the check; line coverage is not a gate |
 | the `containment` check | what a mutation run relies on holds (`.cargo/contain-proof`), and the proof is seen failing for each reason; a mutation run also fails, before it tests a mutant and after, if its slowest test took more than a third of nextest's period (`.cargo/test-margin`), since a correct test past the period counts as catching a mutant |
 | the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
+| the `properties` check | a commit's properties at 20 000 cases, with a seed from its content; on red it says whether the same seed fails at the parent, and a failure stays in `unit` once its regressions file is committed |
 | the `deny` check | licenses, bans and sources of every dependency |
 | the `advisories` check | every dependency against the RustSec database at the revision in `advisory-db.rev`, with no network, a planted advisory seen red first; a new advisory reaches nothing until a commit moves that revision |
 
@@ -106,7 +107,7 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 | `accountable measure bench --arm a=<bin> --arm b=<bin> --aa` | timed launches, order rotated, first round dropped, medians with ranges, an A/A arm; overlapping ranges are no result |
 | `MY_PROJECT_STARTUP=1` | the driver prints a mark per startup stage, which `bench` tabulates |
 
-Manual or scheduled: `qa:props` (20 000 cases, fresh seeds). Adopting the gates
+Adopting the gates
 in an existing workspace: `accountable init`
 (every budget 0) or `accountable init --ratchet` (today's counts, which may only
 shrink, and an `exemptions.toml` holding the structural rules a workspace

@@ -166,20 +166,6 @@ in
   # other files may be another writer's work in progress.
   tasks."devenv:treefmt:run".before = lib.mkForce [ ];
 
-  # https://devenv.sh/tasks/
-  #
-  # The checks are releasable.toml's [watch], not tasks: `devenv up` runs a
-  # stream of each, and `devenv test` one pass of them all. These tasks are the
-  # slow or networked runs kept out of that list, run by hand or on a schedule.
-  tasks = {
-    # Properties at depth, with fresh seeds: the gate pins its seed so it is
-    # deterministic; this is where new cases are found (and then committed as
-    # regressions beside the test).
-    "qa:props" = {
-      exec = "PROPTEST_CASES=20000 cargo nextest run --workspace --all-features --cargo-profile qa";
-    };
-  };
-
   # https://devenv.sh/tests/
   # One pass of every check of releasable.toml's [watch], reusing each result
   # stored for the same inputs. Each verdict is in

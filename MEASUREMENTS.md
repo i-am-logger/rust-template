@@ -194,3 +194,19 @@ The compile-fail test judges no mutant here. Every mutant, 2 runs each way, load
 
 The same 41 in both. Its slowest test is what passed the 20 s limit under load
 (20.2 s at load 73, 22.7 s at load 58), and those runs were red for no mutant.
+
+### A property's cost by its cases
+
+The two properties of `crates/my-project-core/tests/chunk_invariance.rs`, built in
+the `qa` profile, 3 seeds each, load 27 to 40:
+
+| Cases | Time |
+|---|---|
+| 256 | 0.005–0.007 s |
+| 20 000 | 0.23–0.24 s |
+| 200 000 | 2.3–2.4 s |
+| 2 000 000 | 23–26 s |
+
+The time follows the cases, about 12 µs a case. `.cargo/properties` takes 20 000: a
+choice, since no source gives a number. It keeps the cost under a second here, and
+about 12 s for a property 50 times slower.

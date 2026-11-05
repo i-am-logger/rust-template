@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# usage: properties [nextest argument]...
+#
+# Runs the properties at depth, with a seed from this commit's content: a commit
+# explores new cases, and the same content gives the same verdict. 20 000 cases
+# take 0.24 s here (MEASUREMENTS.md), so a property 50 times slower still costs
+# about 12 s. On red it reruns that seed on the parent and says whether the commit
+# brought the failure; red holds either way.
+set -euo pipefail
+
+cases=20000
+# 60 bits of the tree's id, in decimal: proptest parses only a u64, and on anything
+# else warns and runs random, which could not be reproduced.
+seed=$((16#$(git rev-parse 'HEAD^{tree}' | cut -c1-15)))
+
+log=$(mktemp)
+work=$(mktemp -d)
+root=$PWD
+cleanup() {
+  git -C "$root" worktree remove --force "$work/parent" 2> /dev/null || true
+  rm -rf "$log" "$work"
+}
+trap cleanup EXIT
+
+# Every test but the compile-fail cases, which hold no property.
+explore() {
+  PROPTEST_CASES=$cases PROPTEST_RNG_SEED=$seed cargo nextest run --workspace --all-features \
+    --cargo-profile qa --no-fail-fast --cargo-quiet --no-capture -E 'not binary(typesystem)' "$@" > "$log" 2>&1
+}
+
+if explore "$@"; then
+  if grep -q "can't be parsed as u64" "$log"; then
+    echo "proptest did not take seed $seed, so these cases cannot be reproduced" >&2
+    exit 1
+  fi
+  echo "$cases cases, seed $seed: passed"
+  exit 0
+fi
+
+cat "$log"
+echo "$cases cases, seed $seed: red at $(git rev-parse --short HEAD)" >&2
+echo "reproduce: PROPTEST_CASES=$cases PROPTEST_RNG_SEED=$seed cargo nextest run --workspace --all-features --cargo-profile qa, and commit the regressions file it writes" >&2
+if ! parent=$(git rev-parse --verify --quiet HEAD^); then
+  echo "no parent to compare with" >&2
+  exit 1
+fi
+git worktree add --quiet --detach "$work/parent" "$parent"
+if (cd "$work/parent" && explore "$@"); then
+  echo "that seed passes at the parent ${parent:0:7}: this commit brought the failure" >&2
+else
+  echo "that seed also fails at the parent ${parent:0:7}: this commit did not bring the failure" >&2
+fi
+exit 1
