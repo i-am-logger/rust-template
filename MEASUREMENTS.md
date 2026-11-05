@@ -114,3 +114,13 @@ show what each kind of commit does, not a comparison with ranges.
 | a comment inside a core function | not run | under 1 s | nothing |
 | one line in `Effects::clear` | not run | 21 s | every test, then 1 mutant, caught |
 | `.cargo/mutants.toml` unreadable | not run | under 1 s | red, naming the line |
+
+### In a rootless container
+
+`.cargo/contain-proof` in rootless podman, with a local image and `/nix` mounted
+read-only, one run per row.
+
+| Settings | The proof | Why |
+|---|---|---|
+| default | exit 1, before any mutant | `unshare: mount /proc failed: Operation not permitted`, which it quotes |
+| `--security-opt unmask=ALL` | exit 0, every part holds | |

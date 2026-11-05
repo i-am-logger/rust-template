@@ -301,9 +301,9 @@ sed 's/grace-period = "0s"/grace-period = "10s"/' .config/nextest.toml > "$c/gra
 ! cmp -s .cargo/contain-test "$c/no-exec" || { echo "no-exec: nothing planted" >&2; exit 1; }
 ! cmp -s .config/nextest.toml "$c/grace.toml" || { echo "grace: nothing planted" >&2; exit 1; }
 chmod +x "$c/no-pid" "$c/no-exec"
-printf '#!/bin/sh\nexit 1\n' > "$c/bin/unshare"
+printf '#!/bin/sh\necho a planted refusal >&2\nexit 1\n' > "$c/bin/unshare"
 chmod +x "$c/bin/unshare"
-(PATH="$PWD/$c/bin:$PATH"; refused "refused unshare" .cargo/contain-test .config/nextest.toml "no PID namespace") || exit 1
+(PATH="$PWD/$c/bin:$PATH"; refused "refused unshare" .cargo/contain-test .config/nextest.toml "no PID namespace for a test: a planted refusal") || exit 1
 refused "no PID namespace" "$c/no-pid" .config/nextest.toml "outlived its test" || exit 1
 refused "no exec" "$c/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1

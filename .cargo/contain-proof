@@ -19,9 +19,9 @@ trap 'rm -rf "$CONTAIN_TMP"' EXIT
 # The command substitution returns only once nothing holds its pipe, so a
 # background child that outlived its test takes the sleep.
 started=$SECONDS
-out=$("$runner" sh -c 'sleep 5 & echo contained') || out=""
+out=$("$runner" sh -c 'sleep 5 & echo contained' 2> "$CONTAIN_TMP/runner.err") || out=""
 [ "$out" = contained ] ||
-  refuse "no PID namespace for a test: unshare needs Linux with unprivileged user namespaces allowed"
+  refuse "no PID namespace for a test: $(tr "\n" " " < "$CONTAIN_TMP/runner.err")(unshare needs Linux, unprivileged user namespaces, and a /proc it may mount, which a container's masked /proc refuses; podman's --security-opt unmask=ALL allows it)"
 [ $((SECONDS - started)) -lt 3 ] || refuse "a background child outlived its test"
 
 # A test may make a cargo project under its temporary folder. Under a workspace
