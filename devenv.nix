@@ -104,6 +104,7 @@ in
   # whose output is parsed (`devenv shell -- cargo metadata`) would read the
   # banner first.
   enterShell = ''
+    . ${./nix/clean-env.sh}
     {
       printf '\033[2J\033[H'
       ${pkgs.figlet}/bin/figlet "${packageName}"
