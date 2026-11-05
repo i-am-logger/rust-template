@@ -26,7 +26,8 @@ s) and is left out.
 | test run (`cargo nextest run …`, runs 2–3 of 3) | 685–840 ms | 687–845 ms |
 
 The rebuild ranges do not overlap: about 4.5 s saved per change. The test-run
-ranges overlap: no result, so no measurable runtime cost.
+ranges overlap: ~~no result, so no measurable runtime cost~~ can't tell whether the test
+run costs more.
 
 ## Each test of a mutation run in a PID namespace
 
@@ -162,7 +163,7 @@ same between runs of an arm, so a set is compared by its contents.
   ends. With `-A unused` rustc refuses it, `long_running_const_eval`, and it counts
   as unviable. `cap_lints` lifts that limit too: with no build timeout the build
   does not end, and with one the run exits 3, a red no test can fix.
-- Stopping at the first failure shows no gain at this size: 44 and 126 s against
+- Stopping at the first failure: ~~shows no gain at this size~~ can't tell at this size: 44 and 126 s against
   112 and 106 s, ranges that overlap, under a load that moved between runs. It
   caught the same set.
 
