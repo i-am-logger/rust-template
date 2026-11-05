@@ -3,7 +3,8 @@
 #
 # Makes this checkout a project called <name>, in lowercase words and hyphens: the
 # crates' folders, every name in the files git tracks, the lock file and the CLAUDE.md
-# budget that follow from them, and what formatting then moves. It commits nothing.
+# budget that follow from them, the pre-release signer, and what formatting then
+# moves. It commits nothing.
 set -euo pipefail
 
 name=${1:-}
@@ -24,12 +25,29 @@ for suffix in -domain -core ""; do
   git mv "crates/$old$suffix" "crates/$name$suffix"
 done
 
+# Pre-releases are signed by the key releasable.toml names under
+# [signing.pre-release], so that key, made here where there is none, is the one
+# signer .releasable/allowed_signers lists under its principal.
+setting() { sed -n "/^\[signing\.pre-release\]$/,/^\[/s/^$1 = \"\(.*\)\"$/\1/p" releasable.toml; }
+key=$(setting key)
+principal=$(setting principal)
+[ -n "$key" ] && [ -n "$principal" ] || { echo "new-project: releasable.toml names no pre-release key and principal" >&2; exit 1; }
+key=${key/#\~/$HOME}
+if [ ! -e "$key" ]; then
+  mkdir -p -m 700 "$(dirname "$key")"
+  ssh-keygen -q -t ed25519 -N '' -C "$principal" -f "$key"
+fi
+[ -f "$key.pub" ] || { echo "new-project: $key has no $key.pub beside it" >&2; exit 1; }
+read -r type blob _ < "$key.pub"
+printf '%s %s %s\n' "$principal" "$type" "$blob" > .releasable/allowed_signers
+
 sed -i "s/^claude_md_bytes = .*/claude_md_bytes = $(wc -c < CLAUDE.md)/" budgets.toml
 cargo update --offline --workspace --quiet
 git add -A
 treefmt > /dev/null
 git add -A
 
+echo "$name signs its pre-releases with $key, listed in .releasable/allowed_signers."
 echo "$name is ready to commit. Still yours to write:"
 echo "  Cargo.toml: authors, repository, keywords and the project's description"
 echo "  .github/FUNDING.yml, .github/ISSUE_TEMPLATE/config.yml and CODE_OF_CONDUCT.md: your contact"

@@ -38,6 +38,8 @@ in
     pkgs.cargo-llvm-cov
     # unshare, for .cargo/contain-test.
     pkgs.util-linux
+    # ssh-keygen, for the pre-release key `dev-new` makes and lists.
+    pkgs.openssh
 
     # The gates (`accountable check`), from the input devenv.yaml pins.
     inputs.accountable.packages.${pkgs.stdenv.hostPlatform.system}.default

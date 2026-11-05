@@ -34,7 +34,7 @@ To make a project of your own, in a copy of this tree with no history:
 ```bash
 git init -b development && git add -A
 direnv allow                      # or: devenv shell
-dev-new acme-tool                 # the name everywhere, the lock file and what follows
+dev-new acme-tool                 # the name everywhere, the lock file, the pre-release signer
 git commit -m "feat(tool): a first commit"
 git branch master                 # the branch releases are made on
 releasable init                   # its worktrees, and pre-release
