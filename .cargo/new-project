@@ -33,5 +33,5 @@ git add -A
 echo "$name is ready to commit. Still yours to write:"
 echo "  Cargo.toml: authors, repository, keywords and the project's description"
 echo "  .github/FUNDING.yml, .github/ISSUE_TEMPLATE/config.yml and CODE_OF_CONDUCT.md: your contact"
-git grep -l 'TEMPLATE:' -- . ':!.cargo/new-project' | sed 's/^/  /; s/$/: its TEMPLATE note/'
+git grep -l 'TEMPLATE:' -- . ':!.cargo/new-project' | sed 's/^/  /; s/$/: its TEMPLATE note/' || true
 echo "  crates/: the counter, for your program, with its concepts and measurements"
