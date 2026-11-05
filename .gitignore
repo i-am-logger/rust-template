@@ -1,8 +1,7 @@
 # Rust/Cargo
 target/
 
-# cargo-mutants' output (the mutants-diff check, qa:mutants): a run's
-# record, not source.
+# cargo-mutants' output (the mutants-diff check): a run's record, not source.
 mutants.out*/
 # dhat's heap profile, saved when an allocation test fails. The template's own
 # test writes it under target/; this covers a test that names no file.

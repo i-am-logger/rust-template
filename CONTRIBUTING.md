@@ -51,10 +51,16 @@ no literature stands behind a type, its doc says so.
 
 ## Mutation testing
 
+The `mutants-diff` check tests the mutants of changed lines. No check, task or
+release step tests every mutant, since a check's cost follows the size of the
+change. What a diff cannot see stays a limit: a commit that only changes a test
+makes no mutants, so a weakened test goes unseen, and a line no diff has touched
+is not mutated.
+
 `.cargo/contained-mutants` runs cargo-mutants under nextest's `mutants` profile
-(`.config/nextest.toml`), for the `mutants-diff` check and `qa:mutants`. A
-workspace with tests that start the whole program should first try leaving them
-out of mutation runs, with a filter in that profile:
+(`.config/nextest.toml`). A workspace with tests that start the whole program
+should first try leaving them out of mutation runs, with a filter in that
+profile:
 
 ```toml
 [profile.mutants]
@@ -96,13 +102,12 @@ the domain or core crate. The filtered tests still run in the `unit` check.
 | `accountable measure bench --arm a=<bin> --arm b=<bin> --aa` | timed launches, order rotated, first round dropped, medians with ranges, an A/A arm; overlapping ranges are no result |
 | `MY_PROJECT_STARTUP=1` | the driver prints a mark per startup stage, which `bench` tabulates |
 
-Manual or scheduled: `qa:mutants` (every mutant), `qa:props` (20 000 cases,
-fresh seeds), `qa:advisories` (RustSec). Adopting the gates in an existing
-workspace: `accountable init` (every budget 0) or `accountable init
---ratchet` (today's counts, which may only shrink, and an `exemptions.toml`
-holding the structural rules a workspace without a domain or core crate
-cannot meet yet; an entry nothing fails fails too, so it goes when its crate
-lands).
+Manual or scheduled: `qa:props` (20 000 cases, fresh seeds), `qa:advisories`
+(RustSec). Adopting the gates in an existing workspace: `accountable init`
+(every budget 0) or `accountable init --ratchet` (today's counts, which may only
+shrink, and an `exemptions.toml` holding the structural rules a workspace
+without a domain or core crate cannot meet yet; an entry nothing fails fails
+too, so it goes when its crate lands).
 
 The reasoning behind each rule, with its evidence, lives in the accountable
 plugin's skills, which `.claude/settings.json` enables for Claude Code sessions

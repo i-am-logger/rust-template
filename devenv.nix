@@ -172,21 +172,6 @@ in
   # stream of each, and `devenv test` one pass of them all. These tasks are the
   # slow or networked runs kept out of that list, run by hand or on a schedule.
   tasks = {
-    # Every mutant of domain and core, not only changed lines. Each mutant
-    # builds in a copy of the tree under $TMPDIR, put on disk: /tmp is often a
-    # RAM disk, and a copy with its build is about a gigabyte per job.
-    # .cargo/contained-mutants first runs every test in such a copy (the
-    # mutants-diff check says why).
-    "qa:mutants" = {
-      exec = ''
-        export TMPDIR="''${XDG_CACHE_HOME:-$HOME/.cache}/cargo-mutants"
-        mkdir -p "$TMPDIR" || exit 1
-        crates=$(accountable list crates --role domain,core) || exit 1
-        # shellcheck disable=SC2086 # one word per -p argument
-        PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants $crates
-      '';
-    };
-
     # Properties at depth, with fresh seeds: the gate pins its seed so it is
     # deterministic; this is where new cases are found (and then committed as
     # regressions beside the test).
