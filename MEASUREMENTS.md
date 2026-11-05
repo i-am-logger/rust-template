@@ -288,4 +288,6 @@ holds a test that asks for a signature itself. One run each, stand-ins only:
 | passes `-S`, with a `gpg` first on `PATH` | commit fails, nobody asked | red, that `gpg` asked |
 | passes `git -c gpg.program=<stand-in> -S` | the stand-in asked | the same |
 
-A census of what would reach a signer has to remove these entries to run.
+A census of what would reach a signer has to remove these entries to run, and must
+override both `gpg.program` and `gpg.openpgp.program`, since a machine's config can set
+the second, and it takes precedence for OpenPGP.
