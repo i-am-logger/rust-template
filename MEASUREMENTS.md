@@ -251,3 +251,8 @@ checks of the wrapper. `i *= 1` in the loop was caught by `TIMEOUT` at the 30 s 
 the test then passed unmutated and the mutant overran again, so the catch stood:
 `RECHECK … unmutated passed mutant TIMEOUT => caught`. That one catch cost about two
 periods more, and the other six catches, by `FAIL`, were not run again.
+
+Not seen yet: a catch by timeout under the watch itself, since no diff here has made
+one. A limit: a mutant that only slows a test may overrun twice on a busy machine and
+stand as caught. It did change the test's behaviour, even if a quiet machine would have
+let it pass.
