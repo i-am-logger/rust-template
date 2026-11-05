@@ -34,6 +34,7 @@ in
     pkgs.cargo-hack
     pkgs.cargo-deny
     pkgs.cargo-mutants
+    pkgs.valgrind
     pkgs.cargo-llvm-cov
     # unshare, for .cargo/contain-test.
     pkgs.util-linux

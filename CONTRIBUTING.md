@@ -102,8 +102,9 @@ check.
 
 | Instrument | What it does |
 |---|---|
+| `crates/my-project-core/benches/instructions.rs` | a fixed input through every event kind, for `valgrind --tool=cachegrind --cache-sim=no`: the same number each run on a busy machine, where seconds cannot see a 6% rise. By hand so far; a project with a crate holding `machine` keeps one such program |
 | `accountable measure arms <rev> <rev>` | builds both revisions from `git archive` at one path and compares the machine code first: byte-identical is neutral, with no timing |
-| `accountable measure bench --arm a=<bin> --arm b=<bin> --aa` | timed launches, order rotated, first round dropped, medians with ranges, an A/A arm; overlapping ranges are no result |
+| `accountable measure bench --arm a=<bin> --arm b=<bin> --aa` | timed launches, order rotated, first round dropped, medians with ranges, an A/A arm; overlapping ranges say "can't tell", never "no cost" |
 | `MY_PROJECT_STARTUP=1` | the driver prints a mark per startup stage, which `bench` tabulates |
 
 Adopting the gates

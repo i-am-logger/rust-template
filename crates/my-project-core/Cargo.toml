@@ -36,3 +36,7 @@ test = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "instructions"
+harness = false

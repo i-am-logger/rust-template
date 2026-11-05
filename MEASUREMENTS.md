@@ -2,8 +2,9 @@
 
 Current numbers only; superseded ones live in git history. Every row names
 the commit that first carried it, the host, the power state, the statistic
-and the repetitions, and its A/A spread. **If two ranges overlap there is no
-result.** A change under its row's floor is reverted, and the row is still
+and the repetitions, and its A/A spread. **If two ranges overlap, that says "can't
+tell", never "no cost":** seconds at load 70 could not see a 6% rise in instructions, so
+there is no result. A change under its row's floor is reverted, and the row is still
 recorded.
 
 Produced by `accountable measure bench` (pillar M, the `rust-measure` skill).
@@ -314,3 +315,19 @@ code does to inlining; adding a comment moved nothing.
 Every mutant after the table came back: 83, 46 caught, 0 missed, 37 unviable. The
 timing above could not see a 6.1% rise, with its arms' ranges overlapping, which is why
 instructions are the measure to hold.
+
+The program is `crates/my-project-core/benches/instructions.rs`, built in `qa`, which
+moved with release over that history at no extra compile variant:
+`valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null <the bench>`.
+
+| A slowdown planted in | Instructions | Against 4,351,928 |
+|---|---|---|
+| the handling of bytes, each byte's class once more | 5,161,641 | +18.6% |
+| the handling of a tick, 16 more loads | 4,791,928 | +10.1% |
+| the end of a stream, 64 more loads | 4,615,928 | +6.1% |
+| each effect owed, 64 more loads | 5,889,928 | +35.3% |
+
+So the one program sees each event kind. It sees only what its input reaches, and a
+count is not time: cache and branch behaviour do not show in it, and it is the host's
+target, not the `no_std` ones. The same tree in another folder, with the dev shell's own
+valgrind, gave 4,351,655, 0.006% off. Instructions are not yet held by a check.
