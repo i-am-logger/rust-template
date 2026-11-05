@@ -8,8 +8,9 @@
 //! as their range (`u32` for a line length); `accountable check budgets` counts the
 //! seams so a new one is a reviewed change.
 
-/// An absolute position in the input stream, in bytes from its start: the
-/// stream's counterpart of POSIX's file offset, "the byte position in the
+/// An absolute position in the input stream, in bytes from its start:
+///
+/// the stream's counterpart of POSIX's file offset, "the byte position in the
 /// file where the next I/O operation begins", which POSIX does not define for
 /// a pipe [[source: posix-2024-definitions]] 3.148 File Offset. Here the
 /// reader counts it, so it exists for any stream.
@@ -23,7 +24,7 @@
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
-pub struct BytePos(pub(crate) u64);
+pub struct BytePos(u64);
 
 impl BytePos {
     /// The start of the stream.
@@ -34,6 +35,12 @@ impl BytePos {
     /// assert_eq!(BytePos::ZERO.get(), 0);
     /// ```
     pub const ZERO: Self = Self(0);
+
+    /// The position a stored record holds. Within the crate: a host starts at
+    /// [`Self::ZERO`] and advances.
+    pub(crate) const fn from_raw(raw: u64) -> Self {
+        Self(raw)
+    }
 
     /// The position `by` bytes further on, as a read moves the file offset
     /// "by the number of bytes actually read" [[source: posix-2024-read]]
@@ -49,10 +56,13 @@ impl BytePos {
     /// assert_eq!(pos.get(), 3);
     /// ```
     #[must_use]
-    pub const fn saturating_advance(self, by: ReadLen) -> Self {
+    pub fn saturating_advance(self, by: ReadLen) -> Self {
         // `usize` is at most 64 bits on every target this builds for, so the
-        // widening is exact; the one `as` here is counted by `accountable check budgets`.
-        Self(self.0.saturating_add(by.0 as u64))
+        // widening is exact; a wider one saturates, which is what the name says.
+        Self(
+            self.0
+                .saturating_add(u64::try_from(by.0).unwrap_or(u64::MAX)),
+        )
     }
 
     /// The raw position, for interop. The only way out.
@@ -85,7 +95,7 @@ impl BytePos {
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
-pub struct ReadLen(pub(crate) usize);
+pub struct ReadLen(usize);
 
 impl ReadLen {
     /// The single place a slice length becomes a read length.
@@ -111,7 +121,9 @@ impl ReadLen {
     pub const ONE: Self = Self(1);
 }
 
-/// The length of a line, in bytes, newline excluded: the "zero or more
+/// The length of a line, in bytes, newline excluded:
+///
+/// the "zero or more
 /// non-`<newline>` characters" of a POSIX line
 /// [[source: posix-2024-definitions]] 3.185 Line. Stored as `u32`: a line
 /// longer than 4 GiB is refused and counted ([`crate::Pushed::Refused`]),
@@ -126,7 +138,7 @@ impl ReadLen {
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
-pub struct ByteLen(pub(crate) u32);
+pub struct ByteLen(u32);
 
 impl ByteLen {
     /// An empty line.
@@ -137,6 +149,12 @@ impl ByteLen {
     /// assert_eq!(ByteLen::ZERO.get(), 0);
     /// ```
     pub const ZERO: Self = Self(0);
+
+    /// The length a stored record holds. Within the crate: a host starts at
+    /// [`Self::ZERO`] and grows.
+    pub(crate) const fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
 
     /// One byte longer, or `None` at the top of the range.
     ///
@@ -180,7 +198,7 @@ impl ByteLen {
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
-pub struct WordCount(pub(crate) u32);
+pub struct WordCount(u32);
 
 impl WordCount {
     /// No words.
@@ -191,6 +209,12 @@ impl WordCount {
     /// assert_eq!(WordCount::ZERO.get(), 0);
     /// ```
     pub const ZERO: Self = Self(0);
+
+    /// The count a stored record holds. Within the crate: a host starts at
+    /// [`Self::ZERO`] and counts.
+    pub(crate) const fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
 
     /// One more word, saturating at the top of the range.
     ///
@@ -217,7 +241,9 @@ impl WordCount {
     }
 }
 
-/// A point in time, in milliseconds on the host's monotonic clock: POSIX's
+/// A point in time, in milliseconds on the host's monotonic clock:
+///
+/// POSIX's
 /// `CLOCK_MONOTONIC`, whose reading is "the amount of time (in seconds and
 /// nanoseconds) since an unspecified point in the past"
 /// [[source: posix-2024-clock-getres]] DESCRIPTION, here in milliseconds.
@@ -235,7 +261,7 @@ impl WordCount {
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
-pub struct Millis(pub(crate) u64);
+pub struct Millis(u64);
 
 impl Millis {
     /// The start of the host's clock.
@@ -273,11 +299,25 @@ impl Millis {
     pub const fn since(self, earlier: Self) -> Elapsed {
         Elapsed(self.0.saturating_sub(earlier.0))
     }
+
+    /// The raw reading, for interop. The only way out.
+    ///
+    /// ```rust
+    /// use my_project_domain::Millis;
+    ///
+    /// assert_eq!(Millis::from_host(1_500).get(), 1_500_u64);
+    /// ```
+    #[must_use]
+    pub const fn get(self) -> u64 {
+        self.0
+    }
 }
 
 /// An interval between two readings of the monotonic clock, which "cannot be
-/// set via clock_settime()" [[source: posix-2024-clock-getres]] DESCRIPTION,
-/// so a difference of two readings is time that passed. There is no public
+/// set via `clock_settime()`" [[source: posix-2024-clock-getres]] DESCRIPTION,
+/// so a difference of two readings is time that passed.
+///
+/// There is no public
 /// constructor from an integer except the named threshold below: an `Elapsed`
 /// you hold came from [`Millis::since`] or is a deliberate configuration
 /// value, never a stray number.
@@ -290,7 +330,7 @@ impl Millis {
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
-pub struct Elapsed(pub(crate) u64);
+pub struct Elapsed(u64);
 
 impl Elapsed {
     /// A configured threshold, in milliseconds. The entry seam for settings.
@@ -307,7 +347,9 @@ impl Elapsed {
     }
 }
 
-/// How many times something happened. For counters the host reads: refusals,
+/// How many times something happened.
+///
+/// For counters the host reads: refusals,
 /// drops. Saturates, and says so in its name. A type of its own so a count is
 /// not mistaken for any other number
 /// [[source: rust-api-guidelines-type-safety]] C-NEWTYPE; what it counts is
@@ -322,7 +364,7 @@ impl Elapsed {
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(transparent)]
-pub struct Tally(pub(crate) u64);
+pub struct Tally(u64);
 
 impl Tally {
     /// Nothing yet.
@@ -380,6 +422,7 @@ mod tests {
     fn a_clock_that_steps_back_reads_as_no_time() {
         assert_eq!(Millis(5).since(Millis(9)), Elapsed(0));
         assert_eq!(Millis(9).since(Millis(5)), Elapsed(4));
+        assert_eq!(Millis(9).get(), 9);
     }
 
     #[test]

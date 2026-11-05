@@ -154,7 +154,7 @@ same between runs of an arm, so a set is compared by its contents.
 - `-A unused` takes effect over `unused = deny` in the workspace's `[lints]`: 6
   more mutants build, and tests catch all 6. They were `replace Machine<N>::tick
   with ()` and its like, real changes of behaviour that only left something unused.
-- `i *= 1` in the `const fn` at `crates/my-project-domain/src/class.rs:56` never
+- `i *= 1` in the `const fn` then at `crates/my-project-domain/src/class.rs:56` never
   ends. With `-A unused` rustc refuses it, `long_running_const_eval`, and it counts
   as unviable. `cap_lints` lifts that limit too: with no build timeout the build
   does not end, and with one the run exits 3, a red no test can fix.
@@ -224,3 +224,19 @@ no package named, cargo-mutants takes only the default members, here the driver.
 The 6 were real gaps: `run` replaced by `Ok(())`, `main` by a default exit code, and
 the marks' switch. Each of those lines would have gone red the first time a commit
 touched it. 40 s, one run, slowest test 0.07 s.
+
+### The strict lint set
+
+Paying the set in `docs/decisions.md` D1 down, the same build and input as each
+arm's other runs. The driver in release, 200 MB of 40-byte lines, 8 runs of each arm in
+turn, load about 70:
+
+| Arm | Median | Range |
+|---|---|---|
+| before | 431.5 ms | 411–477 ms |
+| before, repeated | 439.5 ms | 399–527 ms |
+| after | 439.5 ms | 416–482 ms |
+
+The ranges overlap, so this shows no result: no measured cost from the class table
+becoming a `match`, or the checked arithmetic. Every mutant of the workspace after
+it: 85, 48 caught, 0 missed, 37 unviable, 144 s.

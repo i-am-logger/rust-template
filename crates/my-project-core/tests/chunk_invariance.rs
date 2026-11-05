@@ -6,6 +6,8 @@
 //! splitting, not against the machine, so a defect shared by the machine and
 //! its test cannot pass both.
 
+use core::str;
+
 use my_project_core::{Effect, Elapsed, Event, LineRecord, Machine, Wire};
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
@@ -19,56 +21,66 @@ const CAP: usize = 4096;
 /// machine does; that difference is tested by hand in the domain.
 const ALPHABET: &[u8] = b"ab \t\r\n";
 
-fn run(chunks: &[&[u8]]) -> Vec<LineRecord> {
-    let mut m: Box<Machine<CAP>> = Box::new(Machine::new(Elapsed::threshold_ms(1)));
-    for c in chunks {
-        m.handle(Event::Bytes(Wire::of(c)));
+/// The machine's lines for `chunks`, fed as one read each, with nothing refused.
+fn run(chunks: &[&[u8]]) -> Result<Vec<LineRecord>, TestCaseError> {
+    let mut machine: Box<Machine<CAP>> = Box::new(Machine::new(Elapsed::threshold_ms(1)));
+    for chunk in chunks {
+        machine.handle(Event::Bytes(Wire::of(chunk)));
     }
-    m.handle(Event::End);
-    let r = m.refused();
-    assert_eq!(
-        (r.bytes.get(), r.effects.get()),
+    machine.handle(Event::End);
+    let refused = machine.refused();
+    prop_assert_eq!(
+        (refused.bytes.get(), refused.effects.get()),
         (0, 0),
         "nothing may be refused"
     );
-    m.effects()
+    machine
+        .effects()
         .iter()
-        .map(|e| match e {
-            Effect::Line(l) => *l,
-            Effect::Idle(_) => panic!("no tick was sent, so no idle can be owed"),
+        .map(|effect| match effect {
+            Effect::Line(line) => Ok(*line),
+            Effect::Idle(_) => Err(TestCaseError::fail(
+                "no tick was sent, so no idle can be owed",
+            )),
         })
         .collect()
 }
 
 /// The independent model: (start, len, words) per line, from `std`.
-fn model(input: &[u8]) -> Vec<(u64, u32, u32)> {
+fn model(input: &[u8]) -> Result<Vec<(u64, u32, u32)>, TestCaseError> {
     let mut out = Vec::new();
     let mut start = 0_u64;
-    let pieces: Vec<&[u8]> = input.split(|&b| b == b'\n').collect();
-    let last = pieces.len() - 1;
-    for (i, line) in pieces.iter().enumerate() {
+    let mut pieces = input.split(|&byte| byte == b'\n').peekable();
+    while let Some(line) = pieces.next() {
         // A final piece with no newline after it is a line only if non-empty.
-        if i == last && line.is_empty() {
+        if pieces.peek().is_none() && line.is_empty() {
             break;
         }
-        let text = core::str::from_utf8(line).expect("the alphabet is ASCII");
+        let text = str::from_utf8(line)?;
         let words = text.split_ascii_whitespace().count();
-        out.push((
-            start,
-            u32::try_from(line.len()).expect("short"),
-            u32::try_from(words).expect("short"),
-        ));
-        start += u64::try_from(line.len()).expect("short") + 1;
+        out.push((start, u32::try_from(line.len())?, u32::try_from(words)?));
+        start = start
+            .saturating_add(u64::try_from(line.len())?)
+            .saturating_add(1);
     }
-    out
+    Ok(out)
 }
 
-fn triples(v: &[LineRecord]) -> Vec<(u64, u32, u32)> {
-    v.iter()
-        .map(|l| (l.start().get(), l.length().get(), l.words().get()))
+/// Start, length and words of each record, to compare with [`model`].
+fn triples(records: &[LineRecord]) -> Vec<(u64, u32, u32)> {
+    records
+        .iter()
+        .map(|record| {
+            (
+                record.start().get(),
+                record.length().get(),
+                record.words().get(),
+            )
+        })
         .collect()
 }
 
+/// The inputs the properties draw: up to 511 bytes of [`ALPHABET`].
 fn input() -> impl Strategy<Value = Vec<u8>> {
     prop::collection::vec(prop::sample::select(ALPHABET), 0..512)
 }
@@ -87,22 +99,22 @@ proptest! {
         bytes in input(),
         cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..8),
     ) {
-        let whole = run(&[&bytes]);
-        let mut at: Vec<usize> = cuts.iter().map(|i| i.index(bytes.len() + 1)).collect();
+        let whole = run(&[&bytes])?;
+        let mut at: Vec<usize> = cuts.iter().map(|index| index.index(bytes.len().saturating_add(1))).collect();
         at.sort_unstable();
         let mut chunks = Vec::new();
         let mut prev = 0;
-        for &c in &at {
-            chunks.push(&bytes[prev..c]);
-            prev = c;
+        for &cut in &at {
+            chunks.push(&bytes[prev..cut]);
+            prev = cut;
         }
         chunks.push(&bytes[prev..]);
-        prop_assert_eq!(run(&chunks), whole);
+        prop_assert_eq!(run(&chunks)?, whole);
     }
 
     #[test]
     fn chunk_invariance_one_byte_reads_agree_with_the_model(bytes in input()) {
         let singles: Vec<&[u8]> = bytes.chunks(1).collect();
-        prop_assert_eq!(triples(&run(&singles)), model(&bytes));
+        prop_assert_eq!(triples(&run(&singles)?), model(&bytes)?);
     }
 }

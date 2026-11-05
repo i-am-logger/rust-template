@@ -4,6 +4,14 @@
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+absolute-paths-max-segments = 3
+allowed-idents-below-min-chars = ["..", "e", "f"]
+allow-renamed-params-for = [".."]
+# syn 2 through zerocopy-derive, syn 3 through clap_derive and thiserror-impl: no
+# fix on this side.
+allowed-duplicate-crates = ["syn"]
 too-many-lines-threshold = 80
 
 # Pillar 4: own, don't leak. Each of these hands memory to nobody; the fix is

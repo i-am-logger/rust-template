@@ -37,6 +37,11 @@
 //! `no_std`, `forbid(unsafe_code)`, and no dependency but `zerocopy`
 //! (`layers.toml`).
 
+#![deny(clippy::float_arithmetic)]
+#![expect(
+    non_ascii_idents,
+    reason = "zerocopy's derive expands to a name that isn't ASCII; rustc takes this lint only at a crate's root"
+)]
 #![no_std]
 
 mod class;

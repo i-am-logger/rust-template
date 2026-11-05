@@ -17,8 +17,10 @@ fn lines(input: &[u8]) -> Vec<(u64, u32, u32)> {
     let out = machine
         .effects()
         .iter()
-        .filter_map(|e| match e {
-            Effect::Line(l) => Some((l.start().get(), l.length().get(), l.words().get())),
+        .filter_map(|effect| match effect {
+            Effect::Line(line) => {
+                Some((line.start().get(), line.length().get(), line.words().get()))
+            }
             Effect::Idle(_) => None,
         })
         .collect();
@@ -26,6 +28,7 @@ fn lines(input: &[u8]) -> Vec<(u64, u32, u32)> {
     out
 }
 
+/// Prints the lines of [`INPUT`].
 fn main() {
     for (start, len, words) in lines(INPUT) {
         println!("{start}\t{len}\t{words}");

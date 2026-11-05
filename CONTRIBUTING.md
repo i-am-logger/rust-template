@@ -98,6 +98,7 @@ the crate the mutant is in. The filtered tests still run in the `unit` check.
 | the `containment` check | what a mutation run relies on holds (`.cargo/contain-proof`), and the proof is seen failing for each reason; a mutation run also fails, before it tests a mutant and after, if its slowest test took more than a third of nextest's period (`.cargo/test-margin`), since a correct test past the period counts as catching a mutant |
 | the `unit` check | the `qa` profile: release speed with overflow checks and `debug_assert!` on; proptest seed pinned |
 | the `properties` check | the properties of the crates a commit changed and what depends on them, at 20 000 cases, with a seed from its content; on red it says whether the same seed fails at the parent, and a failure stays in `unit` once its regressions file is committed |
+| the `clippy` check | every clippy group, the restriction lints and what rustc leaves off, at 0 findings; each lint left out says why in `docs/decisions.md` D1 |
 | the `deny` check | licenses, bans and sources of every dependency |
 | the `advisories` check | every dependency against the RustSec database at the revision in `advisory-db.rev`, with no network, a planted advisory seen red first; a new advisory reaches nothing until a commit moves that revision |
 

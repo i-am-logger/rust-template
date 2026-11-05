@@ -4,22 +4,7 @@ use core::marker::PhantomData;
 
 use crate::{ByteClass, ByteLen, BytePos, LineRecord, WordCount};
 
-mod sealed {
-    /// A line's typestate: "an abstraction of the operations currently
-    /// available on an object, which may change as the program executes"
-    /// [[source: aldrich-2009-typestate]] section 1. Sealed, so no other crate
-    /// can add a state.
-    ///
-    /// ```rust
-    /// use my_project_domain::{Building, BytePos, Complete, Line};
-    ///
-    /// // The state is the type parameter: each state has its own operations.
-    /// let building: Line<Building> = Line::starting_at(BytePos::ZERO);
-    /// let complete: Line<Complete> = building.complete();
-    /// assert_eq!(complete.record().length().get(), 0);
-    /// ```
-    pub trait State {}
-}
+mod sealed;
 
 /// A line still taking bytes: the state in which `push` exists
 /// [[source: aldrich-2009-typestate]] section 1. Uninhabited: it exists only
@@ -34,7 +19,7 @@ mod sealed {
 /// }
 /// assert!(!line.is_empty());
 /// ```
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum Building {}
 /// A line that has ended: the state in which `record` exists
 /// [[source: aldrich-2009-typestate]] section 1. Uninhabited: it exists only
@@ -46,7 +31,7 @@ pub enum Building {}
 /// let line: Line<Complete> = Line::starting_at(BytePos::ZERO).complete();
 /// assert_eq!(line.record().words().get(), 0);
 /// ```
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum Complete {}
 
 impl sealed::State for Building {}
@@ -72,7 +57,9 @@ pub enum Pushed {
     Refused,
 }
 
-/// A line, in state `S`. POSIX's line is "a sequence of zero or more
+/// A line, in state `S`.
+///
+/// POSIX's line is "a sequence of zero or more
 /// non-`<newline>` characters plus a terminating `<newline>` character"
 /// [[source: posix-2024-definitions]] 3.185 Line; one completed without its
 /// newline is POSIX's incomplete line, "one or more non-`<newline>`
@@ -91,10 +78,16 @@ pub enum Pushed {
 /// ```
 #[derive(Debug)]
 pub struct Line<S: sealed::State> {
+    /// Where the line starts in the stream.
     start: BytePos,
+    /// How many bytes it has taken.
     len: ByteLen,
+    /// How many words have begun in it.
     words: WordCount,
+    /// The class of the byte taken last: a word begins where this was not
+    /// [`ByteClass::Other`].
     prev: ByteClass,
+    /// The typestate, which exists only as a type.
     state: PhantomData<S>,
 }
 
@@ -209,26 +202,26 @@ mod tests {
 
     #[test]
     fn words_are_counted_at_their_first_byte() {
-        let mut l = Line::starting_at(BytePos::ZERO);
-        for c in [
+        let mut line = Line::starting_at(BytePos::ZERO);
+        for class in [
             ByteClass::Other,
             ByteClass::Other,
             ByteClass::Space,
             ByteClass::Space,
             ByteClass::Other,
         ] {
-            assert_eq!(l.push(c), Pushed::Taken);
+            assert_eq!(line.push(class), Pushed::Taken);
         }
-        let r = l.complete().record();
-        assert_eq!(r.words().get(), 2);
-        assert_eq!(r.length().get(), 5);
+        let record = line.complete().record();
+        assert_eq!(record.words().get(), 2);
+        assert_eq!(record.length().get(), 5);
     }
 
     #[test]
     fn a_full_line_refuses_and_keeps_its_length() {
-        let mut l = Line::starting_at(BytePos::ZERO);
-        l.len = ByteLen(u32::MAX);
-        assert_eq!(l.push(ByteClass::Other), Pushed::Refused);
-        assert_eq!(l.complete().record().length().get(), u32::MAX);
+        let mut line = Line::starting_at(BytePos::ZERO);
+        line.len = ByteLen::from_raw(u32::MAX);
+        assert_eq!(line.push(ByteClass::Other), Pushed::Refused);
+        assert_eq!(line.complete().record().length().get(), u32::MAX);
     }
 }

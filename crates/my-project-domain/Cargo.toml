@@ -7,6 +7,9 @@ rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories = ["no-std", "text-processing"]
 
 [features]
 # Pillar 5: no_std. `alloc` exists for hosts that have one; it is never on by

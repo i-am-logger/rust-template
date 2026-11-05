@@ -5,6 +5,8 @@
 //! translation -- the decisions are the core's, where they can be tested
 //! without a terminal, a clock or a file.
 
+use core::error::Error as _;
+use core::mem;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 use std::time::Instant;
@@ -33,14 +35,18 @@ struct Args {
     chunk: usize,
 }
 
+/// What can stop the driver.
 #[derive(Debug, thiserror::Error)]
 enum Error {
+    /// Stdin failed.
     #[error("reading stdin")]
     Read(#[source] io::Error),
+    /// Stdout failed.
     #[error("writing stdout")]
     Write(#[source] io::Error),
 }
 
+/// Runs the driver, reporting a failure on stderr and in the exit code.
 fn main() -> ExitCode {
     let marks = marks::Marks::start();
     env_logger::init();
@@ -48,16 +54,17 @@ fn main() -> ExitCode {
     marks.mark("args");
     match run(&args, &marks) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
+        Err(error) => {
             log::error!(
-                "{e}: {}",
-                std::error::Error::source(&e).map_or_else(String::new, ToString::to_string)
+                "{error}: {}",
+                error.source().map_or_else(String::new, ToString::to_string)
             );
             ExitCode::FAILURE
         }
     }
 }
 
+/// Sets up the clock, the machine and the buffers, then pumps stdin to stdout.
 fn run(args: &Args, marks: &marks::Marks) -> Result<(), Error> {
     let clock = Instant::now();
     let now = || Millis::from_host(u64::try_from(clock.elapsed().as_millis()).unwrap_or(u64::MAX));
@@ -73,20 +80,30 @@ fn run(args: &Args, marks: &marks::Marks) -> Result<(), Error> {
     marks.mark("end of input");
     let refused = machine.refused();
     if refused.total() != Tally::ZERO {
-        log::warn!("refused: {refused:?}");
+        log::warn!(
+            "refused: bytes {}, effects {}, after_end {}",
+            refused.bytes.get(),
+            refused.effects.get(),
+            refused.after_end.get()
+        );
     }
     out.flush().map_err(Error::Write)
 }
 
 /// Reads `input` to its end, turning each read and the clock into events.
-fn pump(
-    input: &mut impl Read,
-    out: &mut impl Write,
+fn pump<Input, Output, Clock>(
+    input: &mut Input,
+    out: &mut Output,
     machine: &mut Machine<EFFECTS>,
     buf: &mut [u8],
-    now: impl Fn() -> Millis,
+    now: Clock,
     marks: &marks::Marks,
-) -> Result<(), Error> {
+) -> Result<(), Error>
+where
+    Input: Read,
+    Output: Write,
+    Clock: Fn() -> Millis,
+{
     let mut first = true;
     loop {
         let n = input.read(buf).map_err(Error::Read)?;
@@ -96,29 +113,38 @@ fn pump(
             machine.handle(Event::End);
             return drain(machine, out);
         }
-        for part in buf[..n].chunks(EFFECTS) {
+        let read = buf.get(..n).ok_or_else(|| {
+            Error::Read(io::Error::other(
+                "a read reported more bytes than its buffer holds",
+            ))
+        })?;
+        for part in read.chunks(EFFECTS) {
             machine.handle(Event::Bytes(Wire::of(part)));
             drain(machine, out)?;
         }
-        if std::mem::take(&mut first) {
+        if mem::take(&mut first) {
             marks.mark("first read");
         }
     }
 }
 
-fn drain(machine: &mut Machine<EFFECTS>, out: &mut impl Write) -> Result<(), Error> {
-    for e in machine.effects() {
-        match e {
-            Effect::Line(l) => {
+/// Writes every effect the machine owes to `out`, and clears them.
+fn drain<Output>(machine: &mut Machine<EFFECTS>, out: &mut Output) -> Result<(), Error>
+where
+    Output: Write,
+{
+    for effect in machine.effects() {
+        match effect {
+            Effect::Line(line) => {
                 writeln!(
                     out,
                     "{}\t{}\t{}",
-                    l.start().get(),
-                    l.length().get(),
-                    l.words().get()
+                    line.start().get(),
+                    line.length().get(),
+                    line.words().get()
                 )
             }
-            Effect::Idle(at) => writeln!(out, "idle\t{at:?}"),
+            Effect::Idle(at) => writeln!(out, "idle\t{}", at.get()),
         }
         .map_err(Error::Write)?;
     }
@@ -150,7 +176,10 @@ mod tests {
             &marks,
         )
         .expect("pump");
-        assert_eq!(out.iter().filter(|&&b| b == b'\n').count(), 23_832);
+        let lines = out
+            .split_inclusive(|&byte| byte == b'\n')
+            .filter(|piece| piece.ends_with(b"\n"));
+        assert_eq!(lines.count(), 23_832);
         assert_eq!(machine.refused().total(), Tally::ZERO);
     }
 }

@@ -17,9 +17,9 @@ use crate::{ByteClass, ReadLen};
 /// assert_eq!(wire.len(), ReadLen::of(b"two"));
 /// ```
 #[derive(Clone, Copy, Debug)]
-pub struct Wire<'a>(&'a [u8]);
+pub struct Wire<'input>(&'input [u8]);
 
-impl<'a> Wire<'a> {
+impl<'input> Wire<'input> {
     /// The entry seam: a host's bytes.
     ///
     /// ```rust
@@ -28,7 +28,7 @@ impl<'a> Wire<'a> {
     /// assert!(Wire::of(b"\n").classes().eq([ByteClass::Newline]));
     /// ```
     #[must_use]
-    pub const fn of(bytes: &'a [u8]) -> Self {
+    pub const fn of(bytes: &'input [u8]) -> Self {
         Self(bytes)
     }
 
@@ -65,8 +65,8 @@ impl<'a> Wire<'a> {
     /// let classes = Wire::of(b"a \n").classes();
     /// assert!(classes.eq([ByteClass::Other, ByteClass::Space, ByteClass::Newline]));
     /// ```
-    pub fn classes(&self) -> impl Iterator<Item = ByteClass> + 'a {
-        self.0.iter().map(|&b| ByteClass::of(b))
+    pub fn classes(&self) -> impl Iterator<Item = ByteClass> + 'input {
+        self.0.iter().map(|&byte| ByteClass::of(byte))
     }
 }
 
@@ -76,11 +76,11 @@ mod tests {
 
     #[test]
     fn a_read_yields_one_class_per_byte_in_order() {
-        let w = Wire::of(b"a \n");
+        let wire = Wire::of(b"a \n");
         assert!(
-            w.classes()
+            wire.classes()
                 .eq([ByteClass::Other, ByteClass::Space, ByteClass::Newline])
         );
-        assert_eq!(w.len(), ReadLen::of(b"abc"));
+        assert_eq!(wire.len(), ReadLen::of(b"abc"));
     }
 }

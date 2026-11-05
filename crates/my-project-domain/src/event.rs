@@ -5,7 +5,9 @@ use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout, TryFromBytes};
 
 use crate::{ByteLen, BytePos, Millis, Wire, WordCount};
 
-/// Everything that can happen to the core. The host turns the outside world --
+/// Everything that can happen to the core.
+///
+/// The host turns the outside world --
 /// a read, the clock, the end of input -- into one of these (pillar 2). The
 /// core is sans-I/O: "defined entirely in terms of synchronous functions
 /// returning synchronous results, and that does not block or wait for any
@@ -17,13 +19,13 @@ use crate::{ByteLen, BytePos, Millis, Wire, WordCount};
 ///
 /// let buf = *b"hello\n";
 /// let read = Event::Bytes(Wire::of(&buf));
-/// assert!(matches!(read, Event::Bytes(w) if w.len() == ReadLen::of(&buf)));
-/// assert!(matches!(Event::Tick(Millis::ZERO), Event::Tick(t) if t == Millis::ZERO));
+/// assert!(matches!(read, Event::Bytes(wire) if wire.len() == ReadLen::of(&buf)));
+/// assert!(matches!(Event::Tick(Millis::ZERO), Event::Tick(at) if at == Millis::ZERO));
 /// ```
 #[derive(Clone, Copy, Debug)]
-pub enum Event<'a> {
+pub enum Event<'input> {
     /// A read's bytes, borrowed.
-    Bytes(Wire<'a>),
+    Bytes(Wire<'input>),
     /// The host's clock, read by the host.
     Tick(Millis),
     /// No more input will come.
@@ -42,7 +44,7 @@ pub enum Event<'a> {
 ///     assert_eq!(line.push(class), Pushed::Taken);
 /// }
 /// let owed = [Effect::Line(line.complete().record()), Effect::Idle(Millis::ZERO)];
-/// assert!(matches!(owed[0], Effect::Line(r) if r.length().get() == 2));
+/// assert!(matches!(owed[0], Effect::Line(record) if record.length().get() == 2));
 /// assert_eq!(owed[1], Effect::Idle(Millis::from_host(0)));
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,13 +55,17 @@ pub enum Effect {
     Idle(Millis),
 }
 
-/// The byte that marks a [`LineRecord`], and the byte of its current layout:
-/// one place each, which the enums below and [`LineRecord::new`] both use.
+/// The byte that marks a [`LineRecord`]: one place, which [`RecordKind`] and
+/// [`LineRecord::new`] both use.
 const LINE: u8 = 1;
+/// The byte of a [`LineRecord`]'s current layout: one place, which
+/// [`LineVersion`] and [`LineRecord::new`] both use.
 const LINE_V1: u8 = 1;
 
 /// What a stored record is: the first byte of every record this crate
-/// defines. Read back through a checked accessor, since a byte off a disk or a
+/// defines.
+///
+/// Read back through a checked accessor, since a byte off a disk or a
 /// socket is not necessarily one of these: "Rust's field-less enums can only
 /// legally hold the discriminant values"
 /// [[source: rust-reference-type-layout]] "The C representation", field-less
@@ -88,7 +94,9 @@ pub enum RecordKind {
     Line = LINE,
 }
 
-/// The layout of a [`LineRecord`]: its second byte. A new layout is a new
+/// The layout of a [`LineRecord`]: its second byte.
+///
+/// A new layout is a new
 /// variant, so stored bytes of an older one are still told apart. One byte:
 /// "a field-less enum with a u8 representation can only have discriminants
 /// between 0 and 255 inclusive" [[source: rust-reference-type-layout]] "The
@@ -111,7 +119,9 @@ pub enum LineVersion {
 }
 
 /// One line's summary as a host stores or sends it: a record whose bytes are
-/// a contract (pillar 4). `repr(C)` with no padding, every multi-byte field
+/// a contract (pillar 4).
+///
+/// `repr(C)` with no padding, every multi-byte field
 /// little-endian, its kind and version first, any 18 bytes a value -- so a
 /// host writes it with `as_bytes()` and reads it back with
 /// `read_from_bytes()`, no `unsafe` on either side, and checks
@@ -142,15 +152,23 @@ pub enum LineVersion {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, FromBytes, IntoBytes, Immutable, KnownLayout)]
 #[repr(C)]
 pub struct LineRecord {
+    /// The first byte: what [`LineRecord::kind`] reads back.
     kind: u8,
+    /// The second byte: what [`LineRecord::version`] reads back.
     version: u8,
+    /// Where the line starts in the stream.
     start: little_endian::U64,
+    /// The line's length in bytes, newline excluded.
     len: little_endian::U32,
+    /// How many words the line holds.
     words: little_endian::U32,
 }
 
 // The layout is part of the contract with hosts that read it as bytes.
-const _: () = assert!(core::mem::size_of::<LineRecord>() == 18);
+const _: () = assert!(
+    size_of::<LineRecord>() == 18,
+    "a line record is 18 bytes on every host"
+);
 
 impl LineRecord {
     /// A line of `len` bytes holding `words` words, starting at `start`, in
@@ -169,9 +187,9 @@ impl LineRecord {
         Self {
             kind: LINE,
             version: LINE_V1,
-            start: little_endian::U64::new(start.0),
-            len: little_endian::U32::new(len.0),
-            words: little_endian::U32::new(words.0),
+            start: little_endian::U64::new(start.get()),
+            len: little_endian::U32::new(len.get()),
+            words: little_endian::U32::new(words.get()),
         }
     }
 
@@ -226,7 +244,7 @@ impl LineRecord {
     /// ```
     #[must_use]
     pub const fn start(&self) -> BytePos {
-        BytePos(self.start.get())
+        BytePos::from_raw(self.start.get())
     }
 
     /// Its length in bytes, newline excluded.
@@ -242,7 +260,7 @@ impl LineRecord {
     /// ```
     #[must_use]
     pub const fn length(&self) -> ByteLen {
-        ByteLen(self.len.get())
+        ByteLen::from_raw(self.len.get())
     }
 
     /// How many words it holds.
@@ -258,7 +276,7 @@ impl LineRecord {
     /// ```
     #[must_use]
     pub const fn words(&self) -> WordCount {
-        WordCount(self.words.get())
+        WordCount::from_raw(self.words.get())
     }
 }
 
@@ -268,9 +286,13 @@ mod tests {
 
     #[test]
     fn a_record_survives_its_bytes_and_says_what_it_is() {
-        let r = LineRecord::new(BytePos(70_000), ByteLen(5), WordCount(2));
-        let back = LineRecord::read_from_bytes(r.as_bytes()).expect("18 bytes");
-        assert_eq!(back, r);
+        let record = LineRecord::new(
+            BytePos::from_raw(70_000),
+            ByteLen::from_raw(5),
+            WordCount::from_raw(2),
+        );
+        let back = LineRecord::read_from_bytes(record.as_bytes()).expect("18 bytes");
+        assert_eq!(back, record);
         assert_eq!(
             (back.kind(), back.version()),
             (Some(RecordKind::Line), Some(LineVersion::V1))
@@ -280,7 +302,7 @@ mod tests {
             (70_000, 5, 2)
         );
         // Little-endian on every host: the start's low byte comes first.
-        assert_eq!(&r.as_bytes()[2..5], &[0x70, 0x11, 0x01]);
+        assert_eq!(&record.as_bytes()[2..5], &[0x70, 0x11, 0x01]);
     }
 
     #[test]
@@ -288,7 +310,7 @@ mod tests {
         let mut bytes = [0_u8; 18];
         bytes[0] = 9;
         bytes[1] = 9;
-        let r = LineRecord::read_from_bytes(&bytes[..]).expect("any 18 bytes are a record");
-        assert_eq!((r.kind(), r.version()), (None, None));
+        let record = LineRecord::read_from_bytes(&bytes[..]).expect("any 18 bytes are a record");
+        assert_eq!((record.kind(), record.version()), (None, None));
     }
 }

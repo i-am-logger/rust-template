@@ -19,9 +19,10 @@ names = ["get", "of", "from_host", "threshold_ms"]
 claude_md_bytes = 2033
 
 [crates.my-project-domain]
-seam = 8
-# BytePos::saturating_advance (usize -> u64) and the class table's index.
-as_cast = 2
+# A crate-root `#![expect]`: rustc takes non_ascii_idents only there, and zerocopy's
+# derive expands to a name that is not ASCII (docs/decisions.md D1).
+expect_attr = 1
+seam = 9
 
 [crates.my-project-core]
 

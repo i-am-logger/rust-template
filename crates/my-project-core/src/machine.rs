@@ -32,6 +32,7 @@ pub struct Refusals {
 }
 
 impl Refusals {
+    /// Nothing refused yet.
     const NONE: Self = Self {
         bytes: Tally::ZERO,
         effects: Tally::ZERO,
@@ -61,21 +62,27 @@ impl Refusals {
 /// Whether input has ended.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Phase {
+    /// More input may come.
     Open,
+    /// [`Event::End`] has arrived; every later event is refused.
     Ended,
 }
 
 /// Whether bytes arrived since the last tick.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Activity {
+    /// Bytes arrived since the last tick.
     Seen,
+    /// No bytes arrived since the last tick.
     Quiet,
 }
 
 /// Whether the current quiet spell has been reported.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Idle {
+    /// Not reported yet.
     Pending,
+    /// Reported: this spell owes no more.
     Reported,
 }
 
@@ -97,14 +104,23 @@ enum Idle {
 /// ```
 #[derive(Debug)]
 pub struct Machine<const N: usize> {
+    /// How far into the stream the machine has read.
     pos: BytePos,
+    /// The line taking bytes now.
     line: Line<Building>,
+    /// Whether input has ended.
     phase: Phase,
+    /// Whether bytes arrived since the last tick.
     activity: Activity,
+    /// Whether the current quiet spell has been reported.
     idle: Idle,
+    /// The tick that last saw input arrive.
     last_input: Millis,
+    /// How long a quiet spell lasts before it is reported.
     idle_after: Elapsed,
+    /// What the machine owes the host.
     effects: Effects<N>,
+    /// What the machine has refused.
     refused: Refusals,
 }
 
@@ -144,7 +160,7 @@ impl<const N: usize> Machine<N> {
     /// // How the host splits the input into reads does not change the result.
     /// machine.handle(Event::Bytes(Wire::of(b"spl")));
     /// machine.handle(Event::Bytes(Wire::of(b"it\n")));
-    /// assert!(matches!(machine.effects(), [Effect::Line(l)] if l.length().get() == 5));
+    /// assert!(matches!(machine.effects(), [Effect::Line(line)] if line.length().get() == 5));
     /// ```
     pub fn handle(&mut self, event: Event<'_>) {
         if self.phase == Phase::Ended {
@@ -169,15 +185,15 @@ impl<const N: usize> Machine<N> {
     /// let lengths: Vec<u32> = machine
     ///     .effects()
     ///     .iter()
-    ///     .filter_map(|e| match e {
-    ///         Effect::Line(l) => Some(l.length().get()),
+    ///     .filter_map(|effect| match effect {
+    ///         Effect::Line(line) => Some(line.length().get()),
     ///         Effect::Idle(_) => None,
     ///     })
     ///     .collect();
     /// assert_eq!(lengths, [1, 2], "oldest first");
     /// ```
     #[must_use]
-    pub fn effects(&self) -> &[Effect] {
+    pub const fn effects(&self) -> &[Effect] {
         self.effects.as_slice()
     }
 
@@ -194,7 +210,7 @@ impl<const N: usize> Machine<N> {
     /// machine.handle(Event::Bytes(Wire::of(b"b\n")));
     /// assert_eq!((machine.effects().len(), machine.refused().total().get()), (1, 0));
     /// ```
-    pub fn clear_effects(&mut self) {
+    pub const fn clear_effects(&mut self) {
         self.effects.clear();
     }
 
@@ -214,6 +230,7 @@ impl<const N: usize> Machine<N> {
         self.refused
     }
 
+    /// Takes a read, byte class by byte class.
     fn bytes(&mut self, wire: Wire<'_>) {
         if !wire.is_empty() {
             self.activity = Activity::Seen;
@@ -222,8 +239,8 @@ impl<const N: usize> Machine<N> {
             self.pos = self.pos.saturating_advance(ReadLen::ONE);
             match class {
                 ByteClass::Newline => self.finish_line(),
-                other => {
-                    if self.line.push(other) == Pushed::Refused {
+                ByteClass::Space | ByteClass::Other => {
+                    if self.line.push(class) == Pushed::Refused {
                         self.refused.bytes = self.refused.bytes.saturating_incr();
                     }
                 }
@@ -231,6 +248,7 @@ impl<const N: usize> Machine<N> {
         }
     }
 
+    /// Takes the clock: ends activity, or reports a quiet spell that lasted.
     fn tick(&mut self, now: Millis) {
         match self.activity {
             Activity::Seen => {
@@ -247,6 +265,7 @@ impl<const N: usize> Machine<N> {
         }
     }
 
+    /// Ends the input, completing a last line that has no newline.
     fn end(&mut self) {
         if !self.line.is_empty() {
             self.finish_line();
@@ -260,8 +279,9 @@ impl<const N: usize> Machine<N> {
         self.emit(Effect::Line(done.record()));
     }
 
-    fn emit(&mut self, e: Effect) {
-        if self.effects.push(e) == Queued::Dropped {
+    /// Queues `effect`, counting it if the queue is full.
+    fn emit(&mut self, effect: Effect) {
+        if self.effects.push(effect) == Queued::Dropped {
             self.refused.effects = self.refused.effects.saturating_incr();
         }
     }
@@ -271,33 +291,34 @@ impl<const N: usize> Machine<N> {
 mod tests {
     use super::*;
 
-    fn lines<const N: usize>(m: &Machine<N>) -> usize {
-        m.effects()
+    fn lines<const N: usize>(machine: &Machine<N>) -> usize {
+        machine
+            .effects()
             .iter()
-            .filter(|e| matches!(e, Effect::Line(_)))
+            .filter(|effect| matches!(effect, Effect::Line(_)))
             .count()
     }
 
     #[test]
     fn a_full_queue_drops_and_counts() {
-        let mut m: Machine<2> = Machine::new(Elapsed::threshold_ms(10));
-        m.handle(Event::Bytes(Wire::of(b"a\nb\nc\n")));
-        assert_eq!(lines(&m), 2);
-        assert_eq!(m.refused().effects.get(), 1);
-        assert_eq!(m.refused().total().get(), 1);
+        let mut machine: Machine<2> = Machine::new(Elapsed::threshold_ms(10));
+        machine.handle(Event::Bytes(Wire::of(b"a\nb\nc\n")));
+        assert_eq!(lines(&machine), 2);
+        assert_eq!(machine.refused().effects.get(), 1);
+        assert_eq!(machine.refused().total().get(), 1);
     }
 
     #[test]
     fn clearing_forgets_what_was_read_and_the_queue_refills_from_empty() {
-        let mut m: Machine<2> = Machine::new(Elapsed::threshold_ms(10));
-        m.handle(Event::Bytes(Wire::of(b"a\nb\n")));
-        assert_eq!(lines(&m), 2);
-        m.clear_effects();
-        assert!(m.effects().is_empty());
-        m.handle(Event::Bytes(Wire::of(b"c\nd\n")));
-        assert_eq!(lines(&m), 2);
+        let mut machine: Machine<2> = Machine::new(Elapsed::threshold_ms(10));
+        machine.handle(Event::Bytes(Wire::of(b"a\nb\n")));
+        assert_eq!(lines(&machine), 2);
+        machine.clear_effects();
+        assert_eq!(machine.effects(), []);
+        machine.handle(Event::Bytes(Wire::of(b"c\nd\n")));
+        assert_eq!(lines(&machine), 2);
         assert_eq!(
-            m.refused().effects.get(),
+            machine.refused().effects.get(),
             0,
             "a cleared queue has room again"
         );
@@ -305,41 +326,41 @@ mod tests {
 
     #[test]
     fn an_empty_read_is_not_activity() {
-        let mut m: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
-        m.handle(Event::Bytes(Wire::of(b"x")));
-        m.handle(Event::Tick(Millis::from_host(100)));
-        m.handle(Event::Bytes(Wire::of(b"")));
-        m.handle(Event::Tick(Millis::from_host(200)));
-        assert_eq!(m.effects(), &[Effect::Idle(Millis::from_host(200))]);
+        let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
+        machine.handle(Event::Bytes(Wire::of(b"x")));
+        machine.handle(Event::Tick(Millis::from_host(100)));
+        machine.handle(Event::Bytes(Wire::of(b"")));
+        machine.handle(Event::Tick(Millis::from_host(200)));
+        assert_eq!(machine.effects(), &[Effect::Idle(Millis::from_host(200))]);
     }
 
     #[test]
     fn events_after_the_end_are_refused_and_counted() {
-        let mut m: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
-        m.handle(Event::End);
-        m.handle(Event::Bytes(Wire::of(b"late\n")));
-        assert_eq!(lines(&m), 0);
-        assert_eq!(m.refused().after_end.get(), 1);
+        let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
+        machine.handle(Event::End);
+        machine.handle(Event::Bytes(Wire::of(b"late\n")));
+        assert_eq!(lines(&machine), 0);
+        assert_eq!(machine.refused().after_end.get(), 1);
     }
 
     #[test]
     fn the_last_line_needs_no_newline() {
-        let mut m: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
-        m.handle(Event::Bytes(Wire::of(b"one two")));
-        assert_eq!(lines(&m), 0);
-        m.handle(Event::End);
-        assert_eq!(lines(&m), 1);
+        let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
+        machine.handle(Event::Bytes(Wire::of(b"one two")));
+        assert_eq!(lines(&machine), 0);
+        machine.handle(Event::End);
+        assert_eq!(lines(&machine), 1);
     }
 
     #[test]
     fn a_quiet_spell_is_reported_once_and_only_after_the_threshold() {
-        let mut m: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
-        m.handle(Event::Bytes(Wire::of(b"x")));
-        m.handle(Event::Tick(Millis::from_host(100)));
-        m.handle(Event::Tick(Millis::from_host(109)));
-        assert!(m.effects().is_empty(), "9 ms is under the threshold");
-        m.handle(Event::Tick(Millis::from_host(110)));
-        m.handle(Event::Tick(Millis::from_host(500)));
-        assert_eq!(m.effects(), &[Effect::Idle(Millis::from_host(110))]);
+        let mut machine: Machine<4> = Machine::new(Elapsed::threshold_ms(10));
+        machine.handle(Event::Bytes(Wire::of(b"x")));
+        machine.handle(Event::Tick(Millis::from_host(100)));
+        machine.handle(Event::Tick(Millis::from_host(109)));
+        assert_eq!(machine.effects(), [], "9 ms is under the threshold");
+        machine.handle(Event::Tick(Millis::from_host(110)));
+        machine.handle(Event::Tick(Millis::from_host(500)));
+        assert_eq!(machine.effects(), &[Effect::Idle(Millis::from_host(110))]);
     }
 }

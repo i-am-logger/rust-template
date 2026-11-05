@@ -1,14 +1,15 @@
-//! The byte classes, as a table built at compile time.
+//! The byte classes, as a `match` on the byte.
 //!
-//! A `const fn` fills a 256-entry `static`: it lives in read-only data, needs
-//! no initialiser at startup, and a classification is one load. The readable
-//! definition ([`reference()`]) exists only for the generator and the test,
-//! which checks every one of the 256 inputs against it.
+//! [`ByteClass::of`] is the definition: it needs no initialiser at startup and
+//! holds no data. The test checks every one of the 256 inputs against a
+//! definition written independently of it.
 
-/// What a byte means to a line counter: POSIX's white-space class, which in
+/// What a byte means to a line counter:
+///
+/// POSIX's white-space class, which in
 /// the POSIX locale holds "exactly `<space>`, `<form-feed>`, `<newline>`,
 /// `<carriage-return>`, `<tab>`, and `<vertical-tab>`"
-/// [[source: posix-2024-locale]] 7.3.1 LC_CTYPE, `space`. `<newline>` has a
+/// [[source: posix-2024-locale]] 7.3.1 `LC_CTYPE`, `space`. `<newline>` has a
 /// class of its own because it also ends a line
 /// [[source: posix-2024-definitions]] 3.185 Line.
 ///
@@ -35,35 +36,16 @@ pub enum ByteClass {
     Other,
 }
 
-/// The table. Indexed only through [`ByteClass::of`].
-static CLASS: [ByteClass; 256] = build();
-
-/// The readable definition the table is compiled from.
-const fn reference(b: u8) -> ByteClass {
-    match b {
-        b'\n' => ByteClass::Newline,
-        b' ' | b'\t' | b'\r' | 0x0b | 0x0c => ByteClass::Space,
-        _ => ByteClass::Other,
-    }
-}
-
-const fn build() -> [ByteClass; 256] {
-    let mut t = [ByteClass::Other; 256];
-    let mut i = 0;
-    while i < 256 {
-        // `i < 256`, so the narrowing is exact.
-        t[i] = reference(i as u8);
-        i += 1;
-    }
-    t
-}
-
 impl ByteClass {
-    /// The class of one byte: one table load.
+    /// The class of one byte.
     #[must_use]
     #[inline]
-    pub(crate) fn of(b: u8) -> Self {
-        CLASS[usize::from(b)]
+    pub(crate) const fn of(byte: u8) -> Self {
+        match byte {
+            b'\n' => Self::Newline,
+            b' ' | b'\t' | b'\r' | 0x0b | 0x0c => Self::Space,
+            _ => Self::Other,
+        }
     }
 }
 
@@ -72,14 +54,13 @@ mod tests {
     use super::*;
 
     /// The classes as `core` defines whitespace, written independently of
-    /// [`reference`]: comparing the table with the definition it was built
-    /// from would pass whatever that definition said. `core`'s
-    /// `is_ascii_whitespace` leaves out vertical tab (0x0b), which the class
-    /// table counts as space, so it is added here by name.
-    fn independent(b: u8) -> ByteClass {
-        if b == b'\n' {
+    /// [`ByteClass::of`]: comparing it with itself would pass whatever it
+    /// said. `core`'s `is_ascii_whitespace` leaves out vertical tab (0x0b),
+    /// which [`ByteClass::of`] counts as space, so it is added here by name.
+    fn independent(byte: u8) -> ByteClass {
+        if byte == b'\n' {
             ByteClass::Newline
-        } else if b.is_ascii_whitespace() || b == 0x0b {
+        } else if byte.is_ascii_whitespace() || byte == 0x0b {
             ByteClass::Space
         } else {
             ByteClass::Other
@@ -89,10 +70,10 @@ mod tests {
     /// Exhaustive: the domain is finite, so every input is checked, and the
     /// count is asserted so a loop that silently ran short cannot pass.
     #[test]
-    fn the_table_agrees_with_an_independent_definition_for_every_byte() {
+    fn a_class_agrees_with_an_independent_definition_for_every_byte() {
         let mut checked = 0_u32;
-        for b in u8::MIN..=u8::MAX {
-            assert_eq!(ByteClass::of(b), independent(b), "byte {b:#04x}");
+        for byte in u8::MIN..=u8::MAX {
+            assert_eq!(ByteClass::of(byte), independent(byte), "byte {byte:#04x}");
             checked += 1;
         }
         assert_eq!(checked, 256, "the sweep did not cover every byte");

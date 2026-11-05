@@ -20,7 +20,7 @@
 //! let lines = machine
 //!     .effects()
 //!     .iter()
-//!     .filter(|e| matches!(e, Effect::Line(_)))
+//!     .filter(|effect| matches!(effect, Effect::Line(_)))
 //!     .count();
 //! assert_eq!(lines, 2);
 //! machine.clear_effects();
@@ -29,6 +29,7 @@
 //! `no_std`, `forbid(unsafe_code)`, and no dependency but the domain
 //! (`layers.toml`).
 
+#![deny(clippy::float_arithmetic)]
 #![no_std]
 
 mod effects;
