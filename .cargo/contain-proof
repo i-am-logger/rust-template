@@ -126,6 +126,31 @@ systemctl --user revert "$guard" > /dev/null 2>&1 || true
 grep -q "killed by SIGKILL at the $bound memory bound" "$CONTAIN_TMP/bound.err" ||
   refuse "a test that allocates without end was killed, but not at its memory bound of $bound: $(tr "\n" " " < "$CONTAIN_TMP/bound.err")"
 
+# No program is handed a doctest bundle's path from outside (D6): one the runner
+# runs sees none, though the run that started it had one.
+seen=$(RUSTDOC_DOCTEST_BIN_PATH=/a/stale/bundle "$runner" sh -c 'echo "${RUSTDOC_DOCTEST_BIN_PATH-none}"' 2>&1) || true
+[ "$seen" = none ] ||
+  refuse "a test under the runner was handed a doctest bundle's path it inherited: '$seen'"
+
+# Each example of a merged doctest bundle (edition 2024) runs in a process of its
+# own, as rustdoc runs them, not as a thread of one shared process (D6). Each of two
+# examples writes its process id.
+doc=$CONTAIN_TMP/doctests
+mkdir -p "$doc/src" "$doc/pids"
+printf '[package]\nname = "doctests"\nversion = "0.0.0"\nedition = "2024"\n[workspace]\n' > "$doc/Cargo.toml"
+for name in a b; do
+  printf '/// ```\n/// std::fs::write(std::env::var("CONTAIN_PIDS").unwrap() + "/%s", std::process::id().to_string()).unwrap();\n/// ```\npub fn %s() {}\n' "$name" "$name"
+done > "$doc/src/lib.rs"
+host=$(rustc -vV | sed -n 's/^host: //p')
+if ! env CONTAIN_PIDS="$doc/pids" CARGO_TARGET_DIR="$doc/target" \
+  "CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER=$runner" \
+  cargo test --offline --quiet --doc --manifest-path "$doc/Cargo.toml" > "$CONTAIN_TMP/doctests.log" 2>&1; then
+  refuse "a merged doctest bundle failed under the runner: $(tail -5 "$CONTAIN_TMP/doctests.log" | tr "\n" " ")"
+fi
+[ -s "$doc/pids/a" ] && [ -s "$doc/pids/b" ] || refuse "a merged doctest bundle did not run both its examples"
+[ "$(cat "$doc/pids/a")" != "$(cat "$doc/pids/b")" ] ||
+  refuse "a merged doctest bundle ran its examples as threads of one process: the runner did not give it its path (RUSTDOC_DOCTEST_BIN_PATH)"
+
 period=$(sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*period = "\([0-9][0-9]*\)s", terminate-after = 1, grace-period = "0s".*/\1/p' "$config")
 [ -n "$period" ] ||
   refuse "$config needs [profile.mutants] slow-timeout with a period in seconds, terminate-after = 1 and grace-period = \"0s\""

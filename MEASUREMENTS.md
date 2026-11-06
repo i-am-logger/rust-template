@@ -343,6 +343,26 @@ warm pass of each, 4 rounds: 795–1,520 ms in a PID namespace in a bounded scop
 (A/A). The ranges overlap and the A/A arm alone spans 1.8 s on a machine other work
 shared, so the two runners are not told apart here.
 
+### A doctest's process
+
+A bundle of 3 merged examples (edition 2024), each writing its process id, run with
+`cargo test --doc`, rustc 1.99.1, on 2026-11-06, one run per arm:
+
+| Runner | Processes | The bundle's warning |
+|---|---|---|
+| none | 3 | no |
+| one that only runs the program (`exec "$@"`) | 1 | yes |
+| `.cargo/contain-test`, before D6 | 1 | yes |
+| one that also sets `RUSTDOC_DOCTEST_BIN_PATH` to the program | 3 | no |
+| none, with `RUSTDOCFLAGS=--merge-doctests=no` | refused: needs `-Z unstable-options` | |
+
+This template's doctests (`cargo test --workspace --all-features --doc --profile qa`):
+2 of 3 bundles printed the warning under `.cargo/contain-test` before D6, none with
+it. The check's wall time, 5 rounds each, interleaved after a warm run: 497–1,811 ms
+before, 515–1,522 ms with D6, and 520–1,541 ms for the same runner again (A/A). The
+ranges overlap, so the two are not told apart here. The runner's search for rustdoc's
+two strings took 1.9 to 2.1 ms on the largest test binary, 5,013,096 bytes, 5 runs.
+
 ### Instructions on a fixed input
 
 `valgrind --tool=cachegrind --cache-sim=no` over a program that drives `Machine` with

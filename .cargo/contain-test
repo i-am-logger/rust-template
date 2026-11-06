@@ -28,4 +28,17 @@ for v in $(env | sed -n 's/^\(CARGO_TARGET_[A-Z0-9_]*_RUNNER\)=.*/\1/p'); do
 done
 TMPDIR=$(mktemp -d "${CONTAIN_TMP:?}/XXXXXX") || exit 1
 export TMPDIR
+# A merged doctest bundle (edition 2024) runs each example in a process of its own,
+# as "Whether doctests are merged or not, they are run in their own process"
+# [[source: rustdoc-documentation-tests §standalone_crate]], only when it is given
+# its own path, which rustdoc gives it when it runs the bundle itself and not
+# through a runner; the bundle removes the path before its examples run. A bundle
+# is told by two strings rustdoc writes in it, and no other program is handed a
+# path, an inherited one included (D6).
+unset RUSTDOC_DOCTEST_BIN_PATH
+if [ -f "$1" ] && grep -q -a -F RUSTDOC_DOCTEST_RUN_NB_TEST "$1" &&
+  grep -q -a -F 'No rustdoc doctest environment variable provided' "$1"; then
+  RUSTDOC_DOCTEST_BIN_PATH=$1
+  export RUSTDOC_DOCTEST_BIN_PATH
+fi
 exec "$(dirname "$0")/bound-test" "$@"

@@ -187,3 +187,27 @@ signal scope) with the PID namespace gone: the second layer moves there, and the
 `containment` check holds it.~~ Taken (Landlock, in the runner). A test signals a
 process outside its run under the runner, through the bus or otherwise, and the
 `containment` check does not go red: the second layer moves to what stops it.
+
+### D6. A doctest runs in a process of its own, as rustdoc documents
+
+A merged doctest bundle (edition 2024) that the test runner starts runs each example
+in a process of its own, as "Whether doctests are merged or not, they are run in
+their own process" [[source: rustdoc-documentation-tests §standalone_crate]]. rustdoc
+gives a bundle its own path in `RUSTDOC_DOCTEST_BIN_PATH` when it runs the bundle
+itself, and the bundle then starts itself once per example; through a runner it gives
+none, and the bundle runs every example as a thread of one process. So
+`.cargo/contain-test` gives the bundle its path: it removes the variable from every
+program it runs, then sets it to the program, `$1`, when the program holds two strings
+rustdoc writes in a bundle, `RUSTDOC_DOCTEST_RUN_NB_TEST` and `No rustdoc doctest
+environment variable provided`. The bundle removes the variable before its examples
+run, so nothing under it inherits one. The `containment` check holds it: a bundle of
+two examples run through the runner reports two process ids, and a program the runner
+runs sees no path it inherited; a runner without either line is refused for it.
+
+**Evidence:** measured with rustc 1.99.1 on a bundle of 3 examples that each record their process id: 3 processes with no runner, 1 with a runner that only runs the program, 1 with `.cargo/contain-test` before this, 3 with it. The bundle's code, embedded in the `rustdoc` binary, reads the variable, removes it and starts itself with `RUSTDOC_DOCTEST_RUN_NB_TEST` per example, and without it prints "WARNING: No rustdoc doctest environment variable provided so doctests will be run in the same process". This template's own doctests printed that warning in 2 of their 3 bundles, and none since. In another repository, examples that changed the process's folder raced, and two that wrote a program and ran it failed with "Text file busy", an exec racing a write in another thread of the same process. `--merge-doctests=no` needs `-Z unstable-options` on stable.
+
+**Cost:** the runner reads each program it runs for the two strings: 1.9 to 2.1 ms on this template's largest test binary (5.0 MB), where `releasable run` itself takes about 30 ms. The doctests check's wall time was not told apart from before (`MEASUREMENTS.md`). The variable and the strings are rustdoc's own, not a stable interface: a toolchain that renames them turns the `containment` check red.
+
+**Limit:** a test binary whose own text holds both strings is given its path too, and a merged bundle it starts other than through rustdoc or this runner would inherit that path.
+
+**Reverses if:** rustdoc gives a bundle its path through a runner too, or its book stops promising a process per doctest: the runner's lines go.
