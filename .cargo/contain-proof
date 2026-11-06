@@ -36,27 +36,31 @@ if ! err=$("$runner" sh -c '
 fi
 
 # As nextest ends a test: SIGTERM to the group, and SIGKILL only while the
-# group's leader is alive.
-exec 3< <(exec setsid "$runner" sh -c 'echo ready; exec sleep 5')
-leader=$!
-IFS= read -r -t 3 -u 3 line || refuse "a test under the runner did not start"
+# group's leader is alive. The test reads its stdin, which this proof holds open
+# until the end, so the group has a member until the kills and its number names it
+# throughout: the kernel gives out no number a live group still holds.
+coproc held { exec setsid "$runner" sh -c 'echo ready; exec cat'; }
+leader=$held_PID
+out=${held[0]}
+in=${held[1]}
+IFS= read -r -t 3 -u "$out" line || refuse "a test under the runner did not start"
 [ "$line" = ready ] || refuse "a test under the runner said: $line"
 kill -TERM -- "-$leader"
 # Blocks on the test's pipe, which closes if everything died at once; a leader
 # that lives holds it, and the deadline ends the wait.
-IFS= read -r -t 1 -u 3 line || true
+IFS= read -r -t 1 -u "$out" line || true
 state=$(sed -n 's/^State:[[:space:]]*\(.\).*/\1/p' "/proc/$leader/status" 2>/dev/null || true)
 case $state in
   "" | Z)
-    kill -KILL -- "-$leader" 2>/dev/null || true
     refuse "the group's leader died at SIGTERM, so nextest would leave the test running: unshare must replace the runner's shell"
     ;;
 esac
 kill -KILL -- "-$leader"
 status=0
-IFS= read -r -t 3 -u 3 line || status=$?
+IFS= read -r -t 3 -u "$out" line || status=$?
 [ "$status" -le 128 ] || refuse "SIGKILL to the group left the test running"
-exec 3<&-
+exec {in}>&- {out}<&-
+wait "$leader" 2> /dev/null || true
 
 # A test killed at its memory bound leaves no failed unit in the service manager,
 # one more for every kill: the unit it runs in is unloaded when it ends, killed or
