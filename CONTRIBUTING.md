@@ -62,10 +62,6 @@ the change. What a diff cannot see stays a limit: a commit that only changes a t
 makes no mutants, so a weakened test goes unseen, and a line no diff has touched is
 not mutated.
 
-The check is held: no check in `releasable.toml` runs it until the watch has judged
-the memory bound every test runs under (D4), since a mutation run without one
-filled the machine's memory on 2026-11-05.
-
 `.cargo/contained-mutants` runs cargo-mutants under nextest's `mutants` profile
 (`.config/nextest.toml`), which stops at the first failure, and with
 `.cargo/mutant-rustflags`, so a mutant that only leaves something unused is tested
