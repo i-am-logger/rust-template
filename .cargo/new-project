@@ -14,20 +14,24 @@ esac
 old=my-project
 [ -d "crates/$old-domain" ] || { echo "new-project: no crates/$old-domain here: this has run, or this is no copy of the template" >&2; exit 1; }
 
-# Pre-releases are signed by the machine's signing service that releasable.toml
-# names under [signing.pre-release]: its key is the public half of the service's
-# key, the one signer .releasable/allowed_signers lists under its principal, and
-# its program asks the socket of the service's instance for this repository, named
-# after the project in the same folder as the template's. That is the project's
-# policy on every machine; one with no such service lists no signer, and only a
-# pre-release needs one.
+# Pre-releases are signed by the machine's signer: releasable.toml's
+# [signing.pre-release] says `signer = "machine"` and names no path, and each machine
+# declares its signer in releasable/signing.toml, in the first folder of
+# $XDG_CONFIG_DIRS (/etc/xdg where it is unset) that holds one: its key, and each
+# repository it signs for. The project trusts that key where this machine declares
+# one; on a machine that declares none it lists no signer, and only a pre-release
+# needs one.
 setting() { sed -n "/^\[signing\.pre-release\]$/,/^\[/s/^$1 = \"\(.*\)\"$/\1/p" releasable.toml; }
-key=$(setting key)
-program=$(setting program)
 principal=$(setting principal)
-socket=$(printf '%s' "$program" | sed -n 's/^releasable signing client --socket \(\/[^ ]*\/\)[^ /]*\.sock$/\1/p')
-[ -n "$key" ] && [ -n "$socket" ] && [ -n "$principal" ] || { echo "new-project: releasable.toml names no pre-release signing service: a key, a program 'releasable signing client --socket <folder>/<instance>.sock' and a principal" >&2; exit 1; }
-socket=$socket$name.sock
+[ "$(setting signer)" = machine ] && [ -n "$principal" ] || { echo "new-project: releasable.toml's [signing.pre-release] names no machine signer and principal" >&2; exit 1; }
+machine=
+IFS=: read -r -a dirs <<< "${XDG_CONFIG_DIRS:-/etc/xdg}"
+for dir in "${dirs[@]}"; do
+  [ -f "$dir/releasable/signing.toml" ] && { machine=$dir/releasable/signing.toml; break; }
+done
+key=
+[ -z "$machine" ] || key=$(sed -n '1,/^\[/s/^key = "\(.*\)"$/\1/p' "$machine")
+[ -z "$machine" ] || [ -f "$key" ] || { echo "new-project: $machine declares no key that is here: '$key'" >&2; exit 1; }
 snake=$(printf '%s' "$name" | tr - _)
 upper=$(printf '%s' "$snake" | tr '[:lower:]' '[:upper:]')
 
@@ -40,19 +44,18 @@ for suffix in -domain -core ""; do
   git mv "crates/$old$suffix" "crates/$name$suffix"
 done
 
-# The new project asks its own instance, and trusts only the service's key, where
-# this machine has one.
-sed -i "/^\[signing\.pre-release\]$/,/^\[/s#^program = .*#program = \"releasable signing client --socket $socket\"#" releasable.toml
-if [ -f "$key" ]; then
+# The new project trusts only the machine's key, where this machine declares one.
+if [ -n "$key" ]; then
   read -r type blob _ < "$key"
   printf '%s %s %s\n' "$principal" "$type" "$blob" > .releasable/allowed_signers
 else
   : > .releasable/allowed_signers
 fi
 
-# A copy of a release holds the template's release records, notes, badges and
-# version: the project starts with none of its releases, at 0.1.0.
-released=(.releasable/releases.toml .releasable/assets CHANGELOG.md)
+# A copy of a release holds the template's release records, notes, badges, the
+# tags its retired signers hold for, and its version: the project starts with none
+# of its releases, at 0.1.0.
+released=(.releasable/releases.toml .releasable/assets .releasable/retired_signers CHANGELOG.md)
 git rm -r -q --cached --ignore-unmatch -- "${released[@]}"
 rm -rf -- "${released[@]}"
 version=$(sed -n '/^\[workspace\.package\]$/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
@@ -65,11 +68,11 @@ git add -A
 treefmt > /dev/null
 git add -A
 
-served="once the machine's signing service serves $(git rev-parse --path-format=absolute --git-common-dir) as the instance $name"
-if [ -f "$key" ]; then
-  echo "$name signs its pre-releases through $socket, $served; its key $key is listed in .releasable/allowed_signers."
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+if [ -n "$key" ]; then
+  echo "$name signs its pre-releases with the machine's key $key, listed in .releasable/allowed_signers, once $machine names $common as a [[repository]]."
 else
-  echo "This machine has no pre-release signer ($key): developing and every check work here, and the first pre-release is signed through $socket, $served, with its key added to .releasable/allowed_signers."
+  echo "This machine declares no pre-release signer (releasable/signing.toml in ${XDG_CONFIG_DIRS:-/etc/xdg}): developing and every check work here, and the first pre-release needs a machine whose signer names $common as a [[repository]], with its key added to .releasable/allowed_signers."
 fi
 echo "$name is ready to commit. Still yours to write:"
 echo "  Cargo.toml: authors, repository, keywords and the project's description"
