@@ -13,6 +13,21 @@ case $name in
 esac
 old=my-project
 [ -d "crates/$old-domain" ] || { echo "new-project: no crates/$old-domain here: this has run, or this is no copy of the template" >&2; exit 1; }
+
+# Pre-releases are signed by the machine's signing service that releasable.toml
+# names under [signing.pre-release]: its key is the public half of the service's
+# key, the one signer .releasable/allowed_signers lists under its principal, and
+# its program asks the socket of the service's instance for this repository, named
+# after the project in the same folder as the template's. A machine with no such
+# service is refused here, before anything changes.
+setting() { sed -n "/^\[signing\.pre-release\]$/,/^\[/s/^$1 = \"\(.*\)\"$/\1/p" releasable.toml; }
+key=$(setting key)
+program=$(setting program)
+principal=$(setting principal)
+socket=$(printf '%s' "$program" | sed -n 's/^releasable signing client --socket \(\/[^ ]*\/\)[^ /]*\.sock$/\1/p')
+[ -n "$key" ] && [ -n "$socket" ] && [ -n "$principal" ] || { echo "new-project: releasable.toml names no pre-release signing service: a key, a program 'releasable signing client --socket <folder>/<instance>.sock' and a principal" >&2; exit 1; }
+socket=$socket$name.sock
+[ -f "$key" ] && [ -d "$(dirname "$socket")" ] || { echo "new-project: this machine has no pre-release signing service: $key or $(dirname "$socket") is missing" >&2; exit 1; }
 snake=$(printf '%s' "$name" | tr - _)
 upper=$(printf '%s' "$snake" | tr '[:lower:]' '[:upper:]')
 
@@ -25,20 +40,9 @@ for suffix in -domain -core ""; do
   git mv "crates/$old$suffix" "crates/$name$suffix"
 done
 
-# Pre-releases are signed by the key releasable.toml names under
-# [signing.pre-release], so that key, made here where there is none, is the one
-# signer .releasable/allowed_signers lists under its principal.
-setting() { sed -n "/^\[signing\.pre-release\]$/,/^\[/s/^$1 = \"\(.*\)\"$/\1/p" releasable.toml; }
-key=$(setting key)
-principal=$(setting principal)
-[ -n "$key" ] && [ -n "$principal" ] || { echo "new-project: releasable.toml names no pre-release key and principal" >&2; exit 1; }
-key=${key/#\~/$HOME}
-if [ ! -e "$key" ]; then
-  mkdir -p -m 700 "$(dirname "$key")"
-  ssh-keygen -q -t ed25519 -N '' -C "$principal" -f "$key"
-fi
-[ -f "$key.pub" ] || { echo "new-project: $key has no $key.pub beside it" >&2; exit 1; }
-read -r type blob _ < "$key.pub"
+# The new project asks its own instance, and trusts only the service's key.
+sed -i "/^\[signing\.pre-release\]$/,/^\[/s#^program = .*#program = \"releasable signing client --socket $socket\"#" releasable.toml
+read -r type blob _ < "$key"
 printf '%s %s %s\n' "$principal" "$type" "$blob" > .releasable/allowed_signers
 
 # A copy of a release holds the template's release records, notes, badges and
@@ -56,7 +60,7 @@ git add -A
 treefmt > /dev/null
 git add -A
 
-echo "$name signs its pre-releases with $key, listed in .releasable/allowed_signers."
+echo "$name signs its pre-releases through $socket, once the machine's signing service serves $(git rev-parse --path-format=absolute --git-common-dir) as the instance $name; its key $key is listed in .releasable/allowed_signers."
 echo "$name is ready to commit. Still yours to write:"
 echo "  Cargo.toml: authors, repository, keywords and the project's description"
 echo "  .github/FUNDING.yml, .github/ISSUE_TEMPLATE/config.yml and CODE_OF_CONDUCT.md: your contact"

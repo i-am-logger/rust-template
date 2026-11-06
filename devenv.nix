@@ -38,7 +38,8 @@ in
     pkgs.cargo-llvm-cov
     # unshare, for .cargo/contain-test.
     pkgs.util-linux
-    # ssh-keygen, for the pre-release key `dev-new` makes and lists.
+    # ssh-keygen, which `releasable signing client` runs for what git asks of the
+    # pre-release signing program other than a signature.
     pkgs.openssh
     # jq, for .cargo/lint-plants to read the compiler's messages.
     pkgs.jq

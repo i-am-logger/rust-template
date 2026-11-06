@@ -35,13 +35,17 @@ from = "development"
 [release.bump.types]
 wip = "none"
 
-# Pre-releases are signed by the tool's own key on this machine, never the
-# owner's card, and `releasable check` holds each pre-release tag to the key
-# `.releasable/allowed_signers` lists under this principal. `dev-new` writes that
-# file from the key named here, and makes the key where there is none.
+# Pre-releases are signed by the machine's signing service, never the owner's card:
+# the service's own account holds the key, and this repository's instance signs a
+# release commit or tag only when it is made from a commit this repository's loop
+# recorded green. `releasable check` holds each pre-release tag to a key
+# `.releasable/allowed_signers` lists under this principal. `dev-new` lists the key
+# named here, points the program at the new project's own instance, and refuses a
+# machine with no such service.
 [signing.pre-release]
 format = "ssh"
-key = "~/.config/releasable/pre-release-key"
+key = "/var/lib/signing-pre-release/key.pub"
+program = "releasable signing client --socket /run/signing/rust-template.sock"
 principal = "pre-release@releasable"
 
 # Every check of this repository. `devenv up` runs a stream of each (a pass
@@ -339,9 +343,11 @@ done
 '''
 
 # A copy of the template can still become a project of its own: .cargo/new-project on
-# a copy of the tracked tree, under a home of its own so it makes the pre-release key
-# and lists it as the one signer, with none of the template's releases and at 0.1.0,
-# then what a rename can break; on a release commit the copy holds those releases. The
+# a copy of the tracked tree, under a home of its own. Where releasable.toml names a
+# signing service key or socket the machine lacks, it is refused and changes nothing;
+# otherwise it lists the service's key as the one signer, makes no key, and leaves
+# none of the template's releases and the version at 0.1.0. Then what a rename can
+# break; on a release commit the copy holds those releases. The
 # copy reads no global or system git config, so nothing there can sign. In a project
 # already made, no such crate is here and this passes. Its cost does not follow the
 # change: it runs for any tree change, in about 8 s here.
@@ -359,9 +365,21 @@ cd "$work" || exit 1
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 git init -q -b development || exit 1
 git add -A || exit 1
+tree=$(git write-tree) || exit 1
+program=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^program = //p' releasable.toml)
+for missing in "s#^key = .*#key = \"$home/no-service.pub\"#" "s#^program = .*#program = \"releasable signing client --socket $home/no-service/rust-template.sock\"#"; do
+  sed -i "/^\[signing\.pre-release\]$/,/^\[/$missing" releasable.toml || exit 1
+  git diff --quiet releasable.toml && { echo "the control changed nothing: $missing" >&2; exit 1; }
+  if HOME=$home .cargo/new-project some-tool 2> /dev/null; then echo "a machine with no signing service was not refused: $missing" >&2; exit 1; fi
+  git checkout -q -- releasable.toml || exit 1
+  [ "$(git write-tree)" = "$tree" ] && git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ] || { echo "a refused run changed the copy" >&2; exit 1; }
+done
 HOME=$home .cargo/new-project some-tool || exit 1
-read -r type blob _ < "$home/.config/releasable/pre-release-key.pub" || { echo "no pre-release key was made" >&2; exit 1; }
-[ "$(cat .releasable/allowed_signers)" = "pre-release@releasable $type $blob" ] || { echo "allowed_signers does not list the key made" >&2; exit 1; }
+[ -z "$(ls -A "$home")" ] || { echo "a key was made in the home" >&2; exit 1; }
+key=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^key = "\(.*\)"$/\1/p' releasable.toml)
+read -r type blob _ < "$key" || exit 1
+[ "$(cat .releasable/allowed_signers)" = "pre-release@releasable $type $blob" ] || { echo "allowed_signers does not list only the service's key" >&2; exit 1; }
+[ "$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^program = //p' releasable.toml)" = "${program%/*}/some-tool.sock\"" ] || { echo "the program does not ask some-tool's own instance" >&2; exit 1; }
 git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
 HOME=$home releasable check > /dev/null || exit 1
 if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-project'; then echo "the old name is still here" >&2; exit 1; fi
@@ -562,9 +580,9 @@ name = "controls"
 on = "tree"
 command = "accountable controls"
 
-# The release records are what the release tags say, and the pre-release key's
-# signer is tracked in .releasable/allowed_signers ([signing.pre-release]); where
-# the records are, each pre-release tag is held to that key. It reads what is
+# The release records are what the release tags say, and the pre-release
+# signers are tracked in .releasable/allowed_signers ([signing.pre-release]); where
+# the records are, each pre-release tag is held to a key listed there. It reads what is
 # committed. `releasable watch` names itself in $RELEASABLE; without it, the
 # releasable on the PATH runs.
 [[watch.check]]
