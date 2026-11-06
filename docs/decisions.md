@@ -28,3 +28,17 @@ in the table; what is left out says why. Both are in `lints/EXCLUDED.md`.
 **Cost:** a lint table of about 170 lines, and code written to it: a word for a one-letter name, a doc comment on every private item.
 
 **Reverses if:** a lint's findings cost more to pay than the faults it stops: drop it here with the reason.
+
+### D2. A wait ends on the event, never on a timer
+
+A test that waits for an event fails, when the event cannot come, on a second event
+that always comes: a child's exit, the channel's other end closing, EOF. It never
+fails by a timer running out. The timed waits and polls of std are banned in each
+`clippy.toml`, and the `event-waits` check shows each one refused on
+`lints/waits/timer.rs`, a test that fails only when its timer runs out.
+
+**Evidence:** in releasable (radicle-release `1ad87b4`), 9 tests that failed only by their timer were made to fail on the run they saw, and the same mutants' test time went from 621 s to 136 s: each mutant those tests caught had waited out a timer.
+
+**Cost:** a test is designed with its second event: the code under test owns a sender it drops, a child it waits on, a stream it reads to EOF. Production code is held to it too.
+
+**Reverses if:** a wait has no second event that always comes: expect `clippy::disallowed_methods` at that line, with the reason.

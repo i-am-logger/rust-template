@@ -155,6 +155,44 @@ done
 echo "every lint the table names fires on its plant, or is listed as denied with no plant possible"
 '''
 
+# A wait ends on the event, never on a timer or a poll (D2). clippy, under each
+# clippy.toml, refuses every timed wait and poll in lints/waits/timer.rs, a test that
+# fails only when its timer runs out, and nothing else; its twin, event.rs, waits for
+# the same reply on a channel whose sender closed, is clean, and fails at once. The
+# check is seen failing on a copy of clippy.toml with one ban taken out. The tokio
+# bans name a crate not in the graph, so nothing here can show them firing.
+[[watch.check]]
+name = "event-waits"
+on = "inputs"
+paths = ["clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "lints/waits/"]
+command = '''
+c=$(mktemp -d) || exit 1
+trap 'rm -rf "$c"' EXIT
+mkdir -p "$c/waits/src" "$c/waits/tests" || exit 1
+printf '[package]\nname = "waits"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n' > "$c/waits/Cargo.toml"
+: > "$c/waits/src/lib.rs"
+cp lints/waits/timer.rs lints/waits/event.rs "$c/waits/tests/" || exit 1
+banned=$(grep -n '// banned$' lints/waits/timer.rs | cut -d: -f1 | sed 's#^#tests/timer.rs:#')
+[ -n "$banned" ] || { echo "lints/waits/timer.rs marks no line banned" >&2; exit 1; }
+refused() {
+  cp "$1" "$c/waits/clippy.toml" || return 1
+  (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" cargo clippy --offline --quiet --all-targets --message-format=json -- -D clippy::disallowed_methods) > "$c/out.json" 2> "$c/err"
+  jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | .spans[] | select(.is_primary) | "\(.file_name):\(.line_start)"' "$c/out.json" | sort -u
+}
+for clippy_toml in clippy.toml crates/*/clippy.toml; do
+  fired=$(refused "$clippy_toml") || exit 1
+  [ "$fired" = "$(sort -u <<< "$banned")" ] || { echo "$clippy_toml: refused lines differ from those marked banned (< marked, > refused):" >&2; diff <(sort -u <<< "$banned") <(printf '%s\n' "$fired") >&2; tail -n 20 "$c/err" >&2; exit 1; }
+done
+grep -v '"std::sync::mpsc::Receiver::recv_timeout"' clippy.toml > "$c/without.toml"
+fired=$(refused "$c/without.toml") || exit 1
+line=$(grep -n 'recv_timeout' lints/waits/timer.rs | cut -d: -f1)
+[ -n "$line" ] && ! grep -qx "tests/timer.rs:$line" <<< "$fired" && [ "$(wc -l <<< "$fired")" = "$(($(wc -l <<< "$banned") - 1))" ] || { echo "a clippy.toml without the recv_timeout ban still refused it" >&2; exit 1; }
+cp clippy.toml "$c/waits/clippy.toml" || exit 1
+if (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" cargo test --offline --quiet --test event) > "$c/twin" 2>&1; then echo "the twin passed: its reply cannot come" >&2; exit 1; fi
+grep -q 'the_reply_arrives' "$c/twin" || { echo "the twin did not fail on its test:" >&2; cat "$c/twin" >&2; exit 1; }
+echo "$(wc -l <<< "$banned") timed waits and polls refused under each clippy.toml; the twin failed, as its test run says: $(grep -o 'finished in [0-9.]*s' "$c/twin")"
+'''
+
 [[watch.check]]
 name = "check"
 on = "workspace"
@@ -349,16 +387,17 @@ done
 # still checks, and one with a service key, where it lists that key as the one
 # signer. It makes no key, points the program at the project's own instance, and
 # leaves none of the template's releases and the version at 0.1.0. Then what a
-# rename can break; on a release commit the copy holds those releases. The
+# rename can break, the project's event-waits check among it; on a release commit
+# the copy holds those releases. The
 # copy reads no global or system git config, so nothing there can sign. In a project
 # already made, no such crate is here and this passes. It reads what new-project
 # reads or rewrites: its paths and every file naming the template's crates, which
-# `new-project-inputs` holds to them. It runs in about 17 s here, only when one of
+# `new-project-inputs` holds to them. It runs in 8 to 17 s here, by load, only when one of
 # them moves.
 [[watch.check]]
 name = "new-project"
 on = "inputs"
-paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "crates/", "layers.toml", "releasable.toml", "snippets.toml"]
+paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
@@ -389,6 +428,7 @@ read -r type blob _ < "$machine/key.pub" || exit 1
 [ "$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^program = //p' releasable.toml)" = "${program%/*}/some-tool.sock\"" ] || { echo "the program does not ask some-tool's own instance" >&2; exit 1; }
 git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
 HOME=$home releasable check > /dev/null || exit 1
+HOME=$home "${RELEASABLE:-releasable}" watch pass event-waits > /dev/null || { echo "the project's event-waits check is red" >&2; exit 1; }
 if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-project'; then echo "the old name is still here" >&2; exit 1; fi
 [ -d crates/some-tool-domain ] || { echo "the crates did not move" >&2; exit 1; }
 [ "$(grep -A1 -E '^name = "some-tool(-domain|-core)?"$' Cargo.lock | grep '^version = ' | sort -u)" = 'version = "0.1.0"' ] || { echo "the version is not 0.1.0" >&2; exit 1; }
