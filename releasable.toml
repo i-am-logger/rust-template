@@ -200,8 +200,9 @@ echo "$(wc -l <<< "$banned") timed waits and polls refused under each clippy.tom
 '''
 
 # A test signals only what it holds (D5). clippy, under each clippy.toml, refuses
-# every line marked `// banned` in lints/signals/ancestry.rs and pidfile.rs, the
-# shape that ended a session's user services and a pid file, and nothing else; the
+# every line marked `// banned` in lints/signals/ancestry.rs, pidfile.rs and
+# deathsig.rs, the shape that ended a session's user services, a pid file, and a
+# parent read under the one expect D5 allows and then signalled, and nothing else; the
 # twin held.rs kills the child it holds, is clean, and passes; and the tests of
 # signal_in and signal_child, the helper that signals through a pidfd, are clean and
 # pass. The check is seen failing on a copy of clippy.toml with the kill_process ban
@@ -223,8 +224,8 @@ trap 'rm -rf "$c"' EXIT
 mkdir -p "$c/signals/src" "$c/signals/tests/support" || exit 1
 printf '[package]\nname = "signals"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n\n[dependencies]\nrustix = { version = "1.1", default-features = false, features = ["std", "process"] }\n' > "$c/signals/Cargo.toml"
 : > "$c/signals/src/lib.rs"
-cp Cargo.lock "$c/signals/" && cp lints/signals/ancestry.rs lints/signals/pidfile.rs lints/signals/held.rs "$c/signals/tests/" && cp "$helper_tests" "$c/signals/tests/signal.rs" && cp "$helper" "$c/signals/tests/support/signal.rs" || exit 1
-banned=$(for f in ancestry pidfile; do grep -n '// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
+cp Cargo.lock "$c/signals/" && cp lints/signals/ancestry.rs lints/signals/pidfile.rs lints/signals/deathsig.rs lints/signals/held.rs "$c/signals/tests/" && cp "$helper_tests" "$c/signals/tests/signal.rs" && cp "$helper" "$c/signals/tests/support/signal.rs" || exit 1
+banned=$(for f in ancestry pidfile deathsig; do grep -n '// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
 [ "$(wc -l <<< "$banned")" -ge 2 ] || { echo "lints/signals marks too few lines banned" >&2; exit 1; }
 refused() {
   cp "$1" "$c/signals/clippy.toml" || return 1
@@ -236,7 +237,7 @@ for clippy_toml in clippy.toml crates/*/clippy.toml; do
   [ "$fired" = "$banned" ] || { echo "$clippy_toml: refused lines differ from those marked banned (< marked, > refused):" >&2; diff <(printf '%s\n' "$banned") <(printf '%s\n' "$fired") >&2; tail -n 20 "$c/err" >&2; exit 1; }
 done
 grep -v '"rustix::process::kill_process"' clippy.toml > "$c/without.toml"
-spared=$(for f in ancestry pidfile; do grep -n 'kill_process(.*// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
+spared=$(for f in ancestry pidfile deathsig; do grep -n 'kill_process(.*// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
 [ -n "$spared" ] || { echo "lints/signals plants no kill_process" >&2; exit 1; }
 fired=$(refused "$c/without.toml") || exit 1
 [ "$fired" = "$(comm -23 <(printf '%s\n' "$banned") <(printf '%s\n' "$spared"))" ] || { echo "a clippy.toml without the kill_process ban still refused it, or refused something else:" >&2; printf '%s\n' "$fired" >&2; exit 1; }
@@ -253,7 +254,8 @@ echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused und
 # one wait with a deadline (D2); send, the one signal through a pidfd, and
 # signal_child, the one read of a child's status (D5). No line added since the last
 # commit that passed expects it in a .rs file, or sets it below deny in a Cargo.toml,
-# outside those helpers' files and the plants of lints/waits, and each expect in
+# outside those helpers' files, the plants of lints/waits and the allowed parent
+# read of lints/signals/deathsig.rs, and each expect in
 # those files sits in the function named for it. The scan and the reading of
 # functions are each seen finding a planted case first. Its cost follows the change.
 # `helpers` lists them as file:function (a project sets it to its own).
@@ -270,7 +272,7 @@ suppressions() {
   awk -v files="$files" '
     BEGIN { n = split(files, h, "\n"); for (i = 1; i <= n; i++) allowed[h[i]] = 1 }
     /^\+\+\+ / { file = substr($0, 7); next }
-    !/^\+/ || (file in allowed) || file ~ /^lints\/waits\// { next }
+    !/^\+/ || (file in allowed) || file ~ /^lints\/waits\// || file == "lints/signals/deathsig.rs" { next }
     file ~ /\.rs$/ && /clippy::(disallowed_methods|style|all)([^_a-z]|$)/ { print file ": " substr($0, 2) }
     file ~ /(^|\/)Cargo\.toml$/ && /^\+[ \t]*(disallowed_methods|style|all)[ \t]*=/ && !/"(deny|forbid)"/ { print file ": " substr($0, 2) }'
 }

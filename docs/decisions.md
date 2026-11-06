@@ -100,8 +100,17 @@ kept, with no system call, std 1.99.1 `library/std/src/sys/process/unix/unix.rs:
 refuses a child that has been waited on, and otherwise signals through a pidfd opened
 after that read, while the child, ended or not, still holds its number. Both hold the
 same limit as `Child::kill`: a process that ignores `SIGCHLD`, sets `SA_NOCLDWAIT`, or
-waits for any child reaps a child behind std's back. A process is never named by ancestry (a parent), a pid file, or a scan
-by name, argument or folder, and `cgroup.kill` is never written. Every way to name a
+waits for any child reaps a child behind std's back. A process is never named by
+ancestry (a parent), a pid file, or a scan by name, argument or folder, and
+`cgroup.kill` is never written. The one read of a parent allowed is the check that
+follows `PR_SET_PDEATHSIG`: the request first, then the parent read once and only
+compared with the parent the caller was given, never passed to a signal, to
+`pidfd_open` or to anything else, since "If the parent thread and all ancestor
+subreapers have already terminated by the time of the PR_SET_PDEATHSIG operation,
+then no parent-death signal is sent to the caller" [[source: linux-pr-set-pdeathsig §DESCRIPTION]]. A project
+whose program makes that request holds it in one function, listed by name in the
+`ban-suppressions` check; `lints/signals/deathsig.rs` shows the read allowed there,
+and a parent read so and then signalled refused all the same. Every way to name a
 parent or to signal by number is banned in each `clippy.toml`; the `signal-holds`
 check shows each refused in `lints/signals/`, and nothing refused through the
 helper. The `signal-targets` check refuses what clippy cannot see: kill, pkill,

@@ -130,3 +130,12 @@ title = "The rustc book: Allowed-by-default Lints"
 url = "https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html"
 status = "external"
 sha256 = "e84fe1b54ea4c3363529f62d354f71475cfe3b9864d68d4fca598d9e2960a80c"
+
+# D5's one allowed read of a parent, read 2026-11-06.
+
+[sources.linux-pr-set-pdeathsig]
+about = "meaning"
+title = "PR_SET_PDEATHSIG(2const), Linux man-pages 6.19 (2026-02-08)"
+url = "https://man7.org/linux/man-pages/man2/PR_SET_PDEATHSIG.2const.html"
+status = "external"
+sha256 = "5e72367effe41fab8ca6a0969ed39c201c98a7495c9cbc94b574b4949144fc82"
