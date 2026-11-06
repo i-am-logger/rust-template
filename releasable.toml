@@ -351,11 +351,14 @@ done
 # leaves none of the template's releases and the version at 0.1.0. Then what a
 # rename can break; on a release commit the copy holds those releases. The
 # copy reads no global or system git config, so nothing there can sign. In a project
-# already made, no such crate is here and this passes. Its cost does not follow the
-# change: it runs for any tree change, in about 17 s here.
+# already made, no such crate is here and this passes. It reads what new-project
+# reads or rewrites: its paths and every file naming the template's crates, which
+# `new-project-inputs` holds to them. It runs in about 17 s here, only when one of
+# them moves.
 [[watch.check]]
 name = "new-project"
-on = "tree"
+on = "inputs"
+paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "crates/", "layers.toml", "releasable.toml", "snippets.toml"]
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
@@ -395,6 +398,30 @@ accountable check layers || exit 1
 treefmt --fail-on-change || exit 1
 cargo metadata --offline --locked --format-version 1 > /dev/null || exit 1
 if HOME=$home .cargo/new-project other-tool 2> /dev/null; then echo "a second run was not refused" >&2; exit 1; fi
+'''
+
+# A line naming the template's crates, added since the last commit that passed, is
+# in a file the `new-project` check reads, as the watch keys it; otherwise a rename
+# could break with that check never run. Its cost follows the change.
+[[watch.check]]
+name = "new-project-inputs"
+on = "tree"
+tier = "on-commit"
+base = "passed"
+command = '''
+set -o pipefail
+[ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
+names='my-project|my_project|MY_PROJECT'
+base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
+inputs=$("${RELEASABLE:-releasable}" watch key new-project | tail -n +2 | cut -f1) || exit 1
+[ -n "$inputs" ] || { echo "the new-project check reads no files" >&2; exit 1; }
+named=$({
+  git diff -U0 --no-color --no-renames "$base" -- . | awk -v names="$names" '/^\+\+\+ /{file=substr($0, 7)} /^\+/ && !/^\+\+\+ / && $0 ~ names {print file}'
+  git ls-files -z --others --exclude-standard | xargs -0 -r grep -l -I -E "$names" --
+} | sort -u) || exit 1
+missing=$(comm -23 <(printf '%s\n' "$named" | sed '/^$/d') <(printf '%s\n' "$inputs" | sort -u))
+[ -z "$missing" ] || { printf 'names the template'"'"'s crates, and the new-project check does not read it (add it to its paths):\n%s\n' "$missing" >&2; exit 1; }
+echo "$(printf '%s\n' "$named" | sed '/^$/d' | wc -l) changed files name the template's crates, each read by new-project"
 '''
 
 # Every property at depth, with a seed from the commit's content (.cargo/properties),
