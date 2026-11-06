@@ -203,22 +203,27 @@ echo "$(wc -l <<< "$banned") timed waits and polls refused under each clippy.tom
 # every line marked `// banned` in lints/signals/ancestry.rs and pidfile.rs, the
 # shape that ended a session's user services and a pid file, and nothing else; the
 # twin held.rs kills the child it holds, is clean, and passes; and the tests of
-# signal_in, the one helper that signals through a pidfd, are clean and pass. The
-# check is seen failing on a copy of clippy.toml with the kill_process ban taken
-# out, and on the helper with its expect taken out, refused for its one send alone.
-# The libc and nix bans cannot be shown firing: libc's calls need an unsafe block,
-# which no code here may hold, and nix is not in the graph.
+# signal_in and signal_child, the helper that signals through a pidfd, are clean and
+# pass. The check is seen failing on a copy of clippy.toml with the kill_process ban
+# taken out, and on the helper with its expects taken out, refused for its one send
+# and its one read of a child's status alone. The libc and nix bans cannot be shown
+# firing: libc's calls need an unsafe block, which no code here may hold, and nix is
+# not in the graph. `helper` and `helper_tests` name the helper and its tests (a
+# project sets both, and `paths`, to its own); the tests reach the helper as
+# `support/signal.rs`.
 [[watch.check]]
 name = "signal-holds"
 on = "inputs"
 paths = ["Cargo.lock", "clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "crates/my-project/tests/support/signal.rs", "crates/my-project/tests/signal.rs", "lints/signals/"]
 command = '''
+helper=crates/my-project/tests/support/signal.rs
+helper_tests=crates/my-project/tests/signal.rs
 c=$(mktemp -d) || exit 1
 trap 'rm -rf "$c"' EXIT
 mkdir -p "$c/signals/src" "$c/signals/tests/support" || exit 1
 printf '[package]\nname = "signals"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n\n[dependencies]\nrustix = { version = "1.1", default-features = false, features = ["std", "process"] }\n' > "$c/signals/Cargo.toml"
 : > "$c/signals/src/lib.rs"
-cp Cargo.lock "$c/signals/" && cp lints/signals/ancestry.rs lints/signals/pidfile.rs lints/signals/held.rs crates/my-project/tests/signal.rs "$c/signals/tests/" && cp crates/my-project/tests/support/signal.rs "$c/signals/tests/support/" || exit 1
+cp Cargo.lock "$c/signals/" && cp lints/signals/ancestry.rs lints/signals/pidfile.rs lints/signals/held.rs "$c/signals/tests/" && cp "$helper_tests" "$c/signals/tests/signal.rs" && cp "$helper" "$c/signals/tests/support/signal.rs" || exit 1
 banned=$(for f in ancestry pidfile; do grep -n '// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
 [ "$(wc -l <<< "$banned")" -ge 2 ] || { echo "lints/signals marks too few lines banned" >&2; exit 1; }
 refused() {
@@ -237,18 +242,21 @@ fired=$(refused "$c/without.toml") || exit 1
 [ "$fired" = "$(comm -23 <(printf '%s\n' "$banned") <(printf '%s\n' "$spared"))" ] || { echo "a clippy.toml without the kill_process ban still refused it, or refused something else:" >&2; printf '%s\n' "$fired" >&2; exit 1; }
 cp clippy.toml "$c/signals/clippy.toml" || exit 1
 (cd "$c/signals" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test held --test signal) > "$c/twins" 2>&1 || { echo "the twins did not pass:" >&2; cat "$c/twins" >&2; exit 1; }
-awk '/^ *#\[expect\($/ { held = 1 } held { if (/^ *\)\]$/) held = 0; next } { print }' crates/my-project/tests/support/signal.rs > "$c/signals/tests/support/signal.rs" || exit 1
+awk '/^ *#\[expect\($/ { held = 1 } held { if (/^ *\)\]$/) held = 0; next } { print }' "$helper" > "$c/signals/tests/support/signal.rs" || exit 1
 refused clippy.toml > /dev/null || exit 1
 bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | select(any(.spans[]; .is_primary and .file_name == "tests/support/signal.rs")) | .message' "$c/out.json")
-[ "$(wc -l <<< "$bare")" = 1 ] && grep -q 'rustix::process::pidfd_send_signal' <<< "$bare" || { echo "signal_in's expect covers more than its one send through a pidfd:" >&2; printf '%s\n' "$bare" >&2; exit 1; }
-echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused under each clippy.toml, none through signal_in; the twins passed: $(grep -c 'test result: ok' "$c/twins") test binaries"
+[ "$(wc -l <<< "$bare")" = 2 ] && grep -q 'rustix::process::pidfd_send_signal' <<< "$bare" && grep -q 'std::process::Child::try_wait' <<< "$bare" || { echo "the helper's expects cover more than its one send through a pidfd and its one read of a child's status:" >&2; printf '%s\n' "$bare" >&2; exit 1; }
+echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused under each clippy.toml, none through the helper; the twins passed: $(grep -c 'test result: ok' "$c/twins") test binaries"
 '''
 # clippy::disallowed_methods, or a group holding it, is suppressed nowhere but in the
-# two helpers that hold a ban's one sanctioned use: event_within, the one wait with a
-# deadline (D2), and signal_in, the one signal through a pidfd (D5). No line added
-# since the last commit that passed expects it in a .rs file, or sets it below deny
-# in a Cargo.toml, outside those helpers and the plants of lints/waits. The scan is
-# seen finding a planted suppression first. Its cost follows the change.
+# helper functions that hold a ban's sanctioned uses, each once: event_within, the
+# one wait with a deadline (D2); send, the one signal through a pidfd, and
+# signal_child, the one read of a child's status (D5). No line added since the last
+# commit that passed expects it in a .rs file, or sets it below deny in a Cargo.toml,
+# outside those helpers' files and the plants of lints/waits, and each expect in
+# those files sits in the function named for it. The scan and the reading of
+# functions are each seen finding a planted case first. Its cost follows the change.
+# `helpers` lists them as file:function (a project sets it to its own).
 [[watch.check]]
 name = "ban-suppressions"
 on = "tree"
@@ -256,27 +264,35 @@ tier = "on-commit"
 base = "passed"
 command = '''
 set -o pipefail
-helpers="crates/my-project/tests/support/wait.rs crates/my-project/tests/support/signal.rs"
+helpers="crates/my-project/tests/support/wait.rs:event_within crates/my-project/tests/support/signal.rs:send crates/my-project/tests/support/signal.rs:signal_child"
+files=$(for helper in $helpers; do echo "${helper%%:*}"; done | sort -u)
 suppressions() {
-  awk -v helpers="$helpers" '
-    BEGIN { n = split(helpers, h, " "); for (i = 1; i <= n; i++) allowed[h[i]] = 1 }
+  awk -v files="$files" '
+    BEGIN { n = split(files, h, "\n"); for (i = 1; i <= n; i++) allowed[h[i]] = 1 }
     /^\+\+\+ / { file = substr($0, 7); next }
     !/^\+/ || (file in allowed) || file ~ /^lints\/waits\// { next }
     file ~ /\.rs$/ && /clippy::(disallowed_methods|style|all)([^_a-z]|$)/ { print file ": " substr($0, 2) }
     file ~ /(^|\/)Cargo\.toml$/ && /^\+[ \t]*(disallowed_methods|style|all)[ \t]*=/ && !/"(deny|forbid)"/ { print file ": " substr($0, 2) }'
 }
+# Each expect of the lint in a file, as file:function, the function it sits in.
+expects() {
+  awk '/(^|[^A-Za-z0-9_])fn [A-Za-z_][A-Za-z0-9_]*[(<]/ { match($0, /fn [A-Za-z_][A-Za-z0-9_]*/); name = substr($0, RSTART + 3, RLENGTH - 3) } /clippy::disallowed_methods/ { print FILENAME ":" name }' "$@"
+}
 planted=$(printf '+++ b/crates/x/src/lib.rs\n+    clippy::disallowed_methods,\n+++ b/crates/x/Cargo.toml\n+style = "warn"\n' | suppressions)
 [ "$(wc -l <<< "$planted")" = 2 ] || { echo "a planted suppression went unseen: $planted" >&2; exit 1; }
-for helper in $helpers; do
-  [ "$(grep -c 'clippy::disallowed_methods' "$helper")" = 1 ] || { echo "$helper does not expect clippy::disallowed_methods exactly once" >&2; exit 1; }
-done
+p=$(mktemp) || exit 1
+printf 'fn first() {\n    #[expect(\n        clippy::disallowed_methods,\n    )]\n}\nfn second<T>() {\n    #[expect(clippy::disallowed_methods)]\n}\n' > "$p"
+read_back=$(expects "$p"); rm -f "$p"
+[ "$read_back" = "$(printf '%s:first\n%s:second' "$p" "$p")" ] || { echo "a planted expect was not placed in its function: $read_back" >&2; exit 1; }
+found=$(expects $files | sort)
+[ "$found" = "$(printf '%s\n' $helpers | sort)" ] || { echo "clippy::disallowed_methods is not expected once in each named helper function and nowhere else in their files (< named, > found):" >&2; diff <(printf '%s\n' $helpers | sort) <(printf '%s\n' "$found") >&2; exit 1; }
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
 found=$({
   git diff -U0 --no-color --no-renames "$base" -- .
   git ls-files -z --others --exclude-standard | xargs -0 -r awk 'FNR == 1 { print "+++ b/" FILENAME } { print "+" $0 }'
 } | suppressions) || exit 1
 [ -z "$found" ] || { printf 'clippy::disallowed_methods is suppressed outside %s (D2, D5):\n%s\n' "$helpers" "$found" >&2; exit 1; }
-echo "clippy::disallowed_methods is suppressed only in $helpers"
+echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 '''
 # A signal is aimed only at what the run holds (D5), where clippy cannot see: no
 # line added since the last commit that passed, in Rust, starts kill, pkill, killall

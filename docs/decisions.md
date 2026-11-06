@@ -91,14 +91,20 @@ un-reaped `Child`, through `Child::kill`, which sends nothing once the child has
 waited on, and before that names a process whose number nothing else can take, as a
 child not yet waited on holds it even after it ends (std 1.99.1,
 `library/std/src/sys/process/unix/unix.rs:993-1010`); or a process inside the test's own
-cgroup, through the one helper `signal_in` in
-`crates/my-project/tests/support/signal.rs`, which opens a pidfd on the process,
-refuses it unless its cgroup is the test's own or one under it, and signals through
-that pidfd. A process is never named by ancestry (a parent), a pid file, or a scan
+cgroup, through `signal_in` in `crates/my-project/tests/support/signal.rs`, which
+opens a pidfd on the process, refuses it unless its cgroup is the test's own or one
+under it, and signals through that pidfd; or its own `Child` with a signal other than
+SIGKILL, through `signal_child` in the same helper, which reads the child's status
+once (`try_wait`: once the child has been waited on, std answers from the status it
+kept, with no system call, std 1.99.1 `library/std/src/sys/process/unix/unix.rs:1042-1045`),
+refuses a child that has been waited on, and otherwise signals through a pidfd opened
+after that read, while the child, ended or not, still holds its number. Both hold the
+same limit as `Child::kill`: a process that ignores `SIGCHLD`, sets `SA_NOCLDWAIT`, or
+waits for any child reaps a child behind std's back. A process is never named by ancestry (a parent), a pid file, or a scan
 by name, argument or folder, and `cgroup.kill` is never written. Every way to name a
 parent or to signal by number is banned in each `clippy.toml`; the `signal-holds`
-check shows each refused in `lints/signals/`, and nothing refused through
-`signal_in`. The `signal-targets` check refuses what clippy cannot see: kill, pkill,
+check shows each refused in `lints/signals/`, and nothing refused through the
+helper. The `signal-targets` check refuses what clippy cannot see: kill, pkill,
 killall and fuser started from Rust, a unit stopped by its name, a parent handed to
 `signal_in`, ~~and a kill in a shell file of anything but what that file holds from
 `$!` or a coproc~~ (a number from `$!` is not held: bash reaps a background job when it
@@ -108,8 +114,9 @@ the file holds, a job (`%N`), or `$$` in a script that starts no subshell or
 background job, and a shell kill in a Rust string other than a one-line script's
 `kill $$` that forks nothing. `.cargo/contain-proof` signals its test's group by number only
 while a member of the group blocks on a pipe the proof holds open, so the number
-names that group throughout. The `ban-suppressions` check holds `signal_in` as the
-one place the signal ban is expected.
+names that group throughout. The `ban-suppressions` check holds the helper's `send`,
+the one signal through a pidfd, and `signal_child`'s one read of a child's status as
+the only places the ban is expected, each by name.
 
 What a test's signal can reach is the second layer: today the PID namespace of
 `.cargo/contain-test`, where no process outside the test has a number the test can

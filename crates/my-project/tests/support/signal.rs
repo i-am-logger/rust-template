@@ -1,13 +1,15 @@
-//! The one way a test signals a process it did not start as its own `Child` (D5):
-//! only a process inside the test's own cgroup. The process is held by a pidfd from
-//! the first step, and the signal goes through it, so a number reused meanwhile cannot
-//! be hit, and a process outside the test, its parent included, is refused before
-//! anything is sent. Every other way to signal a process by its number is refused by
-//! clippy.
+//! The one way a test signals a process other than through `Child::kill` (D5): a
+//! process inside the test's own cgroup, or its own `Child` not yet waited on, with
+//! any signal. The process is held by a pidfd from the first step, and the signal
+//! goes through it, so a number reused meanwhile cannot be hit, and a process outside
+//! the test, its parent included, is refused before anything is sent. Every other way
+//! to signal a process by its number is refused by clippy.
 
 use core::{error, fmt};
 use rustix::io::Errno;
 use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
+use std::os::fd::OwnedFd;
+use std::process::Child;
 use std::{fs, io};
 
 /// Why a signal was not sent.
@@ -72,11 +74,45 @@ pub(crate) fn signal_in(pid: Pid, signal: Signal) -> Result<(), Refused> {
     if !within(&its, &ours) {
         return Err(Refused::Outside { its, ours });
     }
+    send(&held, signal)
+}
+
+/// Sends `signal` to `child`, the test's own, while it has not been waited on.
+///
+/// Until then its number is its own, even once it has ended, as only its owner
+/// reaps it. A process that sets `SIGCHLD` to `SIG_IGN` or `SA_NOCLDWAIT`, or that
+/// waits for any child, reaps it behind std's back, and then neither this guard nor
+/// `Child::kill`'s holds: a process holding a test's children does neither.
+///
+/// # Errors
+///
+/// [`Refused::Gone`] when the child has been waited on, or has ended, and
+/// [`Refused::Unread`] when its status, or a pidfd on it, cannot be had.
+pub(crate) fn signal_child(child: &mut Child, signal: Signal) -> Result<(), Refused> {
     #[expect(
         clippy::disallowed_methods,
-        reason = "D5: the one signal through a pidfd, sent once its process is confirmed in the test's own cgroup"
+        reason = "D5: one read of whether the child has been waited on, not a poll; once it has, std answers from the status it kept, with no system call"
     )]
-    let sent = pidfd_send_signal(&held, signal);
+    let status = child.try_wait();
+    if status.map_err(Refused::Unread)?.is_some() {
+        return Err(Refused::Gone);
+    }
+    let pid = i32::try_from(child.id())
+        .ok()
+        .and_then(Pid::from_raw)
+        .ok_or(Refused::Gone)?;
+    let held = pidfd_open(pid, PidfdFlags::empty()).map_err(refused)?;
+    send(&held, signal)
+}
+
+/// Sends `signal` through the pidfd `held`: what it names, or nothing once that
+/// has ended.
+fn send(held: &OwnedFd, signal: Signal) -> Result<(), Refused> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "D5: the one signal through a pidfd, sent once its process is confirmed the test's own"
+    )]
+    let sent = pidfd_send_signal(held, signal);
     sent.map_err(refused)
 }
 
