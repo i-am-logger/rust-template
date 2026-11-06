@@ -58,6 +58,19 @@ IFS= read -r -t 3 -u 3 line || status=$?
 [ "$status" -le 128 ] || refuse "SIGKILL to the group left the test running"
 exec 3<&-
 
+# A test killed at its memory bound leaves no failed unit in the service manager,
+# one more for every kill: the unit it runs in is unloaded when it ends, killed or
+# not. Asked while the test lives, since the manager marks a unit failed only after
+# the test has gone, and a look then can come too early to see it.
+coproc probe { exec "$runner" sh -c 'sed -n "s|^0::.*/||p" /proc/self/cgroup; read -r _'; }
+IFS= read -r -t 3 -u "${probe[0]}" unit || refuse "a test under the runner did not say its cgroup"
+mode=$(systemctl --user show -p CollectMode --value "$unit" 2> /dev/null) || mode=""
+fd=${probe[1]}
+exec {fd}>&-
+wait "$probe_PID" || true
+[ "$mode" = inactive-or-failed ] ||
+  refuse "a test killed at its memory bound would leave its unit failed in the service manager: $unit has CollectMode '$mode' (systemd-run unloads it with --collect)"
+
 # A test that allocates without end is killed at budgets.toml's [tests] memory-max
 # (.cargo/bound-test), not left to its timer. It runs in a slice of twice the
 # bound, so a runner with no bound is stopped too, and told apart by the slice's
@@ -72,27 +85,12 @@ status=0
 systemd-run --user --scope --quiet --slice="$guard" --expand-environment=no \
   "$runner" tail /dev/zero 2> "$CONTAIN_TMP/bound.err" || status=$?
 peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
-# A unit the test leaves failed in the slice stays in the service manager, one more
-# for every test killed at its bound; the proof removes it and refuses the runner.
-mapfile -t failed < <(systemctl --user list-units --all --no-legend --plain --state=failed | awk '{ print $1 }')
-leaked=()
-[ "${#failed[@]}" -eq 0 ] || mapfile -t leaked < <(systemctl --user show -p Id -p Slice "${failed[@]}" |
-  awk -v guard="$guard" 'BEGIN { RS = ""; FS = "\n" }
-    { id = ""; slice = ""
-      for (i = 1; i <= NF; i++) {
-        if ($i ~ /^Id=/) id = substr($i, 4)
-        if ($i ~ /^Slice=/) slice = substr($i, 7)
-      }
-      if (slice == guard) print id }')
 systemctl --user stop "$guard" 2> /dev/null || true
 systemctl --user revert "$guard" > /dev/null 2>&1 || true
-[ "${#leaked[@]}" -eq 0 ] || systemctl --user reset-failed "${leaked[@]}" 2> /dev/null || true
 [ "$status" -eq 137 ] ||
   refuse "a test that allocates without end ended with status $status, not by SIGKILL at its memory bound: $(tr "\n" " " < "$CONTAIN_TMP/bound.err")"
 [ "$peak" -lt $((bytes * 3 / 2)) ] ||
   refuse "a test that allocates without end came to $peak bytes, past its memory bound of $bound: the runner bounds no memory"
-[ "${#leaked[@]}" -eq 0 ] ||
-  refuse "a test killed at its memory bound left its unit failed in the service manager: ${leaked[*]} (systemd-run unloads it with --collect)"
 
 period=$(sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*period = "\([0-9][0-9]*\)s", terminate-after = 1, grace-period = "0s".*/\1/p' "$config")
 [ -n "$period" ] ||

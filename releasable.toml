@@ -607,7 +607,7 @@ chmod +x "$c/bin/unshare"
 refused "no PID namespace" "$c/.cargo/no-pid" .config/nextest.toml "outlived its test" || exit 1
 refused "no exec" "$c/.cargo/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
 refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
-refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml "left its unit failed" || exit 1
+refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml "would leave its unit failed" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 (TMPDIR="$PWD/$c"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
 # The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
