@@ -199,37 +199,103 @@ bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level =
 echo "$(wc -l <<< "$banned") timed waits and polls refused under each clippy.toml, none through event_within; the twin failed, as its test run says: $(grep -o 'finished in [0-9.]*s' "$c/twin")"
 '''
 
-# clippy::disallowed_methods, or a group holding it, is suppressed nowhere but in
-# event_within, the one wait with a deadline (D2): no line added since the last
-# commit that passed expects it in a .rs file, or sets it below deny in a
-# Cargo.toml, outside that helper and the plants of lints/waits. The scan is seen
-# finding a planted suppression first. Its cost follows the change.
+# A test signals only what it holds (D5). clippy, under each clippy.toml, refuses
+# every line marked `// banned` in lints/signals/ancestry.rs and pidfile.rs, the
+# shape that ended a session's user services and a pid file, and nothing else; the
+# twin held.rs kills the child it holds, is clean, and passes; and the tests of
+# signal_in, the one helper that signals through a pidfd, are clean and pass. The
+# check is seen failing on a copy of clippy.toml with the kill_process ban taken
+# out, and on the helper with its expect taken out, refused for its one send alone.
+# The libc and nix bans cannot be shown firing: libc's calls need an unsafe block,
+# which no code here may hold, and nix is not in the graph.
 [[watch.check]]
-name = "wait-deadlines"
+name = "signal-holds"
+on = "inputs"
+paths = ["Cargo.lock", "clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "crates/my-project/tests/support/signal.rs", "crates/my-project/tests/signal.rs", "lints/signals/"]
+command = '''
+c=$(mktemp -d) || exit 1
+trap 'rm -rf "$c"' EXIT
+mkdir -p "$c/signals/src" "$c/signals/tests/support" || exit 1
+printf '[package]\nname = "signals"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n\n[dependencies]\nrustix = { version = "1.1", default-features = false, features = ["std", "process"] }\n' > "$c/signals/Cargo.toml"
+: > "$c/signals/src/lib.rs"
+cp Cargo.lock "$c/signals/" && cp lints/signals/ancestry.rs lints/signals/pidfile.rs lints/signals/held.rs crates/my-project/tests/signal.rs "$c/signals/tests/" && cp crates/my-project/tests/support/signal.rs "$c/signals/tests/support/" || exit 1
+banned=$(for f in ancestry pidfile; do grep -n '// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
+[ "$(wc -l <<< "$banned")" -ge 2 ] || { echo "lints/signals marks too few lines banned" >&2; exit 1; }
+refused() {
+  cp "$1" "$c/signals/clippy.toml" || return 1
+  (cd "$c/signals" && CARGO_TARGET_DIR="$c/target" cargo clippy --offline --quiet --all-targets --message-format=json -- -D clippy::disallowed_methods) > "$c/out.json" 2> "$c/err"
+  jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | .spans[] | select(.is_primary) | "\(.file_name):\(.line_start)"' "$c/out.json" | sort -u
+}
+for clippy_toml in clippy.toml crates/*/clippy.toml; do
+  fired=$(refused "$clippy_toml") || exit 1
+  [ "$fired" = "$banned" ] || { echo "$clippy_toml: refused lines differ from those marked banned (< marked, > refused):" >&2; diff <(printf '%s\n' "$banned") <(printf '%s\n' "$fired") >&2; tail -n 20 "$c/err" >&2; exit 1; }
+done
+grep -v '"rustix::process::kill_process"' clippy.toml > "$c/without.toml"
+spared=$(for f in ancestry pidfile; do grep -n 'kill_process(.*// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
+[ -n "$spared" ] || { echo "lints/signals plants no kill_process" >&2; exit 1; }
+fired=$(refused "$c/without.toml") || exit 1
+[ "$fired" = "$(comm -23 <(printf '%s\n' "$banned") <(printf '%s\n' "$spared"))" ] || { echo "a clippy.toml without the kill_process ban still refused it, or refused something else:" >&2; printf '%s\n' "$fired" >&2; exit 1; }
+cp clippy.toml "$c/signals/clippy.toml" || exit 1
+(cd "$c/signals" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test held --test signal) > "$c/twins" 2>&1 || { echo "the twins did not pass:" >&2; cat "$c/twins" >&2; exit 1; }
+awk '/^ *#\[expect\($/ { held = 1 } held { if (/^ *\)\]$/) held = 0; next } { print }' crates/my-project/tests/support/signal.rs > "$c/signals/tests/support/signal.rs" || exit 1
+refused clippy.toml > /dev/null || exit 1
+bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | select(any(.spans[]; .is_primary and .file_name == "tests/support/signal.rs")) | .message' "$c/out.json")
+[ "$(wc -l <<< "$bare")" = 1 ] && grep -q 'rustix::process::pidfd_send_signal' <<< "$bare" || { echo "signal_in's expect covers more than its one send through a pidfd:" >&2; printf '%s\n' "$bare" >&2; exit 1; }
+echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused under each clippy.toml, none through signal_in; the twins passed: $(grep -c 'test result: ok' "$c/twins") test binaries"
+'''
+# clippy::disallowed_methods, or a group holding it, is suppressed nowhere but in the
+# two helpers that hold a ban's one sanctioned use: event_within, the one wait with a
+# deadline (D2), and signal_in, the one signal through a pidfd (D5). No line added
+# since the last commit that passed expects it in a .rs file, or sets it below deny
+# in a Cargo.toml, outside those helpers and the plants of lints/waits. The scan is
+# seen finding a planted suppression first. Its cost follows the change.
+[[watch.check]]
+name = "ban-suppressions"
 on = "tree"
 tier = "on-commit"
 base = "passed"
 command = '''
 set -o pipefail
-helper=crates/my-project/tests/support/wait.rs
+helpers="crates/my-project/tests/support/wait.rs crates/my-project/tests/support/signal.rs"
 suppressions() {
-  awk -v helper="$helper" '
+  awk -v helpers="$helpers" '
+    BEGIN { n = split(helpers, h, " "); for (i = 1; i <= n; i++) allowed[h[i]] = 1 }
     /^\+\+\+ / { file = substr($0, 7); next }
-    !/^\+/ || file == helper || file ~ /^lints\/waits\// { next }
+    !/^\+/ || (file in allowed) || file ~ /^lints\/waits\// { next }
     file ~ /\.rs$/ && /clippy::(disallowed_methods|style|all)([^_a-z]|$)/ { print file ": " substr($0, 2) }
     file ~ /(^|\/)Cargo\.toml$/ && /^\+[ \t]*(disallowed_methods|style|all)[ \t]*=/ && !/"(deny|forbid)"/ { print file ": " substr($0, 2) }'
 }
 planted=$(printf '+++ b/crates/x/src/lib.rs\n+    clippy::disallowed_methods,\n+++ b/crates/x/Cargo.toml\n+style = "warn"\n' | suppressions)
 [ "$(wc -l <<< "$planted")" = 2 ] || { echo "a planted suppression went unseen: $planted" >&2; exit 1; }
-[ "$(grep -c 'clippy::disallowed_methods' "$helper")" = 1 ] || { echo "$helper does not expect clippy::disallowed_methods exactly once" >&2; exit 1; }
+for helper in $helpers; do
+  [ "$(grep -c 'clippy::disallowed_methods' "$helper")" = 1 ] || { echo "$helper does not expect clippy::disallowed_methods exactly once" >&2; exit 1; }
+done
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
 found=$({
   git diff -U0 --no-color --no-renames "$base" -- .
   git ls-files -z --others --exclude-standard | xargs -0 -r awk 'FNR == 1 { print "+++ b/" FILENAME } { print "+" $0 }'
 } | suppressions) || exit 1
-[ -z "$found" ] || { printf 'clippy::disallowed_methods is suppressed outside %s, the one wait with a deadline (D2):\n%s\n' "$helper" "$found" >&2; exit 1; }
-echo "clippy::disallowed_methods is suppressed only in $helper"
+[ -z "$found" ] || { printf 'clippy::disallowed_methods is suppressed outside %s (D2, D5):\n%s\n' "$helpers" "$found" >&2; exit 1; }
+echo "clippy::disallowed_methods is suppressed only in $helpers"
 '''
+# A signal is aimed only at what the run holds (D5), where clippy cannot see: no
+# line added since the last commit that passed, in Rust, starts kill, pkill, killall
+# or fuser, has systemctl or busctl kill, stop or exit a unit, or hands signal_in a
+# parent; and none, in a shell file the repo runs (.cargo/, scripts/, *.sh,
+# releasable.toml, devenv.nix), runs pkill, killall or fuser, or kills a target other
+# than a variable that file sets from $! or a coproc's _PID; and none, in either,
+# names cgroup.kill. Each planted case in lints/signals/scan/ is refused for its
+# reason, and the twin held.sh is not (.cargo/signal-targets, the scan, which is not
+# scanned itself). Its cost follows the change. A diff cannot
+# see a systemctl whose verb is on another line, nor what a variable holds when the
+# kill runs, so the target held is by construction, as .cargo/contain-proof holds a
+# group alive on a pipe, not by this scan.
+[[watch.check]]
+name = "signal-targets"
+on = "tree"
+tier = "on-commit"
+base = "passed"
+command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}"'
 
 [[watch.check]]
 name = "check"

@@ -41,13 +41,14 @@ channel, `Missed::Closed` at once when its sender's end closes, or
 is banned in each `clippy.toml`. The `event-waits` check shows each one refused in
 `lints/waits/timer.rs`, a test that fails only when its timer runs out, beside a spin
 that polls for its reply, and nothing refused through `event_within`. The
-`wait-deadlines` check holds `event_within` as the one place the lint is expected.
+~~`wait-deadlines`~~ `ban-suppressions` check (the same check, named for both helpers
+since D5) holds `event_within` as the one place a wait expects the lint.
 
 **Evidence:** in releasable (radicle-release `1ad87b4`), 9 tests that failed only by their timer were made to fail on the run they saw, and the same mutants' test time went from 621 s to 136 s: each mutant those tests caught had waited out a timer. Polling is ruled out on the owner's word, "polling is an anti pattern in realtime event driven system", and the same rule allows a stated deadline on a blocked wait.
 
 **Cost:** a test is designed with its second event: the code under test owns a sender it drops, a child it waits on, a stream it reads to EOF. Production code is held to it too.
 
-**Reverses if:** ~~a wait has no second event that always comes: expect `clippy::disallowed_methods` at that line, with the reason.~~ Replaced (wait-deadlines): an expect outside `event_within` is refused. A wait that needs another shape of deadline, such as on a child's exit or a socket's read, is written beside `event_within` in the same module, and the `wait-deadlines` check counts it.
+**Reverses if:** ~~a wait has no second event that always comes: expect `clippy::disallowed_methods` at that line, with the reason.~~ Replaced (wait-deadlines, now `ban-suppressions`): an expect outside `event_within` is refused. A wait that needs another shape of deadline, such as on a child's exit or a socket's read, is written beside `event_within` in the same module, and the ~~`wait-deadlines`~~ `ban-suppressions` check counts it.
 
 ### D3. A doctest illustrates; a test that nextest runs holds the behaviour
 
@@ -82,3 +83,48 @@ tests too.
 **Cost:** a machine with no user service manager runs no tests here (`systemd-run --user`), as one with no PID namespace already runs no mutation; a test that needs more than the bound fails until the bound is raised, in a commit of its own that says why.
 
 **Reverses if:** cargo or nextest bounds a test's memory itself: the bound moves to its configuration, and the runner goes.
+
+### D5. A test signals only what it holds
+
+A test, a fixture or a test helper sends a signal only to a process it holds: its own
+un-reaped `Child`, through `Child::kill`, which sends nothing once the child has been
+waited on, and before that names a process whose number nothing else can take, as a
+child not yet waited on holds it even after it ends (std 1.99.1,
+`library/std/src/sys/process/unix/unix.rs:993-1010`); or a process inside the test's own
+cgroup, through the one helper `signal_in` in
+`crates/my-project/tests/support/signal.rs`, which opens a pidfd on the process,
+refuses it unless its cgroup is the test's own or one under it, and signals through
+that pidfd. A process is never named by ancestry (a parent), a pid file, or a scan
+by name, argument or folder, and `cgroup.kill` is never written. Every way to name a
+parent or to signal by number is banned in each `clippy.toml`; the `signal-holds`
+check shows each refused in `lints/signals/`, and nothing refused through
+`signal_in`. The `signal-targets` check refuses what clippy cannot see: kill, pkill,
+killall and fuser started from Rust, a unit stopped by its name, a parent handed to
+`signal_in`, and a kill in a shell file of anything but what that file holds from
+`$!` or a coproc. `.cargo/contain-proof` signals its test's group by number only
+while a member of the group blocks on a pipe the proof holds open, so the number
+names that group throughout. The `ban-suppressions` check holds `signal_in` as the
+one place the signal ban is expected.
+
+What a test's signal can reach is the second layer: today the PID namespace of
+`.cargo/contain-test`, where no process outside the test has a number the test can
+name.
+
+**Evidence:** on 2026-11-06 at 11:23:26, in another repository's mutation run, a test
+sent SIGKILL to its command's parent, a number it read from `/proc`. Under the mutant,
+the process that held the command had already ended, so the command had been
+reparented to the user's service manager, and every user service of the session
+ended. Its runner gave each test a unit of its own but no PID namespace, so nothing
+stopped the signal there.
+
+**Cost:** a test that must end a process it did not start as a `Child` starts it
+inside its own cgroup; a test that drives units of its own signals them through the
+`Child` that started them.
+
+**Limit:** the PID namespace and the scan do not cover D-Bus: a test that reaches the
+user bus can still stop a unit by its name, which only the `signal-targets` check
+sees, and only on one line.
+
+**Reverses if:** the runner confines a test's signals by the kernel (Landlock's signal
+scope) with the PID namespace gone: the second layer moves there, and the
+`containment` check holds it.

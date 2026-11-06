@@ -63,4 +63,22 @@ disallowed-methods = [
   { path = "tokio::time::timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)", allow-invalid = true },
   { path = "tokio::time::timeout_at", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)", allow-invalid = true },
   { path = "tokio::time::interval", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come", allow-invalid = true },
+  # Signals (D5): a test, fixture or test helper signals only a process it holds,
+  # never one named by ancestry, a pid file or a scan. A test that signalled its
+  # command's parent, under a mutant that changed who that parent was, ended every
+  # user service of the session. libc, nix and rustix may not be in a crate's
+  # graph, so their paths are allow-invalid: they cost nothing until the crate is
+  # there, which is exactly when they must fire.
+  { path = "std::os::unix::process::parent_id", reason = "a test does not name its parent (D5): a parent is ancestry, which changes when a process ends early, and a signal sent to it can reach the session; signal what you hold" },
+  { path = "libc::getppid", reason = "a test does not name its parent (D5): a parent is ancestry, which changes when a process ends early, and a signal sent to it can reach the session; signal what you hold", allow-invalid = true },
+  { path = "nix::unistd::getppid", reason = "a test does not name its parent (D5): a parent is ancestry, which changes when a process ends early, and a signal sent to it can reach the session; signal what you hold", allow-invalid = true },
+  { path = "rustix::process::getppid", reason = "a test does not name its parent (D5): a parent is ancestry, which changes when a process ends early, and a signal sent to it can reach the session; signal what you hold", allow-invalid = true },
+  { path = "libc::kill", reason = "a test signals only what it holds (D5): its own Child, through Child::kill, or a process in its own cgroup, through signal_in in crates/my-project/tests/support/signal.rs; never a pid from ancestry, a file or a scan", allow-invalid = true },
+  { path = "libc::killpg", reason = "a test signals only what it holds (D5): its own Child, through Child::kill, or a process in its own cgroup, through signal_in in crates/my-project/tests/support/signal.rs; never a pid from ancestry, a file or a scan", allow-invalid = true },
+  { path = "nix::sys::signal::kill", reason = "a test signals only what it holds (D5): its own Child, through Child::kill, or a process in its own cgroup, through signal_in in crates/my-project/tests/support/signal.rs; never a pid from ancestry, a file or a scan", allow-invalid = true },
+  { path = "nix::sys::signal::killpg", reason = "a test signals only what it holds (D5): its own Child, through Child::kill, or a process in its own cgroup, through signal_in in crates/my-project/tests/support/signal.rs; never a pid from ancestry, a file or a scan", allow-invalid = true },
+  { path = "rustix::process::kill_process", reason = "a test signals only what it holds (D5): its own Child, through Child::kill, or a process in its own cgroup, through signal_in in crates/my-project/tests/support/signal.rs; never a pid from ancestry, a file or a scan", allow-invalid = true },
+  { path = "rustix::process::kill_process_group", reason = "a test signals only what it holds (D5): its own Child, through Child::kill, or a process in its own cgroup, through signal_in in crates/my-project/tests/support/signal.rs; never a pid from ancestry, a file or a scan", allow-invalid = true },
+  { path = "rustix::process::kill_current_process_group", reason = "a test signals only what it holds (D5): its own Child, through Child::kill, or a process in its own cgroup, through signal_in in crates/my-project/tests/support/signal.rs; never a pid from ancestry, a file or a scan", allow-invalid = true },
+  { path = "rustix::process::pidfd_send_signal", reason = "only signal_in in crates/my-project/tests/support/signal.rs signals through a pidfd, once it has confirmed the process is in the test's own cgroup (D5)", allow-invalid = true },
 ]

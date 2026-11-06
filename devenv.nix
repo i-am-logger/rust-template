@@ -162,6 +162,9 @@ in
         # Each plant is a fault in the form its lint catches; formatting one can
         # write the fault out (`pub(in crate)` becomes `pub(crate)`).
         "lints/plants/**"
+        # The scan's plants are fragments in the form .cargo/signal-targets catches,
+        # read as a diff, not run or built.
+        "lints/signals/scan/**"
       ];
 
       programs = {

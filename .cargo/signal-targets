@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# usage: signal-targets <base>
+#
+# Refuses each line added since <base> that aims a signal at what the run does not
+# hold (D5), after it has seen every planted case in lints/signals/scan/ refused for
+# its reason and the twin held.sh pass. This file is the scan, so it is not scanned.
+set -euo pipefail
+
+targets() {
+  awk '
+    function held(file, var,   line, set, name) {
+      set = "(^|[^A-Za-z0-9_])" var "=(\\$!|\\$\\{?[A-Za-z_][A-Za-z0-9_]*_PID\\}?)([^A-Za-z0-9_]|$)"
+      if ((file, var) in assigned) return 1
+      if (var ~ /_PID$/) {
+        name = var; sub(/_PID$/, "", name)
+        if ((file, name) in coprocs) return 1
+        set = set "|(^|[ \\t;&|])coproc[ \\t]+" name "([ \\t{]|$)"
+      }
+      while ((getline line < file) > 0) if (line ~ set) { close(file); return 1 }
+      close(file)
+      return 0
+    }
+    /^\+\+\+ / { file = substr($0, 7); next }
+    !/^\+/ { next }
+    {
+      line = substr($0, 2)
+      if (file ~ /^lints\/signals\// || file == ".cargo/signal-targets") next
+      if (match(line, /(^|[^A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*=(\$!|\$\{?[A-Za-z_][A-Za-z0-9_]*_PID\}?)/)) {
+        name = substr(line, RSTART, RLENGTH); sub(/^[^A-Za-z_]/, "", name); sub(/=.*/, "", name)
+        assigned[file, name] = 1
+      }
+      if (match(line, /(^|[ \t;&|])coproc[ \t]+[A-Za-z_][A-Za-z0-9_]*/)) {
+        name = substr(line, RSTART, RLENGTH); sub(/.*coproc[ \t]+/, "", name)
+        coprocs[file, name] = 1
+      }
+      rs = file ~ /\.rs$/
+      shell = file ~ /^\.cargo\/[^\/.]+$/ || file ~ /\.sh$/ || file ~ /^scripts\// || file == "releasable.toml" || file == "devenv.nix"
+      if (!rs && !shell) next
+      if (rs && line ~ /^[ \t]*\/\//) next
+      if (shell && line ~ /^[ \t]*#/) next
+      if (line ~ /cgroup\.kill/) { print file ": cgroup.kill: " line; next }
+      if (rs) {
+        if (line ~ /Command::new\("(kill|pkill|killall|fuser)"\)/) print file ": a process named by number or by name: " line
+        else if (line ~ /Command::new\("(systemctl|busctl)"\)/ && line ~ /"(kill|stop|exit)"/) print file ": a unit stopped by its name: " line
+        else if (line ~ /signal_in\([^)]*(ppid|parent)/) print file ": a parent signalled: " line
+        next
+      }
+      if (line ~ /(^|[^A-Za-z0-9_-])(pkill|killall|fuser)([^A-Za-z0-9_-]|$)/) { print file ": processes named by name: " line; next }
+      if (match(line, /(^|[;&|({ \t])kill[ \t]+/)) {
+        rest = substr(line, RSTART + RLENGTH)
+        sub(/[ \t]*[0-9]*[<>].*$/, "", rest); sub(/[ \t]*[;&|)].*$/, "", rest)
+        n = split(rest, word, /[ \t]+/); target = word[n]; gsub(/"/, "", target)
+        if (target ~ /^%[0-9]+$/) next
+        var = target; sub(/^-/, "", var); sub(/^\$\{?/, "", var); sub(/\}$/, "", var)
+        if (target ~ /^-?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$/ && held(file, var)) next
+        print file ": a kill of what the script does not hold: " line
+      }
+    }'
+}
+plant() { awk -v as="$2" 'FNR == 1 { print "+++ b/" as } { print "+" $0 }' "$1"; }
+for case in "pkill.rs crates/x/tests/t.rs number or by name" "parent.rs crates/x/tests/t.rs parent signalled" \
+  "systemctl.rs crates/x/tests/t.rs stopped by its name" "pidfile.sh .cargo/planted does not hold" \
+  "pkill.sh .cargo/planted named by name" "cgroup.sh .cargo/planted cgroup.kill"; do
+  read -r file as reason <<< "$case"
+  found=$(plant "lints/signals/scan/$file" "$as" | targets) || exit 1
+  [ "$(wc -l <<< "$found")" = 1 ] && grep -qF "$reason" <<< "$found" || { echo "lints/signals/scan/$file was not refused once for its reason ($reason): $found" >&2; exit 1; }
+done
+found=$(plant lints/signals/scan/held.sh .cargo/planted | targets) || exit 1
+[ -z "$found" ] || { echo "the twin held.sh was refused: $found" >&2; exit 1; }
+base=$1
+found=$({
+  git diff -U0 --no-color --no-renames "$base" -- .
+  git ls-files -z --others --exclude-standard | xargs -0 -r awk 'FNR == 1 { print "+++ b/" FILENAME } { print "+" $0 }'
+} | targets) || exit 1
+[ -z "$found" ] || { printf 'a signal aimed at what the run does not hold (D5):\n%s\n' "$found" >&2; exit 1; }
+echo "every planted target refused for its reason, the twin passed, and no added line aims a signal at what the run does not hold"
