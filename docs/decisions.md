@@ -115,7 +115,12 @@ commit, a check that each such command removes it and a test of its spawner show
 a grandchild does not inherit it. The request comes first, then the parent read
 and compared with the given pid; later reads (one on each signal) compare with it
 too, and a read parent goes to nothing but `==` or `!=`: never a signal,
-`pidfd_open` or anything else. A project whose program makes that request holds the
+`pidfd_open` or anything else. A program run with no spawner is given no parent and
+reads none; a parent that ends before the request then goes unnoticed (a limit), and
+its first signal is an ordinary stop, which its help says. Every program that spawns
+another under this rule passes `--parent`, held by a test of that spawner's own
+command line, since a supervised run is the case the rule exists for: a supervisor
+that ends takes its child with it. A project whose program makes that request holds the
 read in one function, listed by name in the
 `ban-suppressions` check; `lints/signals/deathsig.rs` shows the read allowed there,
 and a parent read so and then signalled refused all the same. Every way to name a
