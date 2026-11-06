@@ -160,19 +160,23 @@ echo "every lint the table names fires on its plant, or is listed as denied with
 # else; its twin, event.rs, waits for the same reply on a channel whose sender
 # closed, is clean, and fails at once; and deadline.rs waits with a deadline through
 # event_within, the one helper that may, is clean, and ends at once on its closed
-# sender. The check is seen failing on a copy of clippy.toml with one ban taken out.
-# The tokio bans name a crate not in the graph, so nothing here can show them firing.
+# sender. The check is seen failing on a copy of clippy.toml with one ban taken out,
+# and, with the helper's expects taken out, refused at exactly the lines they stood
+# over, one call each. The tokio bans name a crate not in the graph, so nothing here
+# can show them firing. `helper` names the wait helper (a project sets it, and
+# `paths`, to its own); the plants reach it as `support/wait.rs`.
 [[watch.check]]
 name = "event-waits"
 on = "inputs"
 paths = ["clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "crates/my-project/tests/support/wait.rs", "lints/waits/"]
 command = '''
+helper=crates/my-project/tests/support/wait.rs
 c=$(mktemp -d) || exit 1
 trap 'rm -rf "$c"' EXIT
 mkdir -p "$c/waits/src" "$c/waits/tests" || exit 1
 printf '[package]\nname = "waits"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n' > "$c/waits/Cargo.toml"
 : > "$c/waits/src/lib.rs"
-mkdir -p "$c/waits/tests/support" && cp lints/waits/timer.rs lints/waits/event.rs lints/waits/deadline.rs "$c/waits/tests/" && cp crates/my-project/tests/support/wait.rs "$c/waits/tests/support/" || exit 1
+mkdir -p "$c/waits/tests/support" && cp lints/waits/timer.rs lints/waits/event.rs lints/waits/deadline.rs "$c/waits/tests/" && cp "$helper" "$c/waits/tests/support/wait.rs" || exit 1
 banned=$(grep -n '// banned$' lints/waits/timer.rs | cut -d: -f1 | sed 's#^#tests/timer.rs:#')
 [ -n "$banned" ] || { echo "lints/waits/timer.rs marks no line banned" >&2; exit 1; }
 refused() {
@@ -192,10 +196,17 @@ cp clippy.toml "$c/waits/clippy.toml" || exit 1
 if (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test event) > "$c/twin" 2>&1; then echo "the twin passed: its reply cannot come" >&2; exit 1; fi
 grep -q 'the_reply_arrives' "$c/twin" || { echo "the twin did not fail on its test:" >&2; cat "$c/twin" >&2; exit 1; }
 (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test deadline) > "$c/deadline" 2>&1 || { echo "the wait through event_within did not end at once on its closed sender:" >&2; cat "$c/deadline" >&2; exit 1; }
-awk '/^ *#\[expect\($/ { held = 1 } held { if (/^ *\)\]$/) held = 0; next } { print }' crates/my-project/tests/support/wait.rs > "$c/waits/tests/support/wait.rs" || exit 1
+# The helper with each expect of the lint taken out, one line or several, and in
+# "$c/after" the line of the stripped copy each one stood over.
+awk -v after="$c/after" '
+  function out(line) { n++; print line; if (mark) { print n > after; mark = 0 } }
+  !held && /^ *#\[expect\(/ { block = $0; held = !/\)\]$/; if (!held) { if (block ~ /clippy::disallowed_methods/) mark = 1; else out(block) } next }
+  held { block = block "\n" $0; if (/^ *\)\]$/) { held = 0; if (block ~ /clippy::disallowed_methods/) mark = 1; else { k = split(block, part, "\n"); for (i = 1; i <= k; i++) out(part[i]) } } next }
+  { out($0) }' "$helper" > "$c/waits/tests/support/wait.rs" || exit 1
+[ -s "$c/after" ] || { echo "$helper expects clippy::disallowed_methods nowhere" >&2; exit 1; }
 refused clippy.toml > /dev/null || exit 1
-bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | select(any(.spans[]; .is_primary and .file_name == "tests/support/wait.rs")) | .message' "$c/out.json")
-[ "$(wc -l <<< "$bare")" = 1 ] && grep -q 'std::sync::mpsc::Receiver::recv_timeout' <<< "$bare" || { echo "event_within's expect covers more than its one wait with a deadline:" >&2; printf '%s\n' "$bare" >&2; exit 1; }
+bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | .spans[] | select(.is_primary and .file_name == "tests/support/wait.rs") | .line_start' "$c/out.json" | sort -n)
+[ "$bare" = "$(sort -n "$c/after")" ] || { echo "the wait helper's expects cover more, or less, than the one call each stands over (< under an expect, > refused):" >&2; diff <(sort -n "$c/after") <(printf '%s\n' "$bare") >&2; exit 1; }
 echo "$(wc -l <<< "$banned") timed waits and polls refused under each clippy.toml, none through event_within; the twin failed, as its test run says: $(grep -o 'finished in [0-9.]*s' "$c/twin")"
 '''
 
