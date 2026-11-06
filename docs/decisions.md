@@ -120,7 +120,10 @@ reads none; a parent that ends before the request then goes unnoticed (a limit),
 its first signal is an ordinary stop, which its help says. Every program that spawns
 another under this rule passes `--parent`, held by a test of that spawner's own
 command line, since a supervised run is the case the rule exists for: a supervisor
-that ends takes its child with it. A project whose program makes that request holds the
+that ends takes its child with it. A child that runs inside a unit which ends when
+its spawner ends is given no `--parent`: the unit ends it, setsid escapes included,
+which a parent-death signal does not reach, and the spawner's test shows it by ending
+the spawner and seeing the child gone. A project whose program makes that request holds the
 read in one function, listed by name in the
 `ban-suppressions` check; `lints/signals/deathsig.rs` shows the read allowed there,
 and a parent read so and then signalled refused all the same. Every way to name a
