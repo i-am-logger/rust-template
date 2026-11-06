@@ -139,3 +139,12 @@ title = "PR_SET_PDEATHSIG(2const), Linux man-pages 6.19 (2026-02-08)"
 url = "https://man7.org/linux/man-pages/man2/PR_SET_PDEATHSIG.2const.html"
 status = "external"
 sha256 = "5e72367effe41fab8ca6a0969ed39c201c98a7495c9cbc94b574b4949144fc82"
+
+# D5's second layer, what a test's signal can reach, read 2026-11-06.
+
+[sources.linux-landlock]
+about = "meaning"
+title = "Landlock(7), Linux man-pages 6.19 (2026-07-18)"
+url = "https://man7.org/linux/man-pages/man7/landlock.7.html"
+status = "external"
+sha256 = "15335f85cdf9041e89073a664483b9463cbc24aa5a5334a3907212e9cb3df557"

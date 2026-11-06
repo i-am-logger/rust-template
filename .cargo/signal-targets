@@ -54,11 +54,9 @@ targets() {
     function forks(s) { return s ~ /[(`]/ || s ~ /(^|[^<>&])&([^&>]|$)/ }
     # Rust: a shell kill inside a string. It passes only as `kill [-SIG] $$` in a
     # one-line string, read whole between its quotes, that does not fork (above) and
-    # holds no escape but \n and \t, so $$ is the script itself; or on a line that
-    # starts the unshare wrapper. A script on several lines (a raw string) is not
-    # seen whole here, so every kill in one is refused.
+    # holds no escape but \n and \t, so $$ is the script itself. A script on several
+    # lines (a raw string) is not seen whole here, so every kill in one is refused.
     function rust_kills(file, line,   text, at, start, shell, before, open, body, rest, shut, literal) {
-      if (line ~ /unshare --user --map-current-user --pid --fork --kill-child --mount-proc/) return
       text = line; at = 0
       while (match(text, /(^[ \t]*|["\047`;&|(][ \t]*)(kill|pkill|killall|fuser)[ \t]+/)) {
         start = at + RSTART; at += RSTART + RLENGTH - 1; text = substr(text, RSTART + RLENGTH)

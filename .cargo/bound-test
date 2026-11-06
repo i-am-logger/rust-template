@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # usage: bound-test <test binary> [argument]...
 #
-# Runs one test binary in a cgroup of its own, bounded by budgets.toml's [tests]
-# memory-max, with no swap (D4): a test that allocates without end is killed by the
-# kernel at that bound, and nextest reports it as failed by SIGKILL, where its
-# timer would have held it for the whole period. systemd-run runs the test itself,
-# so it stays its group's leader for nextest's kill, and --slice-inherit keeps it in
-# the slice of the run that started it. Its arguments are passed as they are:
-# systemd-run expands none of their `$`. --collect unloads the scope when it ends,
-# killed or not, so a test killed at its bound leaves no failed unit in the service
-# manager. .cargo/contain-test runs it inside a PID namespace, which ends what the
-# test started when the test ends.
+# Runs one test binary as a run of its own (`releasable run`): a systemd unit in a
+# slice of its own, bounded by budgets.toml's [tests] memory-max, with no swap (D4),
+# and unloaded when it ends, however it ends. Inside a run, such as a check of the
+# watch, the slice is that run's, held to its bound too. A test that allocates
+# without end is killed by the kernel at its bound; releasable names the bound and
+# ends by the same signal, so nextest reports the test failed by SIGKILL, where its
+# timer would have held it for the whole period. When the test ends, or this
+# process is ended, the slice ends whole, and with it everything the test started,
+# a program in a session of its own included. The test signals only what it started
+# (D5): a kill it aims at any other process is refused (Landlock's signal scope).
 set -euo pipefail
 
 budgets=$(cd "$(dirname "$0")/.." && pwd -P)/budgets.toml
@@ -19,5 +19,4 @@ bound=$(sed -n '/^\[tests\]$/,/^\[/s/^memory-max = "\([0-9][0-9]*[KMGT]\{0,1\}\)
   echo "bound-test: $budgets declares no [tests] memory-max, a size such as \"1G\"" >&2
   exit 1
 }
-exec systemd-run --user --scope --quiet --collect --slice-inherit --expand-environment=no --unit="bound-test-$$-$(date +%s%N)" \
-  -p MemoryMax="$bound" -p MemorySwapMax=0 -- "$@"
+exec releasable run --memory-max "$bound" --label "test ${1##*/}" -- "$@"

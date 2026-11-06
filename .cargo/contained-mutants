@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# cargo-mutants with every test in a PID namespace (.cargo/contain-test) and
+# cargo-mutants with every test as a run of its own (.cargo/contain-test) and
 # nextest's mutants profile (.config/nextest.toml): a mutant that loops forever
-# fails its test, and nothing it started outlives the run. A machine that gives
-# no namespace fails here and says so: without it a run can leak what it was
-# started to test. The run's timeout is three periods, so nextest's kill ends
-# inside it. Every test first runs unmutated and contained, as it will under a
-# mutant, so a test that cannot pass that way is red here rather than counting as
-# catching every mutant. Arguments go to cargo mutants.
+# fails its test, and nothing it started outlives the run. A machine that cannot
+# give a test that run fails here and says so (.cargo/contain-proof): without it a
+# run can leak what it was started to test. The run's timeout is three periods,
+# so nextest's kill ends inside it. Every test first runs unmutated and contained,
+# as it will under a mutant, so a test that cannot pass that way is red here
+# rather than counting as catching every mutant. Arguments go to cargo mutants.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)

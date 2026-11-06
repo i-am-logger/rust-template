@@ -68,22 +68,24 @@ would catch is missed, and the commit is red; limit: the lines a commit changes.
 
 ### D4. Every test has a memory bound, and a runaway ends at it
 
-Each test binary runs in a cgroup of its own whose `MemoryMax` is `budgets.toml`'s
-`[tests] memory-max`, with no swap, and in a PID namespace of its own
-(`.cargo/contain-test`, `.cargo/bound-test`): in the unit, properties and doctests
-checks and in a mutation run. A test that allocates without end is killed by SIGKILL at
-the bound, and nextest reports it failed, so a mutant it ran under counts as caught. The
-bound is a value the project declares, from its largest per-test peak and a margin
-(`MEASUREMENTS.md`); a tool that starts this project's tests reads it there. Each test's
-cgroup sits in the slice of the run that started it, so the run's own bound holds its
-tests too. Every unit a test or a check starts is unloaded when it ends, however it
+Each test binary runs as a run of its own (`releasable run`, through
+`.cargo/contain-test` and `.cargo/bound-test`): a systemd unit in a slice of its own
+whose `MemoryMax` is `budgets.toml`'s `[tests] memory-max`, with no swap, in the unit,
+properties and doctests checks and in a mutation run. A test that allocates without end
+is killed by SIGKILL at the bound, and nextest reports it failed, so a mutant it ran
+under counts as caught. When the runner ends, however it ends (nextest's SIGKILL to its
+group included), everything the test started ends with it, a program in a session of
+its own included. The bound is a value the project declares, from its largest per-test
+peak and a margin (`MEASUREMENTS.md`); a tool that starts this project's tests reads it
+there. Each test's slice sits in the slice of the run that started it, so the run's own
+bound holds its tests too. Every unit a test or a check starts is unloaded when it ends, however it
 ends (`systemd-run --collect`, held by the `units-collected` check): a unit killed at
 its bound would otherwise stay loaded as failed, and the service manager would report
 itself degraded until someone reset it.
 
 **Evidence:** on 2026-11-05 at 23:01 a mutant of a list's ordering that pushed without end ran in 32 tests at once, each bounded only by its timer, which ended them at 341 to 351 s. With no memory bound on them, and shielded from the kernel's out-of-memory killer by the machine's configuration, they and the machine's other work filled RAM and swap, and systemd-oomd ended the desktop session. Here the planted test that allocates without end is killed in 0.171 s at a `1G` bound, where nextest's mutants timer would have ended it at 30 s.
 
-**Cost:** a machine with no user service manager runs no tests here (`systemd-run --user`), as one with no PID namespace already runs no mutation; a test that needs more than the bound fails until the bound is raised, in a commit of its own that says why.
+**Cost:** a machine with no user service manager, or with a kernel before Linux 6.12 (Landlock's signal scope, D5), runs no tests here; a test that needs more than the bound fails until the bound is raised, in a commit of its own that says why.
 
 **Reverses if:** cargo or nextest bounds a test's memory itself: the bound moves to its configuration, and the runner goes.
 
@@ -146,9 +148,18 @@ names that group throughout. The `ban-suppressions` check holds the helper's `se
 the one signal through a pidfd, and `signal_child`'s one read of a child's status as
 the only places the ban is expected, each by name.
 
-What a test's signal can reach is the second layer: today the PID namespace of
+What a test's signal can reach is the second layer: ~~today the PID namespace of
 `.cargo/contain-test`, where no process outside the test has a number the test can
-name.
+name~~ replaced by Landlock's signal scope. Each test runs as a run of its own
+(`releasable run`, through `.cargo/bound-test`), whose command is confined before it
+starts so that a signal "can only reach out to processes within the same Landlock
+domain or in a nested Landlock domain" [[source: linux-landlock §IPC scoping]]: a kill
+the test aims at a process outside its run, by a number reused or misread, fails with
+`EPERM` and the process lives, while what the test started, a unit it starts with
+`systemd-run --scope` included, it can still signal. The `containment` check holds it:
+a test under the runner sends SIGTERM to the process that started its runner
+(`lints/signals/outside.sh`), the kill must fail and that process must live, and a
+runner with no scope is refused for it.
 
 **Evidence:** on 2026-11-06 at 11:23:26, in another repository's mutation run, a test
 sent SIGKILL to its command's parent, a number it read from `/proc`. Under the mutant,
@@ -161,12 +172,18 @@ reaped, while `kill %1` on the same ended job made no kill() call.
 
 **Cost:** a test that must end a process it did not start as a `Child` starts it
 inside its own cgroup; a test that drives units of its own signals them through the
-`Child` that started them.
+`Child` that started them. The confinement sets no_new_privs, so a setuid or
+file-capability program a test runs gains no privilege (releasable v1.56.13-beta,
+its `confine_signals`).
 
-**Limit:** the PID namespace and the scan do not cover D-Bus: a test that reaches the
-user bus can still stop a unit by its name, which only the `signal-targets` check
-sees, and only on one line.
+**Limit:** ~~the PID namespace and the scan~~ the signal scope and the scan do not
+cover D-Bus: a test that reaches the user bus can still stop a unit by its name, which
+only the `signal-targets` check sees, and only on one line. Nor does the scope cover
+a process inside the test's own run: a test can signal what it started, held or not,
+which the first layer alone governs.
 
-**Reverses if:** the runner confines a test's signals by the kernel (Landlock's signal
-scope) with the PID namespace gone: the second layer moves there, and the
-`containment` check holds it.
+**Reverses if:** ~~the runner confines a test's signals by the kernel (Landlock's
+signal scope) with the PID namespace gone: the second layer moves there, and the
+`containment` check holds it.~~ Taken (Landlock, in the runner). A test signals a
+process outside its run under the runner, through the bus or otherwise, and the
+`containment` check does not go red: the second layer moves to what stops it.

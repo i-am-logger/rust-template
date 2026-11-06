@@ -26,8 +26,8 @@
 
 ## Start here
 
-This needs x86_64 Linux: the tools build only there, and the checks need systemd
-and `unshare`. A Mac cannot enter the dev shell.
+This needs x86_64 Linux: the tools build only there, and the checks need systemd,
+`unshare` and Linux 6.12 or later. A Mac cannot enter the dev shell.
 
 To make a project of your own, in a copy of this tree with no history:
 

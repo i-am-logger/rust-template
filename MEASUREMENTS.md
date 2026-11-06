@@ -41,7 +41,7 @@ left 10 s after it ended, and that CPU over the next 10 s. Host: AMD Ryzen 9
 |---|---|---|
 | none | 1 process left, on 1 core | 1 process left, on 1 core |
 | a shell that stays the group's leader, then `unshare` | 5 processes left, on 2 cores | 5 processes left, on 2 cores |
-| `exec unshare` (`.cargo/contain-test`) | 0 left | 0 left |
+| `exec unshare` (`.cargo/contain-test` until each test ran as a run of its own, D4) | 0 left | 0 left |
 
 The second row is worse than none, so the `exec` is load-bearing. What the
 first row leaves is a started program, not a test binary; which of the two
@@ -321,15 +321,27 @@ on 2026-11-06.
 
 | Runner | The child | Rounds | Lowest | Highest |
 |---|---|---|---|---|
-| `.cargo/contain-test` (a PID namespace in a bounded scope) | in the test's process group | 20 | -135 | 88 |
-| `.cargo/contain-test` | in a session of its own (`setsid`) | 20 | -66 | 242 |
-| `.cargo/bound-test` alone (a bounded scope) | in the test's process group | 3 | -78 | -15 |
-| `.cargo/bound-test` alone | in a session of its own | 3 | 19,008,281 | 19,011,420 |
+| a PID namespace in a bounded scope | in the test's process group | 20 | -135 | 88 |
+| a PID namespace in a bounded scope | in a session of its own (`setsid`) | 20 | -66 | 242 |
+| a bounded scope alone | in the test's process group | 3 | -78 | -15 |
+| a bounded scope alone | in a session of its own | 3 | 19,008,281 | 19,011,420 |
+| `.cargo/contain-test`, a run of its own (`releasable run`, v1.56.13-beta) | in the test's process group | 20 | -12 | 123 |
+| `.cargo/contain-test`, a run of its own | in a session of its own | 20 | -35 | 138 |
+| none (a pass-through runner) | in the test's process group | 3 | -3 | 64 |
+| none | in a session of its own | 3 | 19,003,030 | 19,003,363 |
 
 Negative figures show the readers' own order, about 0.1 ms, so these are the limit of
 this method. In the PID namespace the child is gone within 0.25 ms of the test, however
 it left the test's group. In a scope alone, a child that left the group lives on until
-its own end: the scope holds the memory bound but not the test's life.
+its own end: the scope holds the memory bound but not the test's life. As a run of its own
+(`releasable run`), the child is gone within 0.14 ms of the test in either shape, as in the
+PID namespace; the runner with none shows the method still sees a child that lives on.
+
+The cost of a pass, `cargo nextest run --workspace`, 38 tests, interleaved after one
+warm pass of each, 4 rounds: 795–1,520 ms in a PID namespace in a bounded scope,
+1,058–1,802 ms as a run of its own, and 1,095–2,907 ms for the same runner again
+(A/A). The ranges overlap and the A/A arm alone spans 1.8 s on a machine other work
+shared, so the two runners are not told apart here.
 
 ### Instructions on a fixed input
 

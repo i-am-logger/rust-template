@@ -689,11 +689,14 @@ fi
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in-diff target/mutants.diff
 '''
 
-# What a mutation run relies on (.cargo/contain-proof) holds, and the proof is
-# seen failing for each reason: an unshare that is refused, a runner with no PID
-# namespace, a runner that leaves its shell as the group's leader, and a nextest
-# profile whose kill does not go straight to SIGKILL, and a TMPDIR inside the
-# workspace, where a test's cargo project is refused.
+# What a test run relies on (.cargo/contain-proof) holds, and the proof is seen
+# failing for each reason, on a runner whose run is planted wrong: a unit left
+# loaded when it ends, no signal scope (a test signals the process that started its
+# runner), a child that runs outside the run and outlives its test, a run in a
+# session of its own that nextest's kills do not reach, and no memory bound; and on
+# a nextest profile whose kill does not go straight to SIGKILL, and a TMPDIR inside
+# the workspace, where a test's cargo project is refused. It runs inside a run, as
+# the watch's checks do.
 # A catch by timeout is run once more (.cargo/recheck-timeouts), seen failing both ways
 # on logs written here. The flags of
 # .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
@@ -702,13 +705,12 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".cargo/bound-test", ".cargo/contain-test", ".cargo/contain-proof", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml", "budgets.toml", "lints/memory/"]
+paths = [".cargo/bound-test", ".cargo/contain-test", ".cargo/contain-proof", "lints/signals/outside.sh", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml", "budgets.toml", "lints/memory/"]
 command = '''
 mkdir -p target
 c=$(mktemp -d target/contain-controls.XXXXXX) || exit 1
 trap 'rm -rf "$c"' EXIT
-mkdir "$c/bin" "$c/.cargo"
-cp .cargo/bound-test "$c/.cargo/" && cp budgets.toml "$c/" || exit 1
+mkdir "$c/bin"
 .cargo/contain-proof .cargo/contain-test .config/nextest.toml > /dev/null || exit 1
 refused() {
   if .cargo/contain-proof "$2" "$3" > /dev/null 2> "$c/err"; then
@@ -721,28 +723,30 @@ refused() {
     return 1
   }
 }
-sed 's/ --pid --fork --kill-child --mount-proc//' .cargo/contain-test > "$c/.cargo/no-pid"
-sed 's/^exec \("$(dirname "$0")\/bound-test" unshare\)/\1/' .cargo/contain-test > "$c/.cargo/no-exec"
 sed 's/grace-period = "0s"/grace-period = "10s"/' .config/nextest.toml > "$c/grace.toml"
-! cmp -s .cargo/contain-test "$c/.cargo/no-pid" || { echo "no-pid: nothing planted" >&2; exit 1; }
-! cmp -s .cargo/contain-test "$c/.cargo/no-exec" || { echo "no-exec: nothing planted" >&2; exit 1; }
 ! cmp -s .config/nextest.toml "$c/grace.toml" || { echo "grace: nothing planted" >&2; exit 1; }
-chmod +x "$c/.cargo/no-pid" "$c/.cargo/no-exec"
-mkdir -p "$c/unbound/.cargo" && cp budgets.toml "$c/unbound/" && cp .cargo/contain-test "$c/unbound/.cargo/" || exit 1
-sed 's/^  -p MemoryMax="\$bound" -p MemorySwapMax=0 -- "\$@"$/  -- "$@"/' .cargo/bound-test > "$c/unbound/.cargo/bound-test"
-! cmp -s .cargo/bound-test "$c/unbound/.cargo/bound-test" || { echo "no-bound: nothing planted" >&2; exit 1; }
-chmod +x "$c/unbound/.cargo/bound-test"
-mkdir -p "$c/leak/.cargo" && cp budgets.toml "$c/leak/" && cp .cargo/contain-test "$c/leak/.cargo/" || exit 1
-sed 's/ --scope --quiet --collect / --scope --quiet /' .cargo/bound-test > "$c/leak/.cargo/bound-test"
-! cmp -s .cargo/bound-test "$c/leak/.cargo/bound-test" || { echo "no-collect: nothing planted" >&2; exit 1; }
-chmod +x "$c/leak/.cargo/bound-test"
-printf '#!/bin/sh\necho a planted refusal >&2\nexit 1\n' > "$c/bin/unshare"
-chmod +x "$c/bin/unshare"
-(PATH="$PWD/$c/bin:$PATH"; refused "refused unshare" .cargo/contain-test .config/nextest.toml "no PID namespace for a test: a planted refusal") || exit 1
-refused "no PID namespace" "$c/.cargo/no-pid" .config/nextest.toml "outlived its test" || exit 1
-refused "no exec" "$c/.cargo/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
-refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
+# A runner of each planted kind: .cargo/contain-test beside a bound-test whose
+# last line, the run it starts, is replaced.
+run='exec releasable run --memory-max "$bound" --label "test ${1##*/}" -- "$@"'
+planted() {
+  mkdir -p "$c/$1/.cargo" && cp budgets.toml "$c/$1/" && cp .cargo/contain-test "$c/$1/.cargo/" || return 1
+  while IFS= read -r line; do
+    if [ "$line" = "$run" ]; then printf '%s\n' "$2"; else printf '%s\n' "$line"; fi
+  done < .cargo/bound-test > "$c/$1/.cargo/bound-test" || return 1
+  ! cmp -s .cargo/bound-test "$c/$1/.cargo/bound-test" || { echo "$1: nothing planted" >&2; return 1; }
+  chmod +x "$c/$1/.cargo/bound-test"
+}
+scope='exec systemd-run --user --scope --quiet --collect --slice-inherit --expand-environment=no -p MemoryMax="$bound" -p MemorySwapMax=0'
+planted leak "${scope/ --collect/} -- \"\$@\"" &&
+  planted unscoped "$scope -- \"\$@\"" &&
+  planted escape "${run%\"\$@\"}systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\"" &&
+  planted detached "setsid bash -c '\"\$@\"' detached ${run#exec } <&0 & wait \"\$!\"" &&
+  planted unbound "${run/--memory-max \"\$bound\" /}" || { echo "a planted runner was not made" >&2; exit 1; }
 refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml "would leave its unit failed" || exit 1
+refused "no signal scope" "$c/unscoped/.cargo/contain-test" .config/nextest.toml "signalled the process that started its runner" || exit 1
+refused "a child outside the run" "$c/escape/.cargo/contain-test" .config/nextest.toml "outlived its test" || exit 1
+refused "a run out of nextest's reach" "$c/detached/.cargo/contain-test" .config/nextest.toml "left the test, or its child in a session of its own, running" || exit 1
+refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "not by SIGKILL at its memory bound" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 (TMPDIR="$PWD/$c"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
 # The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
@@ -819,7 +823,6 @@ grep -q 'constant evaluation is taking a long time' "$c/err" || { echo "a const 
 real=$(command -v cargo)
 printf '#!/bin/sh\nif [ "$1" = mutants ]; then printf "%%s|%%s\\n" "${CARGO_TARGET_DIR-none}" "${RUSTFLAGS-none}" > "%s/told"; exit 0; fi\nexec "%s" "$@"\n' "$PWD/$c" "$real" > "$c/bin/cargo"
 printf '#!/bin/sh\necho "        PASS [   0.010s] ( 1/1) a quick"\n' > "$c/bin/accountable"
-rm "$c/bin/unshare"
 chmod +x "$c/bin/cargo" "$c/bin/accountable"
 mkdir "$c/seed-bin"
 printf '#!/bin/sh\necho "proptest: The env-var PROPTEST_RNG_SEED=abc can'"'"'t be parsed as u64, using default of random."\n' > "$c/seed-bin/cargo"
@@ -842,9 +845,10 @@ case "$(told .cargo/contained-mutants -j2)" in
   "none|"*"$flags") ;;
   *) echo "-j2: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
 esac
-cp -r .cargo "$c/dotcargo"
-printf 'jobs = 2\n' >> "$c/dotcargo/mutants.toml"
-case "$(told "$c/dotcargo/contained-mutants")" in
+# A copy with what contain-proof reads beside its .cargo.
+mkdir -p "$c/jobs/lints/signals" && cp -r .cargo "$c/jobs/" && cp budgets.toml "$c/jobs/" && cp lints/signals/outside.sh "$c/jobs/lints/signals/" || exit 1
+printf 'jobs = 2\n' >> "$c/jobs/.cargo/mutants.toml"
+case "$(told "$c/jobs/.cargo/contained-mutants")" in
   "none|"*"$flags") ;;
   *) echo "jobs in mutants.toml: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
 esac

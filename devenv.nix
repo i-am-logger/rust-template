@@ -36,7 +36,8 @@ in
     pkgs.cargo-mutants
     pkgs.valgrind
     pkgs.cargo-llvm-cov
-    # unshare, for .cargo/contain-test.
+    # unshare, for crates/my-project/tests/signal.rs, and setsid, for
+    # .cargo/contain-proof.
     pkgs.util-linux
     # systemctl, for .cargo/contain-proof, which asks for a test's unit and bounds a
     # slice of its own. From the systemd that releasable's systemd-run and busctl come
