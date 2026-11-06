@@ -76,7 +76,10 @@ the bound, and nextest reports it failed, so a mutant it ran under counts as cau
 bound is a value the project declares, from its largest per-test peak and a margin
 (`MEASUREMENTS.md`); a tool that starts this project's tests reads it there. Each test's
 cgroup sits in the slice of the run that started it, so the run's own bound holds its
-tests too.
+tests too. Every unit a test or a check starts is unloaded when it ends, however it
+ends (`systemd-run --collect`, held by the `units-collected` check): a unit killed at
+its bound would otherwise stay loaded as failed, and the service manager would report
+itself degraded until someone reset it.
 
 **Evidence:** on 2026-11-05 at 23:01 a mutant of a list's ordering that pushed without end ran in 32 tests at once, each bounded only by its timer, which ended them at 341 to 351 s. With no memory bound on them, and shielded from the kernel's out-of-memory killer by the machine's configuration, they and the machine's other work filled RAM and swap, and systemd-oomd ended the desktop session. Here the planted test that allocates without end is killed in 0.171 s at a `1G` bound, where nextest's mutants timer would have ended it at 30 s.
 

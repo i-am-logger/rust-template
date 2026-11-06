@@ -341,6 +341,21 @@ tier = "on-commit"
 base = "passed"
 command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}"'
 
+# A unit a test or a check starts is unloaded when it ends, however it ends (D4): no
+# line added since the last commit that passed starts one with systemd-run, from a
+# shell file the repo runs or from Rust, without --collect on that line, or a unit
+# killed at its bound would stay loaded as failed and leave the service manager
+# degraded. Each plant in lints/units/ is refused and each twin passes first
+# (.cargo/units-collected, the scan, which is not scanned itself). Its cost follows
+# the change. A diff cannot see a --collect on another line of the same command, so
+# the flag goes on the line that names systemd-run.
+[[watch.check]]
+name = "units-collected"
+on = "tree"
+tier = "on-commit"
+base = "passed"
+command = '.cargo/units-collected "${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}"'
+
 [[watch.check]]
 name = "check"
 on = "workspace"
@@ -732,7 +747,7 @@ cp lints/memory/grows.rs "$c/grow/tests/" || exit 1
 grep -q '^slow-timeout = ' "$c/grow/.config/nextest.toml" || { echo ".config/nextest.toml has no [profile.mutants] slow-timeout" >&2; exit 1; }
 guard=containment_$$.slice
 systemctl --user set-property --runtime "$guard" MemoryMax=$((bytes * 2)) MemorySwapMax=0 || exit 1
-(cd "$c/grow" && CARGO_TARGET_DIR="$PWD/target" systemd-run --user --scope --quiet --slice="$guard" --expand-environment=no \
+(cd "$c/grow" && CARGO_TARGET_DIR="$PWD/target" systemd-run --user --scope --quiet --collect --slice="$guard" --expand-environment=no \
   "$OLDPWD/.cargo/contain-test" --all cargo nextest run --offline --profile mutants --no-fail-fast --cargo-quiet) > "$c/grow.log" 2>&1
 peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
 systemctl --user stop "$guard" 2> /dev/null || true

@@ -165,6 +165,8 @@ in
         # The scan's plants are fragments in the form .cargo/signal-targets catches,
         # read as a diff, not run or built.
         "lints/signals/scan/**"
+        # The same, for .cargo/units-collected.
+        "lints/units/**"
       ];
 
       programs = {

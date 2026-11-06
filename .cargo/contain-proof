@@ -86,7 +86,7 @@ guard=contain_proof_$$.slice
 systemctl --user set-property --runtime "$guard" MemoryMax=$((bytes * 2)) MemorySwapMax=0 ||
   refuse "no user service manager to bound a test's memory in"
 status=0
-systemd-run --user --scope --quiet --slice="$guard" --expand-environment=no \
+systemd-run --user --scope --quiet --collect --slice="$guard" --expand-environment=no \
   "$runner" tail /dev/zero 2> "$CONTAIN_TMP/bound.err" || status=$?
 peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
 systemctl --user stop "$guard" 2> /dev/null || true
