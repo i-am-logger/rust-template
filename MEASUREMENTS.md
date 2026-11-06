@@ -310,6 +310,27 @@ where the profile's timer would have ended it at 30 s, and its twin, holding 16 
 passed. With the bound taken out of a copy of `.cargo/bound-test`, the same test ran on
 until a slice of twice the bound stopped it, at 2,147,483,648 bytes. One run each.
 
+### A test's teardown
+
+A planted test starts `sleep 20` and sleeps past nextest's mutants profile, with its
+timer set to 1 s (SIGKILL at once, `grace-period = "0s"`). The test holds one FIFO open
+and gives its child another as stdout. A reader of each takes the shell clock
+(`EPOCHREALTIME`) at EOF, so each time marks the moment the last holder was gone, and no
+loop watches for it. The figure is the child's end minus the test's, in microseconds,
+on 2026-11-06.
+
+| Runner | The child | Rounds | Lowest | Highest |
+|---|---|---|---|---|
+| `.cargo/contain-test` (a PID namespace in a bounded scope) | in the test's process group | 20 | -135 | 88 |
+| `.cargo/contain-test` | in a session of its own (`setsid`) | 20 | -66 | 242 |
+| `.cargo/bound-test` alone (a bounded scope) | in the test's process group | 3 | -78 | -15 |
+| `.cargo/bound-test` alone | in a session of its own | 3 | 19,008,281 | 19,011,420 |
+
+Negative figures show the readers' own order, about 0.1 ms, so these are the limit of
+this method. In the PID namespace the child is gone within 0.25 ms of the test, however
+it left the test's group. In a scope alone, a child that left the group lives on until
+its own end: the scope holds the memory bound but not the test's life.
+
 ### Instructions on a fixed input
 
 `valgrind --tool=cachegrind --cache-sim=no` over a program that drives `Machine` with
