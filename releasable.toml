@@ -65,7 +65,6 @@ principal = "pre-release@releasable"
 #                    budgets (unsafe counted)
 [watch]
 memory-max = "8G"
-memory-high = "6G"
 
 # `watch serve`, the dashboard of every worktree's streams, on this machine
 # only, on a port of its own.
