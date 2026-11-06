@@ -206,8 +206,9 @@ echo "$(wc -l <<< "$banned") timed waits and polls refused under each clippy.tom
 # twin held.rs kills the child it holds, is clean, and passes; and the tests of
 # signal_in and signal_child, the helper that signals through a pidfd, are clean and
 # pass. The check is seen failing on a copy of clippy.toml with the kill_process ban
-# taken out, and on the helper with its expects taken out, refused for its one send
-# and its one read of a child's status alone. The libc and nix bans cannot be shown
+# taken out, and on the helper with its expects taken out, refused at exactly the
+# lines its expects stood over, one call each, so a project whose helper holds
+# other expects (or fewer) needs no change here. The libc and nix bans cannot be shown
 # firing: libc's calls need an unsafe block, which no code here may hold, and nix is
 # not in the graph. `helper` and `helper_tests` name the helper and its tests (a
 # project sets both, and `paths`, to its own); the tests reach the helper as
@@ -243,10 +244,17 @@ fired=$(refused "$c/without.toml") || exit 1
 [ "$fired" = "$(comm -23 <(printf '%s\n' "$banned") <(printf '%s\n' "$spared"))" ] || { echo "a clippy.toml without the kill_process ban still refused it, or refused something else:" >&2; printf '%s\n' "$fired" >&2; exit 1; }
 cp clippy.toml "$c/signals/clippy.toml" || exit 1
 (cd "$c/signals" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test held --test signal) > "$c/twins" 2>&1 || { echo "the twins did not pass:" >&2; cat "$c/twins" >&2; exit 1; }
-awk '/^ *#\[expect\($/ { held = 1 } held { if (/^ *\)\]$/) held = 0; next } { print }' "$helper" > "$c/signals/tests/support/signal.rs" || exit 1
+# The helper with each expect of the lint taken out, one line or several, and in
+# "$c/after" the line of the stripped copy each one stood over.
+awk -v after="$c/after" '
+  function out(line) { n++; print line; if (mark) { print n > after; mark = 0 } }
+  !held && /^ *#\[expect\(/ { block = $0; held = !/\)\]$/; if (!held) { if (block ~ /clippy::disallowed_methods/) mark = 1; else out(block) } next }
+  held { block = block "\n" $0; if (/^ *\)\]$/) { held = 0; if (block ~ /clippy::disallowed_methods/) mark = 1; else { k = split(block, part, "\n"); for (i = 1; i <= k; i++) out(part[i]) } } next }
+  { out($0) }' "$helper" > "$c/signals/tests/support/signal.rs" || exit 1
+[ -s "$c/after" ] || { echo "$helper expects clippy::disallowed_methods nowhere" >&2; exit 1; }
 refused clippy.toml > /dev/null || exit 1
-bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | select(any(.spans[]; .is_primary and .file_name == "tests/support/signal.rs")) | .message' "$c/out.json")
-[ "$(wc -l <<< "$bare")" = 2 ] && grep -q 'rustix::process::pidfd_send_signal' <<< "$bare" && grep -q 'std::process::Child::try_wait' <<< "$bare" || { echo "the helper's expects cover more than its one send through a pidfd and its one read of a child's status:" >&2; printf '%s\n' "$bare" >&2; exit 1; }
+bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | .spans[] | select(.is_primary and .file_name == "tests/support/signal.rs") | .line_start' "$c/out.json" | sort -n)
+[ "$bare" = "$(sort -n "$c/after")" ] || { echo "the helper's expects cover more, or less, than the one call each stands over (< under an expect, > refused):" >&2; diff <(sort -n "$c/after") <(printf '%s\n' "$bare") >&2; exit 1; }
 echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused under each clippy.toml, none through the helper; the twins passed: $(grep -c 'test result: ok' "$c/twins") test binaries"
 '''
 # clippy::disallowed_methods, or a group holding it, is suppressed nowhere but in the
@@ -276,16 +284,28 @@ suppressions() {
     file ~ /\.rs$/ && /clippy::(disallowed_methods|style|all)([^_a-z]|$)/ { print file ": " substr($0, 2) }
     file ~ /(^|\/)Cargo\.toml$/ && /^\+[ \t]*(disallowed_methods|style|all)[ \t]*=/ && !/"(deny|forbid)"/ { print file ": " substr($0, 2) }'
 }
-# Each expect of the lint in a file, as file:function, the function it sits in.
+# Each expect of the lint in a file, as file:function: the function it sits in, or the
+# one it stands over when it is the attribute of a function.
 expects() {
-  awk '/(^|[^A-Za-z0-9_])fn [A-Za-z_][A-Za-z0-9_]*[(<]/ { match($0, /fn [A-Za-z_][A-Za-z0-9_]*/); name = substr($0, RSTART + 3, RLENGTH - 3) } /clippy::disallowed_methods/ { print FILENAME ":" name }' "$@"
+  awk '
+    function fn_of(line) {
+      if (!match(line, /(^|[^A-Za-z0-9_])fn [A-Za-z_][A-Za-z0-9_]*[(<]/)) return ""
+      match(line, /fn [A-Za-z_][A-Za-z0-9_]*/)
+      return substr(line, RSTART + 3, RLENGTH - 3)
+    }
+    FNR == 1 { name = ""; pending = 0 }
+    /clippy::disallowed_methods/ { pending++; next }
+    pending && /^[ \t]*(#\[|\)\]|reason[ \t]*=|$)/ { next }
+    { f = fn_of($0) }
+    pending { for (; pending > 0; pending--) print FILENAME ":" (f != "" ? f : name) }
+    f != "" { name = f }' "$@"
 }
 planted=$(printf '+++ b/crates/x/src/lib.rs\n+    clippy::disallowed_methods,\n+++ b/crates/x/Cargo.toml\n+style = "warn"\n' | suppressions)
 [ "$(wc -l <<< "$planted")" = 2 ] || { echo "a planted suppression went unseen: $planted" >&2; exit 1; }
 p=$(mktemp) || exit 1
-printf 'fn first() {\n    #[expect(\n        clippy::disallowed_methods,\n    )]\n}\nfn second<T>() {\n    #[expect(clippy::disallowed_methods)]\n}\n' > "$p"
+printf 'fn first() {\n    #[expect(\n        clippy::disallowed_methods,\n        reason = "a"\n    )]\n    let _ = 1;\n}\nfn second<T>() {\n    #[expect(clippy::disallowed_methods)]\n    let _ = 2;\n}\n#[expect(clippy::disallowed_methods, reason = "c")]\n#[cfg(test)]\npub(crate) fn third() {}\n' > "$p"
 read_back=$(expects "$p"); rm -f "$p"
-[ "$read_back" = "$(printf '%s:first\n%s:second' "$p" "$p")" ] || { echo "a planted expect was not placed in its function: $read_back" >&2; exit 1; }
+[ "$read_back" = "$(printf '%s:first\n%s:second\n%s:third' "$p" "$p" "$p")" ] || { echo "a planted expect was not placed in its function: $read_back" >&2; exit 1; }
 found=$(expects $files | sort)
 [ "$found" = "$(printf '%s\n' $helpers | sort)" ] || { echo "clippy::disallowed_methods is not expected once in each named helper function and nowhere else in their files (< named, > found):" >&2; diff <(printf '%s\n' $helpers | sort) <(printf '%s\n' "$found") >&2; exit 1; }
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
