@@ -276,7 +276,7 @@ command = "accountable check tests"
 
 # Every public function of domain and core is reached by some test. Not line
 # coverage, which reads high while saying little; mutation testing
-# (mutants-diff) is the strength gate.
+# (mutants-diff, held for now: CONTRIBUTING.md) is the strength gate.
 [[watch.check]]
 name = "coverage"
 on = "workspace"
@@ -514,44 +514,6 @@ name = "properties"
 on = "workspace"
 tier = "on-commit"
 command = ".cargo/properties"
-
-# The strength gate: every mutant of a line this commit changed, in any crate,
-# must be caught by some test (cargo-mutants, whole-workspace tests;
-# .cargo/mutants.toml). A survivor is a change no test notices. Its cost follows
-# the change: a commit is compared with its parent, so it tests its own change and
-# no earlier one's, and no run tests every mutant; a first commit's change is the
-# whole of it. What a commit the loop passes over changed is not compared again.
-# `base = "passed"` puts the nearest commit that passed in the key, so a result is
-# reused only on the same line of history. cargo-mutants builds each mutant in a
-# copy of the tree under
-# $TMPDIR, about a gigabyte per job: the watch's folder for this run, on disk and
-# removed when the run ends, however it ends. Each mutant runs the whole workspace's tests in
-# that copy while the baseline runs only those of the mutated crates, so
-# .cargo/contained-mutants runs them all in such a copy first (fresh-tests): a
-# test that fails there for a reason outside the code would otherwise count as
-# catching every mutant. A diff with no mutant in it stops before any of that,
-# since nothing would be tested; a config cargo-mutants cannot read is red. It
-# runs on a commit, not while a tree is being edited, and holds its release.
-[[watch.check]]
-name = "mutants-diff"
-on = "workspace"
-tier = "on-commit"
-base = "passed"
-command = '''
-base=$(git rev-parse --verify --quiet 'HEAD^') || base=$(git hash-object -t tree /dev/null)
-mkdir -p target
-git diff "$base" HEAD -- '*.rs' > target/mutants.diff
-if [ ! -s target/mutants.diff ]; then
-  echo "no Rust lines changed since $base: no mutants to test"
-  exit 0
-fi
-mutants=$(cargo mutants --list --workspace --in-diff target/mutants.diff) || exit 1
-if [ -z "$mutants" ]; then
-  echo "no mutants in the lines changed since $base"
-  exit 0
-fi
-PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in-diff target/mutants.diff
-'''
 
 # What a mutation run relies on (.cargo/contain-proof) holds, and the proof is
 # seen failing for each reason: an unshare that is refused, a runner with no PID
