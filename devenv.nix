@@ -38,6 +38,13 @@ in
     pkgs.cargo-llvm-cov
     # unshare, for .cargo/contain-test.
     pkgs.util-linux
+    # systemctl, for .cargo/contain-proof, which asks for a test's unit and bounds a
+    # slice of its own. From the systemd that releasable's systemd-run and busctl come
+    # from: the shell the watch enters is clean, so the host's tools are not on its path.
+    (pkgs.runCommand "systemctl" { } ''
+      mkdir -p $out/bin
+      ln -s ${pkgs.systemd}/bin/systemctl $out/bin/systemctl
+    '')
     # ssh-keygen, which `releasable signing client` runs for what git asks of the
     # pre-release signing program other than a signature.
     pkgs.openssh
