@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# usage: lint-plants <plants folder> <Cargo.toml> <clippy.toml>
+#
+# Every lint the manifest's [workspace.lints] denies by name has a plant,
+# <plants>/<tool>/<lint>.rs, and that lint fires on it as an error under the
+# manifest's own lint table: so each lint the table names is seen catching a
+# fault. A group's plant names the member it shows with a first line
+# `// fires: <lint>`. A plant whose first line is `// crate` is a crate root of
+# its own; the rest are modules of one crate.
+set -euo pipefail
+shopt -s nullglob
+plants=$(cd "$1" && pwd -P)
+manifest=$(realpath "$2")
+clippy_toml=$(realpath "$3")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export CARGO_TARGET_DIR=$work/target PLANTS_WORK=$work
+# What a plant includes: a file over clippy's 1 MB limit, and a crate doc.
+head -c 2000000 /dev/zero > "$work/large.bin"
+printf 'A plant.\n' > "$work/doc.md"
+
+# "<tool> <lint>" for each lint the table sets to deny or forbid.
+denied() {
+  awk '/^\[workspace\.lints\./ { t = $0; sub(/^\[workspace\.lints\./, "", t); sub(/\]$/, "", t); next }
+       /^\[/ { t = "" }
+       t != "" && /^[a-z_0-9]+ = / && /"(deny|forbid)"/ { print t " " $1 }' "$manifest"
+}
+
+# A crate in <dir> holding the table's sections that match <regex>, with a copy
+# of <root> as its lib.rs, and the manifest lines <root> gives as `// manifest:`.
+crate() {
+  local dir=$1 sections=$2 root=$3
+  mkdir -p "$dir/src"
+  cp "$root" "$dir/src/lib.rs"
+  {
+    printf '[package]\nname = "plants"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n\n'
+    sed -n "s|^// manifest: ||p" "$root"
+    awk -v keep="$sections" '/^\[workspace\.lints\./ { on = ($0 ~ keep) } /^\[/ && !/^\[workspace\.lints\./ { on = 0 } on' "$manifest" |
+      sed 's/^\[workspace\.lints\./[lints./'
+  } > "$dir/Cargo.toml"
+  cp "$clippy_toml" "$dir/clippy.toml"
+}
+
+# fired <json> <dir>: "<lint>\t<file>" for every error: the lint by its code and by the flag that
+# denied it, the file by each primary span, under <dir> where relative ("-"
+# where there is none).
+fired() {
+  jq -r --arg dir "$2" '
+    select(.reason == "compiler-message") | .message | select(.level == "error")
+    | ([.code.code // empty]
+       + [.children[].message | capture("-[DF] (?<l>[^`]+)`").l | gsub("-"; "_")]) as $names
+    | (.spans | map(select(.is_primary) | .file_name | if startswith("/") then . else "\($dir)/\(.)" end) | if length == 0 then ["-"] else . end) as $files
+    | $names[] as $n | $files[] | "\($n)\t\(.)"' "$1"
+}
+
+# Modules of one crate for rustc's and clippy's lints, and one for rustdoc's;
+# a `// crate` plant on its own.
+: > "$work/modules.rs"
+: > "$work/doc.rs"
+: > "$work/owners"
+n=0
+for tool in rust clippy rustdoc; do
+  for f in "$plants/$tool"/*.rs "$plants/$tool"/*/mod.rs; do
+    name=$(basename "${f%/mod.rs}" .rs)
+    if [ "$(head -1 "$f")" = "// crate" ]; then
+      n=$((n + 1))
+      crate "$work/own$n" 'rust|clippy|rustdoc' "$f"
+      printf '%s\t%s\n' "$f" "$work/own$n" >> "$work/owners"
+      continue
+    fi
+    target=$work/modules.rs
+    [ "$tool" != rustdoc ] || target=$work/doc.rs
+    printf '/// A plant.\n#[path = "%s"]\npub mod %s_%s;\n' "$f" "$tool" "$name" >> "$target"
+  done
+done
+crate "$work/code" 'rust|clippy' "$work/modules.rs"
+crate "$work/doc" 'rustdoc' "$work/doc.rs"
+
+for dir in "$work"/code "$work"/own[0-9]*; do
+  (cd "$dir" && cargo clippy --offline --quiet --all-targets --message-format=json > "$dir.json" 2> /dev/null) || true
+done
+(cd "$work/doc" && cargo doc --offline --quiet --no-deps --message-format=json > "$work/doc.json" 2> /dev/null) || true
+for json in "$work"/*.json; do fired "$json" "${json%.json}"; done | sort -u > "$work/fired"
+
+status=0
+while read -r tool lint; do
+  plant=$plants/$tool/$lint.rs
+  [ -f "$plant" ] || [ ! -f "$plants/$tool/$lint/mod.rs" ] || plant=$plants/$tool/$lint/mod.rs
+  if [ ! -f "$plant" ]; then
+    echo "$tool::$lint: no plant at ${plant#"$plants"/}" >&2
+    status=1
+    continue
+  fi
+  code=$lint
+  [ "$tool" = rust ] || code=$tool::$lint
+  expect=$(sed -n '1,2s|^// fires: ||p' "$plant")
+  [ -z "$expect" ] || code=$expect
+  at=$plant
+  # A crate of its own is the plant alone, so a finding with no place, such as
+  # one on its manifest, is the plant's.
+  own=$(awk -F "\t" -v p="$plant" '$1 == p { print $2 }' "$work/owners" 2> /dev/null)
+  if [ -n "$own" ] && awk -F "\t" -v c="$code" -v d="$own/" '$1 == c && ($2 == "-" || index($2, d) == 1) { found = 1 } END { exit !found }' "$work/fired"; then at=found; fi
+  if [ "$at" = found ] || grep -qxF "$(printf '%s\t%s' "$code" "$at")" "$work/fired"; then
+    echo "ok $tool::$lint"
+  else
+    echo "$tool::$lint: $code does not fire on its plant" >&2
+    status=1
+  fi
+done < <(denied)
+exit "$status"

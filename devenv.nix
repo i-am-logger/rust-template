@@ -40,6 +40,8 @@ in
     pkgs.util-linux
     # ssh-keygen, for the pre-release key `dev-new` makes and lists.
     pkgs.openssh
+    # jq, for .cargo/lint-plants to read the compiler's messages.
+    pkgs.jq
 
     # The gates (`accountable check`), from the input devenv.yaml pins.
     inputs.accountable.packages.${pkgs.stdenv.hostPlatform.system}.default
@@ -149,6 +151,9 @@ in
       settings.global.excludes = [
         ".devenv.flake.nix"
         ".devenv/"
+        # Each plant is a fault in the form its lint catches; formatting one can
+        # write the fault out (`pub(in crate)` becomes `pub(crate)`).
+        "lints/plants/**"
       ];
 
       programs = {

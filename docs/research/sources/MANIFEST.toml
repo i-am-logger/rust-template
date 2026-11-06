@@ -122,3 +122,11 @@ license = "Apache-2.0"
 status = "retrieved"
 file = "rust-api-guidelines-97a0969-LICENSE-APACHE"
 sha256 = "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+
+# What rustc's allow-by-default lints catch, read 2026-11-05 for lints/EXCLUDED.md.
+[sources.rustc-lint-listing]
+about = "form"
+title = "The rustc book: Allowed-by-default Lints"
+url = "https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html"
+status = "external"
+sha256 = "e84fe1b54ea4c3363529f62d354f71475cfe3b9864d68d4fca598d9e2960a80c"

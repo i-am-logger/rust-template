@@ -119,6 +119,32 @@ on = "workspace"
 paths = ["budgets.toml"]
 command = "accountable check clippy"
 
+# Each lint Cargo.toml's [workspace.lints] names catches a fault: its plant in
+# lints/plants fires it as an error under that table and the core crate's clippy.toml
+# (.cargo/lint-plants), and a lint with no plant is red. What is left out says why in
+# lints/EXCLUDED.md. The check is seen failing on a copy of the plants with one made
+# clean and one taken away. A group is shown by one member, and a lint is seen
+# catching its plant's fault, not every form of it.
+[[watch.check]]
+name = "lint-plants"
+on = "inputs"
+paths = ["Cargo.toml", "crates/my-project-core/clippy.toml", "lints/", ".cargo/lint-plants"]
+command = '''
+.cargo/lint-plants lints/plants Cargo.toml crates/my-project-core/clippy.toml > /dev/null || exit 1
+c=$(mktemp -d) || exit 1
+trap 'rm -rf "$c"' EXIT
+cp -r lints/plants "$c/plants"
+printf 'pub const fn plant() {}\n' > "$c/plants/clippy/unwrap_used.rs"
+rm "$c/plants/rust/unused_results.rs"
+if .cargo/lint-plants "$c/plants" Cargo.toml crates/my-project-core/clippy.toml > /dev/null 2> "$c/err"; then
+  echo "a clean plant and a missing one went unseen" >&2
+  exit 1
+fi
+grep -q '^clippy::unwrap_used: clippy::unwrap_used does not fire on its plant$' "$c/err" || { echo "a clean plant went unseen:" >&2; cat "$c/err" >&2; exit 1; }
+grep -q '^rust::unused_results: no plant at rust/unused_results.rs$' "$c/err" || { echo "a missing plant went unseen:" >&2; cat "$c/err" >&2; exit 1; }
+echo "every lint the table names fires on its plant"
+'''
+
 [[watch.check]]
 name = "check"
 on = "workspace"
