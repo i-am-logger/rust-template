@@ -18,8 +18,9 @@ old=my-project
 # names under [signing.pre-release]: its key is the public half of the service's
 # key, the one signer .releasable/allowed_signers lists under its principal, and
 # its program asks the socket of the service's instance for this repository, named
-# after the project in the same folder as the template's. A machine with no such
-# service is refused here, before anything changes.
+# after the project in the same folder as the template's. That is the project's
+# policy on every machine; one with no such service lists no signer, and only a
+# pre-release needs one.
 setting() { sed -n "/^\[signing\.pre-release\]$/,/^\[/s/^$1 = \"\(.*\)\"$/\1/p" releasable.toml; }
 key=$(setting key)
 program=$(setting program)
@@ -27,7 +28,6 @@ principal=$(setting principal)
 socket=$(printf '%s' "$program" | sed -n 's/^releasable signing client --socket \(\/[^ ]*\/\)[^ /]*\.sock$/\1/p')
 [ -n "$key" ] && [ -n "$socket" ] && [ -n "$principal" ] || { echo "new-project: releasable.toml names no pre-release signing service: a key, a program 'releasable signing client --socket <folder>/<instance>.sock' and a principal" >&2; exit 1; }
 socket=$socket$name.sock
-[ -f "$key" ] && [ -d "$(dirname "$socket")" ] || { echo "new-project: this machine has no pre-release signing service: $key or $(dirname "$socket") is missing" >&2; exit 1; }
 snake=$(printf '%s' "$name" | tr - _)
 upper=$(printf '%s' "$snake" | tr '[:lower:]' '[:upper:]')
 
@@ -40,10 +40,15 @@ for suffix in -domain -core ""; do
   git mv "crates/$old$suffix" "crates/$name$suffix"
 done
 
-# The new project asks its own instance, and trusts only the service's key.
+# The new project asks its own instance, and trusts only the service's key, where
+# this machine has one.
 sed -i "/^\[signing\.pre-release\]$/,/^\[/s#^program = .*#program = \"releasable signing client --socket $socket\"#" releasable.toml
-read -r type blob _ < "$key"
-printf '%s %s %s\n' "$principal" "$type" "$blob" > .releasable/allowed_signers
+if [ -f "$key" ]; then
+  read -r type blob _ < "$key"
+  printf '%s %s %s\n' "$principal" "$type" "$blob" > .releasable/allowed_signers
+else
+  : > .releasable/allowed_signers
+fi
 
 # A copy of a release holds the template's release records, notes, badges and
 # version: the project starts with none of its releases, at 0.1.0.
@@ -60,7 +65,12 @@ git add -A
 treefmt > /dev/null
 git add -A
 
-echo "$name signs its pre-releases through $socket, once the machine's signing service serves $(git rev-parse --path-format=absolute --git-common-dir) as the instance $name; its key $key is listed in .releasable/allowed_signers."
+served="once the machine's signing service serves $(git rev-parse --path-format=absolute --git-common-dir) as the instance $name"
+if [ -f "$key" ]; then
+  echo "$name signs its pre-releases through $socket, $served; its key $key is listed in .releasable/allowed_signers."
+else
+  echo "This machine has no pre-release signer ($key): developing and every check work here, and the first pre-release is signed through $socket, $served, with its key added to .releasable/allowed_signers."
+fi
 echo "$name is ready to commit. Still yours to write:"
 echo "  Cargo.toml: authors, repository, keywords and the project's description"
 echo "  .github/FUNDING.yml, .github/ISSUE_TEMPLATE/config.yml and CODE_OF_CONDUCT.md: your contact"

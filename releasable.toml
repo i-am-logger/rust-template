@@ -40,8 +40,9 @@ wip = "none"
 # release commit or tag only when it is made from a commit this repository's loop
 # recorded green. `releasable check` holds each pre-release tag to a key
 # `.releasable/allowed_signers` lists under this principal. `dev-new` lists the key
-# named here, points the program at the new project's own instance, and refuses a
-# machine with no such service.
+# named here where the machine has it, and points the program at the new project's own
+# instance; on a machine with no such service it lists none, and only a pre-release
+# needs one.
 [signing.pre-release]
 format = "ssh"
 key = "/var/lib/signing-pre-release/key.pub"
@@ -343,42 +344,45 @@ done
 '''
 
 # A copy of the template can still become a project of its own: .cargo/new-project on
-# a copy of the tracked tree, under a home of its own. Where releasable.toml names a
-# signing service key or socket the machine lacks, it is refused and changes nothing;
-# otherwise it lists the service's key as the one signer, makes no key, and leaves
-# none of the template's releases and the version at 0.1.0. Then what a rename can
-# break; on a release commit the copy holds those releases. The
+# a copy of the tracked tree, under a home of its own, on two machines a fixture
+# stands for: one with no signing service, where it lists no signer and the project
+# still checks, and one with a service key, where it lists that key as the one
+# signer. It makes no key, points the program at the project's own instance, and
+# leaves none of the template's releases and the version at 0.1.0. Then what a
+# rename can break; on a release commit the copy holds those releases. The
 # copy reads no global or system git config, so nothing there can sign. In a project
 # already made, no such crate is here and this passes. Its cost does not follow the
-# change: it runs for any tree change, in about 8 s here.
+# change: it runs for any tree change, in about 17 s here.
 [[watch.check]]
 name = "new-project"
 on = "tree"
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
+bare=$(mktemp -d) || exit 1
 home=$(mktemp -d) || exit 1
-trap 'rm -rf "$work" "$home"' EXIT
+machine=$(mktemp -d) || exit 1
+trap 'rm -rf "$work" "$bare" "$home" "$machine"' EXIT
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
-git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done | tar -c --null -T - | tar -x -C "$work" || exit 1
-cd "$work" || exit 1
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-git init -q -b development || exit 1
-git add -A || exit 1
-tree=$(git write-tree) || exit 1
-program=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^program = //p' releasable.toml)
-for missing in "s#^key = .*#key = \"$home/no-service.pub\"#" "s#^program = .*#program = \"releasable signing client --socket $home/no-service/rust-template.sock\"#"; do
-  sed -i "/^\[signing\.pre-release\]$/,/^\[/$missing" releasable.toml || exit 1
-  git diff --quiet releasable.toml && { echo "the control changed nothing: $missing" >&2; exit 1; }
-  if HOME=$home .cargo/new-project some-tool 2> /dev/null; then echo "a machine with no signing service was not refused: $missing" >&2; exit 1; fi
-  git checkout -q -- releasable.toml || exit 1
-  [ "$(git write-tree)" = "$tree" ] && git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ] || { echo "a refused run changed the copy" >&2; exit 1; }
+for copy in "$work" "$bare"; do
+  git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done | tar -c --null -T - | tar -x -C "$copy" || exit 1
 done
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+ssh-keygen -q -t ed25519 -N '' -C machine -f "$machine/key" || exit 1
+program=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^program = //p' releasable.toml)
+signer() { sed -i "/^\[signing\.pre-release\]$/,/^\[/s#^key = .*#key = \"$1\"#" releasable.toml && grep -q -F "key = \"$1\"" releasable.toml; }
+cd "$bare" || exit 1
+git init -q -b development && git add -A && signer "$machine/none.pub" || exit 1
+HOME=$home .cargo/new-project some-tool > /dev/null || { echo "a machine with no signer was refused" >&2; exit 1; }
+[ -f .releasable/allowed_signers ] && [ ! -s .releasable/allowed_signers ] || { echo "a machine with no signer listed one" >&2; exit 1; }
+git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
+HOME=$home releasable check > /dev/null || exit 1
+cd "$work" || exit 1
+git init -q -b development && git add -A && signer "$machine/key.pub" || exit 1
 HOME=$home .cargo/new-project some-tool || exit 1
 [ -z "$(ls -A "$home")" ] || { echo "a key was made in the home" >&2; exit 1; }
-key=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^key = "\(.*\)"$/\1/p' releasable.toml)
-read -r type blob _ < "$key" || exit 1
-[ "$(cat .releasable/allowed_signers)" = "pre-release@releasable $type $blob" ] || { echo "allowed_signers does not list only the service's key" >&2; exit 1; }
+read -r type blob _ < "$machine/key.pub" || exit 1
+[ "$(cat .releasable/allowed_signers)" = "pre-release@releasable $type $blob" ] || { echo "allowed_signers does not list only the machine's key" >&2; exit 1; }
 [ "$(sed -n '/^\[signing\.pre-release\]$/,/^\[/s/^program = //p' releasable.toml)" = "${program%/*}/some-tool.sock\"" ] || { echo "the program does not ask some-tool's own instance" >&2; exit 1; }
 git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
 HOME=$home releasable check > /dev/null || exit 1
