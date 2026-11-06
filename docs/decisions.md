@@ -100,8 +100,13 @@ parent or to signal by number is banned in each `clippy.toml`; the `signal-holds
 check shows each refused in `lints/signals/`, and nothing refused through
 `signal_in`. The `signal-targets` check refuses what clippy cannot see: kill, pkill,
 killall and fuser started from Rust, a unit stopped by its name, a parent handed to
-`signal_in`, and a kill in a shell file of anything but what that file holds from
-`$!` or a coproc. `.cargo/contain-proof` signals its test's group by number only
+`signal_in`, ~~and a kill in a shell file of anything but what that file holds from
+`$!` or a coproc~~ (a number from `$!` is not held: bash reaps a background job when it
+ends, and a kill of the number then reaches whatever took it; replaced by:) a kill in a
+shell file, at a command start or inside a quoted string, of anything but a coproc
+the file holds, a job (`%N`), or `$$` in a script that starts no subshell or
+background job, and a shell kill in a Rust string other than a one-line script's
+`kill $$` that forks nothing. `.cargo/contain-proof` signals its test's group by number only
 while a member of the group blocks on a pipe the proof holds open, so the number
 names that group throughout. The `ban-suppressions` check holds `signal_in` as the
 one place the signal ban is expected.
@@ -115,7 +120,9 @@ sent SIGKILL to its command's parent, a number it read from `/proc`. Under the m
 the process that held the command had already ended, so the command had been
 reparented to the user's service manager, and every user service of the session
 ended. Its runner gave each test a unit of its own but no PID namespace, so nothing
-stopped the signal there.
+stopped the signal there. Under bash 5.3.15, traced with strace, `kill "$job"` with
+`job=$!` called kill() on the number after the background job had ended and been
+reaped, while `kill %1` on the same ended job made no kill() call.
 
 **Cost:** a test that must end a process it did not start as a `Child` starts it
 inside its own cgroup; a test that drives units of its own signals them through the

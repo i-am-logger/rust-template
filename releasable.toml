@@ -280,16 +280,22 @@ echo "clippy::disallowed_methods is suppressed only in $helpers"
 '''
 # A signal is aimed only at what the run holds (D5), where clippy cannot see: no
 # line added since the last commit that passed, in Rust, starts kill, pkill, killall
-# or fuser, has systemctl or busctl kill, stop or exit a unit, or hands signal_in a
-# parent; and none, in a shell file the repo runs (.cargo/, scripts/, *.sh,
-# releasable.toml, devenv.nix), runs pkill, killall or fuser, or kills a target other
-# than a variable that file sets from $! or a coproc's _PID; and none, in either,
-# names cgroup.kill. Each planted case in lints/signals/scan/ is refused for its
-# reason, and the twin held.sh is not (.cargo/signal-targets, the scan, which is not
-# scanned itself). Its cost follows the change. A diff cannot
-# see a systemctl whose verb is on another line, nor what a variable holds when the
-# kill runs, so the target held is by construction, as .cargo/contain-proof holds a
-# group alive on a pipe, not by this scan.
+# or fuser, has systemctl or busctl kill, stop or exit a unit, hands signal_in a
+# parent, or holds a shell kill in a string other than a one-line script's
+# `kill [-SIG] $$` that forks nothing; none, in a shell file the repo runs (.cargo/,
+# scripts/, *.sh, releasable.toml, devenv.nix), runs pkill, killall or fuser, or
+# kills, at a command start or inside a quoted string, anything but a coproc it
+# holds (its _PID, or a variable set from one), a job (%N), or $$ in a script with
+# no subshell or background job; and none, in either, names cgroup.kill. A number
+# from $! is refused: bash reaps a background job when it ends, and a kill of the
+# number then reaches whatever took it, while a kill of %N sends nothing. Each
+# planted case in lints/signals/scan/ is refused for its reason, and each twin is
+# not (.cargo/signal-targets, the scan, which is not scanned itself). Its cost
+# follows the change. A diff cannot see a systemctl whose verb is on another line,
+# nor a script in a raw string whole (so any kill in one is refused), nor what a
+# variable holds when the kill runs: a coproc is held by construction, as
+# .cargo/contain-proof holds one alive on a pipe, not by this scan. Text in a shell
+# file is scanned even where it is only a message, so a message names no kill.
 [[watch.check]]
 name = "signal-targets"
 on = "tree"

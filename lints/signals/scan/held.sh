@@ -1,7 +1,8 @@
-# The twin (D5): a script that signals the group of the process it started, held in
-# a variable from $!, and of a coproc it holds; neither is refused.
-setsid "$runner" sh -c 'exec cat' < "$input" &
-leader=$!
+# The twin (D5): a script that signals the group of a coproc it holds alive on its
+# pipe, and a background job by its job number, which names nothing once the job has
+# ended; neither is refused.
+coproc held { exec setsid "$runner" sh -c 'exec cat'; }
+leader=$held_PID
 kill -TERM -- "-$leader"
-coproc held { exec cat; }
-kill -KILL "$held_PID" 2> /dev/null || true
+sleep 30 &
+kill %1
