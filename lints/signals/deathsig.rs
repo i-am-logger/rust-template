@@ -1,6 +1,6 @@
 //! The one other read of a parent D5 allows: after `PR_SET_PDEATHSIG`, a process
-//! reads its parent once and compares it with the parent it was given, since a parent
-//! that ended before the request sends nothing. The expect covers that read alone, so
+//! reads its parent and compares it with `parent`, the pid its spawner gave it, since
+//! a parent that ended before the request sends nothing. The expect covers that read alone, so
 //! a parent read that way and then signalled is refused all the same, at the line
 //! marked `// banned`. Nothing here runs; the check only builds it.
 

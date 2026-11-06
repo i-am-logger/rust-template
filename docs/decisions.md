@@ -103,12 +103,19 @@ same limit as `Child::kill`: a process that ignores `SIGCHLD`, sets `SA_NOCLDWAI
 waits for any child reaps a child behind std's back. A process is never named by
 ancestry (a parent), a pid file, or a scan by name, argument or folder, and
 `cgroup.kill` is never written. The one read of a parent allowed is the check that
-follows `PR_SET_PDEATHSIG`: the request first, then the parent read once and only
-compared with the parent the caller was given, never passed to a signal, to
-`pidfd_open` or to anything else, since "If the parent thread and all ancestor
-subreapers have already terminated by the time of the PR_SET_PDEATHSIG operation,
-then no parent-death signal is sent to the caller" [[source: linux-pr-set-pdeathsig §DESCRIPTION]]. A project
-whose program makes that request holds it in one function, listed by name in the
+follows `PR_SET_PDEATHSIG`, since "If the parent thread and all ancestor subreapers
+have already terminated by the time of the PR_SET_PDEATHSIG operation, then no
+parent-death signal is sent to the caller" [[source: linux-pr-set-pdeathsig §DESCRIPTION]].
+The parent is given by the spawner, its own pid at spawn, as an argument (as
+`--parent`); a pid the child reads for itself only moves the race earlier, since a
+parent that ended before that read leaves it naming a subreaper. An environment
+variable serves only where the reader removes it from every command it spawns
+(`Command::env_remove`), or a grandchild compares itself with its grandparent and
+reports a death that did not happen. The request comes first, then the parent read
+and compared with the given pid; later reads (one on each signal) compare with it
+too, and a read parent goes to nothing but `==` or `!=`: never a signal,
+`pidfd_open` or anything else. A project whose program makes that request holds the
+read in one function, listed by name in the
 `ban-suppressions` check; `lints/signals/deathsig.rs` shows the read allowed there,
 and a parent read so and then signalled refused all the same. Every way to name a
 parent or to signal by number is banned in each `clippy.toml`; the `signal-holds`
