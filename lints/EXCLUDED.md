@@ -25,6 +25,7 @@ What is left out is here, each with its reason.
 - `clippy::pub_with_shorthand`: contradicts pub_without_shorthand; `pub(crate)` is the idiom
 - `clippy::question_mark_used`: bans `?`
 - `clippy::redundant_pub_crate`: contradicts rustc's unreachable_pub
+- `clippy::semicolon_outside_block`: with semicolon_inside_block denied too, a block statement fails one of the pair whichever side its semicolon is on, and clippy says of each "Either way is fine"; `{ stmt; }` is the form kept
 - `clippy::separated_literal_suffix`: contradicts unseparated_literal_suffix
 - `clippy::shadow_same`: `let x = x;` moves a value into a closure; with no move, redundant_locals fires
 - `clippy::single_call_fn`: contradicts too_many_lines and sans-IO seams: forbids naming a step used once
