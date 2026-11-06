@@ -597,12 +597,17 @@ mkdir -p "$c/unbound/.cargo" && cp budgets.toml "$c/unbound/" && cp .cargo/conta
 sed 's/^  -p MemoryMax="\$bound" -p MemorySwapMax=0 -- "\$@"$/  -- "$@"/' .cargo/bound-test > "$c/unbound/.cargo/bound-test"
 ! cmp -s .cargo/bound-test "$c/unbound/.cargo/bound-test" || { echo "no-bound: nothing planted" >&2; exit 1; }
 chmod +x "$c/unbound/.cargo/bound-test"
+mkdir -p "$c/leak/.cargo" && cp budgets.toml "$c/leak/" && cp .cargo/contain-test "$c/leak/.cargo/" || exit 1
+sed 's/ --scope --quiet --collect / --scope --quiet /' .cargo/bound-test > "$c/leak/.cargo/bound-test"
+! cmp -s .cargo/bound-test "$c/leak/.cargo/bound-test" || { echo "no-collect: nothing planted" >&2; exit 1; }
+chmod +x "$c/leak/.cargo/bound-test"
 printf '#!/bin/sh\necho a planted refusal >&2\nexit 1\n' > "$c/bin/unshare"
 chmod +x "$c/bin/unshare"
 (PATH="$PWD/$c/bin:$PATH"; refused "refused unshare" .cargo/contain-test .config/nextest.toml "no PID namespace for a test: a planted refusal") || exit 1
 refused "no PID namespace" "$c/.cargo/no-pid" .config/nextest.toml "outlived its test" || exit 1
 refused "no exec" "$c/.cargo/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
 refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
+refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml "left its unit failed" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 (TMPDIR="$PWD/$c"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
 # The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
