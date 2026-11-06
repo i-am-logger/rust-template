@@ -309,9 +309,11 @@ done
 
 # A copy of the template can still become a project of its own: .cargo/new-project on
 # a copy of the tracked tree, under a home of its own so it makes the pre-release key
-# and lists it as the one signer, then what a rename can break. In a project already made,
-# no such crate is here and this passes. Its cost does not follow the change: it runs
-# for any tree change, in about 8 s here.
+# and lists it as the one signer, with none of the template's releases and at 0.1.0,
+# then what a rename can break; on a release commit the copy holds those releases. The
+# copy reads no global or system git config, so nothing there can sign. In a project
+# already made, no such crate is here and this passes. Its cost does not follow the
+# change: it runs for any tree change, in about 8 s here.
 [[watch.check]]
 name = "new-project"
 on = "tree"
@@ -323,6 +325,7 @@ trap 'rm -rf "$work" "$home"' EXIT
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done | tar -c --null -T - | tar -x -C "$work" || exit 1
 cd "$work" || exit 1
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 git init -q -b development || exit 1
 git add -A || exit 1
 HOME=$home .cargo/new-project some-tool || exit 1
@@ -332,6 +335,8 @@ git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-
 HOME=$home releasable check > /dev/null || exit 1
 if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-project'; then echo "the old name is still here" >&2; exit 1; fi
 [ -d crates/some-tool-domain ] || { echo "the crates did not move" >&2; exit 1; }
+[ "$(grep -A1 -E '^name = "some-tool(-domain|-core)?"$' Cargo.lock | grep '^version = ' | sort -u)" = 'version = "0.1.0"' ] || { echo "the version is not 0.1.0" >&2; exit 1; }
+[ -z "$(git ls-files CHANGELOG.md .releasable/releases.toml .releasable/assets)" ] || { echo "the template's releases are still here" >&2; exit 1; }
 accountable check docs || exit 1
 accountable check layers || exit 1
 treefmt --fail-on-change || exit 1

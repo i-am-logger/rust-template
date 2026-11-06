@@ -3,8 +3,8 @@
 #
 # Makes this checkout a project called <name>, in lowercase words and hyphens: the
 # crates' folders, every name in the files git tracks, the lock file and the CLAUDE.md
-# budget that follow from them, the pre-release signer, and what formatting then
-# moves. It commits nothing.
+# budget that follow from them, the pre-release signer, none of the template's
+# releases, and what formatting then moves. It commits nothing.
 set -euo pipefail
 
 name=${1:-}
@@ -40,6 +40,15 @@ fi
 [ -f "$key.pub" ] || { echo "new-project: $key has no $key.pub beside it" >&2; exit 1; }
 read -r type blob _ < "$key.pub"
 printf '%s %s %s\n' "$principal" "$type" "$blob" > .releasable/allowed_signers
+
+# A copy of a release holds the template's release records, notes, badges and
+# version: the project starts with none of its releases, at 0.1.0.
+released=(.releasable/releases.toml .releasable/assets CHANGELOG.md)
+git rm -r -q --cached --ignore-unmatch -- "${released[@]}"
+rm -rf -- "${released[@]}"
+version=$(sed -n '/^\[workspace\.package\]$/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+[ -n "$version" ] || { echo "new-project: Cargo.toml's [workspace.package] states no version" >&2; exit 1; }
+sed -i "s/version = \"${version//./\\.}\"/version = \"0.1.0\"/g" Cargo.toml
 
 sed -i "s/^claude_md_bytes = .*/claude_md_bytes = $(wc -c < CLAUDE.md)/" budgets.toml
 cargo update --offline --workspace --quiet
