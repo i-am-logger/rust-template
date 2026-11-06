@@ -107,11 +107,12 @@ follows `PR_SET_PDEATHSIG`, since "If the parent thread and all ancestor subreap
 have already terminated by the time of the PR_SET_PDEATHSIG operation, then no
 parent-death signal is sent to the caller" [[source: linux-pr-set-pdeathsig §DESCRIPTION]].
 The parent is given by the spawner, its own pid at spawn, as an argument (as
-`--parent`); a pid the child reads for itself only moves the race earlier, since a
-parent that ended before that read leaves it naming a subreaper. An environment
-variable serves only where the reader removes it from every command it spawns
-(`Command::env_remove`), or a grandchild compares itself with its grandparent and
-reports a death that did not happen. The request comes first, then the parent read
+`--parent`), the one form allowed; a pid the child reads for itself only moves the
+race earlier, since a parent that ended before that read leaves it naming a
+subreaper. An environment variable would reach a grandchild unless every command
+the reader spawns removes it, so a project that needs that form brings, in the same
+commit, a check that each such command removes it and a test of its spawner showing
+a grandchild does not inherit it. The request comes first, then the parent read
 and compared with the given pid; later reads (one on each signal) compare with it
 too, and a read parent goes to nothing but `==` or `!=`: never a signal,
 `pidfd_open` or anything else. A project whose program makes that request holds the
