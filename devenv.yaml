@@ -14,7 +14,7 @@ inputs:
   # Release and CI tooling, pinned to a release tag. devenv does not lock a
   # local git input, so the tag is the pin.
   releasable:
-    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.56.2-beta
+    url: git+file:///home/logger/Code/logger/radicle-release?ref=refs/tags/v1.56.6-beta
   # The gates, pinned the same way.
   accountable:
     url: git+file:///home/logger/Code/logger/rust-pillars?ref=refs/tags/v0.24.5-beta
