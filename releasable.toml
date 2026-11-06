@@ -75,7 +75,8 @@ port = 7842
 
 [watch.global]
 # A change to any of these can change any check's result: the toolchain and
-# the dev shell's tools, the dependency graph, and the tools' settings.
+# the dev shell's tools, the dependency graph, and the tools' settings, the
+# memory bound of every test (budgets.toml) among them.
 paths = [
   "Cargo.lock",
   "Cargo.toml",
@@ -85,6 +86,7 @@ paths = [
   "devenv.yaml",
   "nix/",
   ".cargo/",
+  "budgets.toml",
   "clippy.toml",
   "statix.toml",
   "rust-toolchain.toml",
@@ -188,9 +190,9 @@ fired=$(refused "$c/without.toml") || exit 1
 line=$(grep -n 'recv_timeout' lints/waits/timer.rs | cut -d: -f1)
 [ -n "$line" ] && ! grep -qx "tests/timer.rs:$line" <<< "$fired" && [ "$(wc -l <<< "$fired")" = "$(($(wc -l <<< "$banned") - 1))" ] || { echo "a clippy.toml without the recv_timeout ban still refused it" >&2; exit 1; }
 cp clippy.toml "$c/waits/clippy.toml" || exit 1
-if (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" cargo test --offline --quiet --test event) > "$c/twin" 2>&1; then echo "the twin passed: its reply cannot come" >&2; exit 1; fi
+if (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test event) > "$c/twin" 2>&1; then echo "the twin passed: its reply cannot come" >&2; exit 1; fi
 grep -q 'the_reply_arrives' "$c/twin" || { echo "the twin did not fail on its test:" >&2; cat "$c/twin" >&2; exit 1; }
-(cd "$c/waits" && CARGO_TARGET_DIR="$c/target" cargo test --offline --quiet --test deadline) > "$c/deadline" 2>&1 || { echo "the wait through event_within did not end at once on its closed sender:" >&2; cat "$c/deadline" >&2; exit 1; }
+(cd "$c/waits" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test deadline) > "$c/deadline" 2>&1 || { echo "the wait through event_within did not end at once on its closed sender:" >&2; cat "$c/deadline" >&2; exit 1; }
 awk '/^ *#\[expect\($/ { held = 1 } held { if (/^ *\)\]$/) held = 0; next } { print }' crates/my-project/tests/support/wait.rs > "$c/waits/tests/support/wait.rs" || exit 1
 refused clippy.toml > /dev/null || exit 1
 bare=$(jq -r 'select(.reason == "compiler-message") | .message | select(.level == "error" and .code.code == "clippy::disallowed_methods") | select(any(.spans[]; .is_primary and .file_name == "tests/support/wait.rs")) | .message' "$c/out.json")
@@ -298,13 +300,13 @@ command = "accountable check snippets"
 [[watch.check]]
 name = "unit"
 on = "tests"
-command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo nextest run --workspace --all-features --cargo-profile qa --no-fail-fast --cargo-quiet"
+command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contain-test --all cargo nextest run --workspace --all-features --cargo-profile qa --no-fail-fast --cargo-quiet"
 
 # nextest does not run doctests.
 [[watch.check]]
 name = "doctests"
 on = "workspace"
-command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 cargo test --workspace --all-features --doc --profile qa --quiet"
+command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contain-test --all cargo test --workspace --all-features --doc --profile qa --quiet"
 
 [[watch.check]]
 name = "doc"
@@ -466,6 +468,7 @@ policy=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/p' releasable.toml) && grep -
 git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
 HOME=$home releasable check > /dev/null || exit 1
 HOME=$home "${RELEASABLE:-releasable}" watch pass event-waits > /dev/null || { echo "the project's event-waits check is red" >&2; exit 1; }
+.cargo/bound-test true || { echo "the project's tests have no memory bound" >&2; exit 1; }
 if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-project'; then echo "the old name is still here" >&2; exit 1; fi
 [ -d crates/some-tool-domain ] || { echo "the crates did not move" >&2; exit 1; }
 [ "$(grep -A1 -E '^name = "some-tool(-domain|-core)?"$' Cargo.lock | grep '^version = ' | sort -u)" = 'version = "0.1.0"' ] || { echo "the version is not 0.1.0" >&2; exit 1; }
@@ -564,12 +567,13 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".cargo/contain-test", ".cargo/contain-proof", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml"]
+paths = [".cargo/bound-test", ".cargo/contain-test", ".cargo/contain-proof", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml", "budgets.toml", "lints/memory/"]
 command = '''
 mkdir -p target
 c=$(mktemp -d target/contain-controls.XXXXXX) || exit 1
 trap 'rm -rf "$c"' EXIT
-mkdir "$c/bin"
+mkdir "$c/bin" "$c/.cargo"
+cp .cargo/bound-test "$c/.cargo/" && cp budgets.toml "$c/" || exit 1
 .cargo/contain-proof .cargo/contain-test .config/nextest.toml > /dev/null || exit 1
 refused() {
   if .cargo/contain-proof "$2" "$3" > /dev/null 2> "$c/err"; then
@@ -582,20 +586,47 @@ refused() {
     return 1
   }
 }
-sed 's/ --pid --fork --kill-child --mount-proc//' .cargo/contain-test > "$c/no-pid"
-sed 's/^exec unshare/unshare/' .cargo/contain-test > "$c/no-exec"
+sed 's/ --pid --fork --kill-child --mount-proc//' .cargo/contain-test > "$c/.cargo/no-pid"
+sed 's/^exec \("$(dirname "$0")\/bound-test" unshare\)/\1/' .cargo/contain-test > "$c/.cargo/no-exec"
 sed 's/grace-period = "0s"/grace-period = "10s"/' .config/nextest.toml > "$c/grace.toml"
-! cmp -s .cargo/contain-test "$c/no-pid" || { echo "no-pid: nothing planted" >&2; exit 1; }
-! cmp -s .cargo/contain-test "$c/no-exec" || { echo "no-exec: nothing planted" >&2; exit 1; }
+! cmp -s .cargo/contain-test "$c/.cargo/no-pid" || { echo "no-pid: nothing planted" >&2; exit 1; }
+! cmp -s .cargo/contain-test "$c/.cargo/no-exec" || { echo "no-exec: nothing planted" >&2; exit 1; }
 ! cmp -s .config/nextest.toml "$c/grace.toml" || { echo "grace: nothing planted" >&2; exit 1; }
-chmod +x "$c/no-pid" "$c/no-exec"
+chmod +x "$c/.cargo/no-pid" "$c/.cargo/no-exec"
+mkdir -p "$c/unbound/.cargo" && cp budgets.toml "$c/unbound/" && cp .cargo/contain-test "$c/unbound/.cargo/" || exit 1
+sed 's/^  -p MemoryMax="\$bound" -p MemorySwapMax=0 -- "\$@"$/  -- "$@"/' .cargo/bound-test > "$c/unbound/.cargo/bound-test"
+! cmp -s .cargo/bound-test "$c/unbound/.cargo/bound-test" || { echo "no-bound: nothing planted" >&2; exit 1; }
+chmod +x "$c/unbound/.cargo/bound-test"
 printf '#!/bin/sh\necho a planted refusal >&2\nexit 1\n' > "$c/bin/unshare"
 chmod +x "$c/bin/unshare"
 (PATH="$PWD/$c/bin:$PATH"; refused "refused unshare" .cargo/contain-test .config/nextest.toml "no PID namespace for a test: a planted refusal") || exit 1
-refused "no PID namespace" "$c/no-pid" .config/nextest.toml "outlived its test" || exit 1
-refused "no exec" "$c/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
+refused "no PID namespace" "$c/.cargo/no-pid" .config/nextest.toml "outlived its test" || exit 1
+refused "no exec" "$c/.cargo/no-exec" .config/nextest.toml "leader died at SIGTERM" || exit 1
+refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 (TMPDIR="$PWD/$c"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
+# The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
+# the test that allocates without end is killed by SIGKILL at its memory bound, not
+# by the timer, and its twin, which holds a little, passes. It runs in a slice of
+# twice the bound, whose peak stays under one and a half times it.
+bytes=$(numfmt --from=iec "$(sed -n '/^\[tests\]$/,/^\[/s/^memory-max = "\(.*\)"$/\1/p' budgets.toml)") || exit 1
+mkdir -p "$c/grow/src" "$c/grow/tests" "$c/grow/.config" || exit 1
+printf '[package]\nname = "grow"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n[workspace]\n' > "$c/grow/Cargo.toml"
+: > "$c/grow/src/lib.rs"
+cp lints/memory/grows.rs "$c/grow/tests/" || exit 1
+{ echo "[profile.mutants]"; sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*/&/p' .config/nextest.toml; } > "$c/grow/.config/nextest.toml"
+grep -q '^slow-timeout = ' "$c/grow/.config/nextest.toml" || { echo ".config/nextest.toml has no [profile.mutants] slow-timeout" >&2; exit 1; }
+guard=containment_$$.slice
+systemctl --user set-property --runtime "$guard" MemoryMax=$((bytes * 2)) MemorySwapMax=0 || exit 1
+(cd "$c/grow" && CARGO_TARGET_DIR="$PWD/target" systemd-run --user --scope --quiet --slice="$guard" --expand-environment=no \
+  "$OLDPWD/.cargo/contain-test" --all cargo nextest run --offline --profile mutants --no-fail-fast --cargo-quiet) > "$c/grow.log" 2>&1
+peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
+systemctl --user stop "$guard" 2> /dev/null || true
+systemctl --user revert "$guard" > /dev/null 2>&1 || true
+grep -q -E '^ +SIGKILL \[ *[0-9.]+s\] .* grows_without_end$' "$c/grow.log" &&
+  grep -q -E '^ +PASS \[ *[0-9.]+s\] .* holds_a_little$' "$c/grow.log" &&
+  ! grep -q TIMEOUT "$c/grow.log" || { echo "the planted test that allocates without end was not stopped by its memory bound:" >&2; cat "$c/grow.log" >&2; exit 1; }
+[ "$peak" -lt $((bytes * 3 / 2)) ] || { echo "the planted tests came to $peak bytes, past their bound" >&2; exit 1; }
 mkdir -p "$c/fx/mutants.out/log" "$c/fx-bin"
 fx=$c/fx/mutants.out
 printf 'a.rs:1:1: replace x\n' > "$fx/caught.txt"

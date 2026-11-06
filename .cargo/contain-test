@@ -1,16 +1,33 @@
 #!/bin/sh
-# The test runner of a mutation run (.cargo/contained-mutants): one test binary
-# in a PID namespace of its own, so when it ends the kernel ends whatever it
-# started, a program in its own session included. Nothing inside a mutated
-# program can undo that. Its temporary folder is its own too: pids repeat across
+# usage: contain-test <test binary> [argument]...
+#        contain-test --all <command> [argument]...
+#
+# The test runner of every test run, a mutation run (.cargo/contained-mutants)
+# included: one test binary in a PID namespace of its own, so when it ends the
+# kernel ends whatever it started, a program in its own session included. Nothing
+# inside a mutated program can undo that. Its temporary folder is its own too: pids repeat across
 # namespaces.
 #
 # unshare must replace this shell. It ignores SIGTERM, and a test binary that
 # is PID 1 does not take one from outside, so a termination that starts with
 # SIGTERM ends by SIGKILL, which nextest sends to the group only while the
 # group's leader is alive. A shell left as the leader dies at SIGTERM and the
-# whole tree runs on (.cargo/contain-proof holds this).
+# whole tree runs on (.cargo/contain-proof holds this). The namespace runs inside
+# the memory bound of .cargo/bound-test, which execs too.
 #
+# With --all, <command> runs with this as cargo's runner of every test binary it
+# starts, doctests included, their temporary folders under one removed at the end.
+if [ "${1:-}" = --all ]; then
+  shift
+  CONTAIN_TMP=$(mktemp -d) || exit 1
+  export CONTAIN_TMP
+  trap 'rm -rf "$CONTAIN_TMP"' EXIT
+  host=$(rustc -vV | sed -n 's/^host: //p')
+  export "CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER=$(cd "$(dirname "$0")" && pwd -P)/contain-test"
+  "$@"
+  exit
+fi
+
 # The runner's own variable is cleared: what a test runs through cargo is not a
 # test of this run.
 for v in $(env | sed -n 's/^\(CARGO_TARGET_[A-Z0-9_]*_RUNNER\)=.*/\1/p'); do
@@ -18,4 +35,4 @@ for v in $(env | sed -n 's/^\(CARGO_TARGET_[A-Z0-9_]*_RUNNER\)=.*/\1/p'); do
 done
 TMPDIR=$(mktemp -d "${CONTAIN_TMP:?}/XXXXXX") || exit 1
 export TMPDIR
-exec unshare --user --map-current-user --pid --fork --kill-child --mount-proc "$@"
+exec "$(dirname "$0")/bound-test" unshare --user --map-current-user --pid --fork --kill-child --mount-proc "$@"

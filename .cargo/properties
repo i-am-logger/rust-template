@@ -52,7 +52,7 @@ trap cleanup EXIT
 
 # Every reached test but the compile-fail cases, which hold no property.
 explore() {
-  PROPTEST_CASES=$cases PROPTEST_RNG_SEED=$seed cargo nextest run --workspace --all-features \
+  PROPTEST_CASES=$cases PROPTEST_RNG_SEED=$seed "$(dirname "$0")/contain-test" --all cargo nextest run --workspace --all-features \
     --cargo-profile qa --no-fail-fast --no-tests=pass --cargo-quiet --no-capture \
     -E "($reach) & not binary(typesystem)" > "$log" 2>&1
 }

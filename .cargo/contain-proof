@@ -58,6 +58,27 @@ IFS= read -r -t 3 -u 3 line || status=$?
 [ "$status" -le 128 ] || refuse "SIGKILL to the group left the test running"
 exec 3<&-
 
+# A test that allocates without end is killed at budgets.toml's [tests] memory-max
+# (.cargo/bound-test), not left to its timer. It runs in a slice of twice the
+# bound, so a runner with no bound is stopped too, and told apart by the slice's
+# peak, which stays under one and a half times the bound only where the runner
+# held it. tail on /dev/zero buffers a line that never ends, so it grows evenly.
+bound=$(sed -n '/^\[tests\]$/,/^\[/s/^memory-max = "\(.*\)"$/\1/p' "$(dirname "$0")/../budgets.toml")
+bytes=$(numfmt --from=iec "$bound" 2> /dev/null) || refuse "budgets.toml's [tests] memory-max is no size: '$bound'"
+guard=contain_proof_$$.slice
+systemctl --user set-property --runtime "$guard" MemoryMax=$((bytes * 2)) MemorySwapMax=0 ||
+  refuse "no user service manager to bound a test's memory in"
+status=0
+systemd-run --user --scope --quiet --slice="$guard" --expand-environment=no \
+  "$runner" tail /dev/zero 2> "$CONTAIN_TMP/bound.err" || status=$?
+peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
+systemctl --user stop "$guard" 2> /dev/null || true
+systemctl --user revert "$guard" > /dev/null 2>&1 || true
+[ "$status" -eq 137 ] ||
+  refuse "a test that allocates without end ended with status $status, not by SIGKILL at its memory bound: $(tr "\n" " " < "$CONTAIN_TMP/bound.err")"
+[ "$peak" -lt $((bytes * 3 / 2)) ] ||
+  refuse "a test that allocates without end came to $peak bytes, past its memory bound of $bound: the runner bounds no memory"
+
 period=$(sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*period = "\([0-9][0-9]*\)s", terminate-after = 1, grace-period = "0s".*/\1/p' "$config")
 [ -n "$period" ] ||
   refuse "$config needs [profile.mutants] slow-timeout with a period in seconds, terminate-after = 1 and grace-period = \"0s\""

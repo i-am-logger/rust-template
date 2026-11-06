@@ -295,6 +295,21 @@ A census of what would reach a signer has to remove these entries to run, and mu
 override both `gpg.program` and `gpg.openpgp.program`, since a machine's config can set
 the second, and it takes precedence for OpenPGP.
 
+### A test's memory
+
+Each test binary of the unit check's suite in a cgroup of its own, its `memory.peak`
+read when it ended, one run (2026-11-06): 33 tests, 57 processes. The largest,
+95.7 MiB, was `illegal_programs_do_not_compile_and_their_twins_do`, which runs rustc on
+the compile-fail cases; the next, 6.6 MiB. `memory.peak` counts page cache too, so these
+are at most what each test held. `[tests] memory-max` in `budgets.toml` is `1G`, about
+ten times the largest.
+
+Under that bound, through `.cargo/contain-test` in nextest's mutants profile, the
+planted `grows_without_end` (`lints/memory/grows.rs`) was killed by SIGKILL in 0.171 s,
+where the profile's timer would have ended it at 30 s, and its twin, holding 16 MiB,
+passed. With the bound taken out of a copy of `.cargo/bound-test`, the same test ran on
+until a slice of twice the bound stopped it, at 2,147,483,648 bytes. One run each.
+
 ### Instructions on a fixed input
 
 `valgrind --tool=cachegrind --cache-sim=no` over a program that drives `Machine` with

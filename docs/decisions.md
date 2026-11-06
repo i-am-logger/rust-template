@@ -64,3 +64,21 @@ would catch is missed, and the commit is red; limit: the lines a commit changes.
 **Cost:** the example in a doc comment is written again as a test.
 
 **Reverses if:** a mutation run comes to run doctests too.
+
+### D4. Every test has a memory bound, and a runaway ends at it
+
+Each test binary runs in a cgroup of its own whose `MemoryMax` is `budgets.toml`'s
+`[tests] memory-max`, with no swap, and in a PID namespace of its own
+(`.cargo/contain-test`, `.cargo/bound-test`): in the unit, properties and doctests
+checks and in a mutation run. A test that allocates without end is killed by SIGKILL at
+the bound, and nextest reports it failed, so a mutant it ran under counts as caught. The
+bound is a value the project declares, from its largest per-test peak and a margin
+(`MEASUREMENTS.md`); a tool that starts this project's tests reads it there. Each test's
+cgroup sits in the slice of the run that started it, so the run's own bound holds its
+tests too.
+
+**Evidence:** on 2026-11-05 at 23:01 a mutant of a list's ordering that pushed without end ran in 32 tests at once, each bounded only by its timer, which ended them at 341 to 351 s. With no memory bound on them, and shielded from the kernel's out-of-memory killer by the machine's configuration, they and the machine's other work filled RAM and swap, and systemd-oomd ended the desktop session. Here the planted test that allocates without end is killed in 0.171 s at a `1G` bound, where nextest's mutants timer would have ended it at 30 s.
+
+**Cost:** a machine with no user service manager runs no tests here (`systemd-run --user`), as one with no PID namespace already runs no mutation; a test that needs more than the bound fails until the bound is raised, in a commit of its own that says why.
+
+**Reverses if:** cargo or nextest bounds a test's memory itself: the bound moves to its configuration, and the runner goes.

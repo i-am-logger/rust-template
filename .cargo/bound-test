@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# usage: bound-test <test binary> [argument]...
+#
+# Runs one test binary in a cgroup of its own, bounded by budgets.toml's [tests]
+# memory-max, with no swap (D4): a test that allocates without end is killed by the
+# kernel at that bound, and nextest reports it as failed by SIGKILL, where its
+# timer would have held it for the whole period. systemd-run runs the test itself,
+# so it stays its group's leader for nextest's kill, and --slice-inherit keeps it in
+# the slice of the run that started it. Its arguments are passed as they are:
+# systemd-run expands none of their `$`. .cargo/contain-test runs it inside a PID
+# namespace, which ends what the test started when the test ends.
+set -euo pipefail
+
+budgets=$(cd "$(dirname "$0")/.." && pwd -P)/budgets.toml
+bound=$(sed -n '/^\[tests\]$/,/^\[/s/^memory-max = "\([0-9][0-9]*[KMGT]\{0,1\}\)"$/\1/p' "$budgets")
+[ -n "$bound" ] || {
+  echo "bound-test: $budgets declares no [tests] memory-max, a size such as \"1G\"" >&2
+  exit 1
+}
+exec systemd-run --user --scope --quiet --slice-inherit --expand-environment=no --unit="bound-test-$$-$(date +%s%N)" \
+  -p MemoryMax="$bound" -p MemorySwapMax=0 -- "$@"

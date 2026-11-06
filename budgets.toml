@@ -18,6 +18,14 @@ names = ["get", "of", "from_host", "threshold_ms"]
 [docs]
 claude_md_bytes = 2033
 
+# The memory each test process may use, its whole tree, with no swap (D4): a
+# size systemd takes. .cargo/bound-test holds every test run to it, and every
+# tool that starts this project's tests reads it here. About ten times the
+# largest per-test peak measured (MEASUREMENTS.md); raise it only in a commit
+# of its own that says why.
+[tests]
+memory-max = "1G"
+
 [crates.my-project-domain]
 # A crate-root `#![expect]`: rustc takes non_ascii_idents only there, and zerocopy's
 # derive expands to a name that is not ASCII (docs/decisions.md D1).
