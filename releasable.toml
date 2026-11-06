@@ -436,7 +436,7 @@ done
 [[watch.check]]
 name = "new-project"
 on = "inputs"
-paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
+paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "docs/decisions.md", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
