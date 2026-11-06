@@ -55,7 +55,9 @@ A function's behaviour is held by a unit or integration test, which nextest runs
 so does a mutation run. A doctest shows how to call it, and holds nothing.
 `accountable check coverage` counts calls in test code alone (`tests/` and
 `#[cfg(test)]`), so a public function of domain or core that only a doctest calls is
-refused.
+refused. In every crate, and at every visibility, `mutants-diff` holds it: it runs
+nextest (`.cargo/mutants.toml`), which runs no doctests, so a mutant only a doctest
+would catch is missed, and the commit is red; limit: the lines a commit changes.
 
 **Evidence:** in cargo-watch-tests (`e31f7e3`), several pure functions were tested only by doctests, which its mutation run under nextest did not run, so each of their mutants counted as missed. With unit tests, and five functions that read the process's environment split into pure ones, the caught mutants of `run.rs` and `cargo.rs` went from 32 of 124 to 93 of 121. Here, a public function of core that only a doctest calls is refused by `accountable check coverage`, and passes once a unit test calls it.
 
