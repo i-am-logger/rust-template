@@ -497,7 +497,7 @@ inputs=$("${RELEASABLE:-releasable}" watch key new-project | tail -n +2 | cut -f
 [ -n "$inputs" ] || { echo "the new-project check reads no files" >&2; exit 1; }
 named=$({
   git diff -U0 --no-color --no-renames "$base" -- . | awk -v names="$names" '/^\+\+\+ /{file=substr($0, 7)} /^\+/ && !/^\+\+\+ / && $0 ~ names {print file}'
-  git ls-files -z --others --exclude-standard | xargs -0 -r grep -l -I -E "$names" --
+  git ls-files -z --others --exclude-standard | xargs -0 -r awk -v names="$names" '$0 ~ names { print FILENAME; nextfile }'
 } | sort -u) || exit 1
 missing=$(comm -23 <(printf '%s\n' "$named" | sed '/^$/d') <(printf '%s\n' "$inputs" | sort -u))
 [ -z "$missing" ] || { printf 'names the template'"'"'s crates, and the new-project check does not read it (add it to its paths):\n%s\n' "$missing" >&2; exit 1; }
