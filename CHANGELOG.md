@@ -1,0 +1,127 @@
+# Changelog
+
+All notable changes to this project are documented here.
+
+# v0.22.5-beta · 2026-11-06 · 92 commits
+
+‼ Breaking Features [1]
+★ Features [20]
+✓ Bug Fixes [56]
+↑ Performance [1]
+✎ Documentation [9]
+⟳ CI [1]
+⚙ Chores [4]
+
+## ‼ BREAKING CHANGES
+
+- rebuild the template around six enforced pillars (#4)
+
+## ★ FEATURES
+
+- **lints:** each lint the template denies is seen catching a planted fault, and the twenty that cannot fire are left out with their reason
+- **new-project:** a new project signs its pre-releases with the tool's own key, and each commit is mutation-tested on its own change
+- **measure:** a fixed input through every event kind gives an instruction count the same on any load
+- **new-project:** dev-new makes a copy of the template a project of its own
+- **tests:** no test can sign with a key of this machine
+- **citations:** every domain type says what it means, from a source or a named concept, on accountable v0.24.5-beta
+- **lints:** every clippy group, the restriction lints and what rustc leaves off are denied, at 0 findings
+- **mutants:** mutation testing covers every crate a diff touches, with no role or crate filter
+- **properties:** each commit explores new property cases, with a seed from its content and no by-hand step
+- **mutants:** a commit's mutation run compares only with the last commit that passed, on releasable v1.64.19-beta
+- **advisories:** dependencies are checked against the RustSec database on each change, with no network and no by-hand step
+- **gates:** the gates come from the accountable program, pinned by its tag, and xtask is gone
+- **docs:** every public item of domain and core shows a running example that asserts what its doc says, and every domain type cites what it models
+- **docs:** domain and core open with a runnable example, a core example runs with the tests, and private docs are checked too
+- **pillars:** arch holds the event-driven core's shape, every record that crosses a boundary, and a quarantine crate's lints, and an adopting workspace lists what it cannot meet yet
+- **ci:** releasable runs every check as a watch under devenv up, and makes a beta of each development commit that passes
+- **devshell:** commits go through dev-commit, and entering the shell changes no file
+- **release:** release-plz publishes from the version on crates.io, treefmt formats every file, and the repository has contributing, conduct and security guides
+- **ci:** CI runs every devenv check with warnings as errors and reports coverage, and release-please publishes the crate to crates.io
+- **template:** a Rust CLI template: a devenv shell with the toolchain, a CI workflow running devenv test, and a release job
+
+## ✓ BUG FIXES
+
+- **new-project:** the new-project check runs only when a file it reads moves
+- **new-project:** a project is made and checked on any machine, and only a pre-release needs the machine's signer
+- **signing:** pre-releases are signed by the machine's signing service, and a new project asks its own instance
+- **lints:** semicolon_outside_block leaves the strict set, and semicolon_inside_block stays
+- **lints:** the twenty lints no plant can show stay denied, and dropping one is red
+- **new-project:** a project made from a release starts with none of the template's releases, at 0.1.0
+- **new-project:** dev-new succeeds once no TEMPLATE note is left
+- **new-project:** dev-new says what is still yours to write
+- **core:** the class table is back, since a match on every byte cost 5.5% in instructions
+- **tests:** a test that asks for a signature itself fails, and reaches a signer only by naming it
+- **mutants:** the re-check's unmutated run builds apart from the mutants
+- **mutants:** a re-check says how the unmutated run failed, and shows its output
+- **mutants:** a catch by timeout stands only if the test passes unmutated and the mutant overruns again
+- **shell:** a caller's exported linker or flags no longer change what this shell builds
+- **checks:** containment reads no crate's code, and dev-ci works again
+- **mutants:** end-to-end tests stay in mutation runs and run last
+- **lints:** a fixed sleep fails the build, so nothing waits by the clock
+- **mutants:** a mutant that loops dies in 30 s, not 60
+- **mutants:** with nothing that passed, only a first commit compares with the empty tree
+- **checks:** the properties check runs only what a commit can reach, and mutants-diff no longer depends on where crates live
+- **mutants:** one job keeps its warm target folder, and the compile-fail test leaves mutation runs
+- **advisories:** each run says the date of the database it read, so an old list shows on a green
+- **mutants:** a mutant that only leaves something unused is tested, each job builds alone, and a run stops at the first failure
+- **watch:** a document edit no longer reruns the gates that read only the crates and their policy files
+- **mutants:** no task tests every mutant, and what a diff cannot see is stated as a limit
+- **mutants:** a refused namespace says why in the proof's own message, a masked /proc in a container included
+- **mutants:** a commit with no mutant in its changed lines no longer runs the workspace's tests
+- **mutants:** a killed mutation run leaves no copies behind, in the watch's scratch folder for the run
+- **mutants:** a test failing for its temporary folder no longer counts as catching a mutant, and the whole workspace runs contained first
+- **mutants:** a mutation run fails if its slowest test is near the period, since a correct test past it counts as catching a mutant
+- **mutants:** a mutant that loops forever is caught rather than turning the check red, and a check proves the containment holds
+- **ci:** mutation testing runs on a commit, not while a tree is being edited
+- **mutants:** every test of a mutation run is in a PID namespace, so a mutant that loops forever cannot outlive the run
+- **lints:** every public item must be documented, and a broken, private or unreadable doc link or code block fails the build
+- **ci:** the whole-tree checks are on = "tree", so the unit check is the one test runner releasable reads
+- **lints:** the workspace denies multiple_unsafe_ops_per_block, so a quarantine crate can state the same lints and differ only in unsafe_code
+- **ci:** the watch runs releasable v1.21.38-beta, whose dashboard at 127.0.0.1:7842 is the new development page
+- **ci:** the watch runs releasable v1.19.36-beta, which counts a pre-release from the commits it folds
+- **mutants:** a mutant counts as caught only after every test passes in a copy of the tracked tree
+- **ci:** the watch runs releasable v1.0.0-beta.31, which upgrades a running watch in place and names pre-releases by the next major
+- **ci:** the watch runs releasable v1.0.0-beta.27, which follows dev-shell changes in place and checks pre-releases in a worktree of its own
+- **test:** the allocation test honours --skip, as libtest does
+- **test:** the allocation test runs alone on its main thread, so libtest's own allocations never count against the hot path
+- **xtask:** one controls run at a time per checkout, so the watch's run and one by hand never break each other
+- **xtask:** the docs gate finds a named path or link only where git tracks it or would add it, so a checkout and a clean clone get one verdict
+- **ci:** the watch's dashboard serves its page at http://127.0.0.1:7842/, on releasable v1.0.0-beta.25
+- **test:** a failing allocation test saves its heap profile under target/, not beside the source
+- **test:** the illegal programs and their twins build in one trybuild test, so a pass twin never compiles its illegal twin's source
+- **mutants:** a mutation run copies only the tracked tree, and builds it on disk rather than in /tmp
+- **ci:** the watch runs releasable v1.0.0-beta.20, which never stores a result from a run whose inputs were written, and prints each check's verdict
+- **toolchain:** every check compiles with one exact rustc, 1.99.1, named in rust-toolchain.toml
+- **xtask:** the gates pass clippy at any MSRV, so a project with a newer rust-version than the template copies xtask unchanged
+- **ci:** the features check builds a copy of the tree, so it never strips dev-dependencies from under the checks running beside it
+- **devshell:** the dev shell builds again, on releasable v1.0.0-beta.12
+- **claude:** the rust-pillars plugin comes from the local checkout, not GitHub
+- **ci:** a merge to master stays green: the release-PR job runs only when the repository variable RELEASE_PR is true
+
+## ↑ PERFORMANCE
+
+- **qa:** a change rebuilds for the unit check in about 0.3 s rather than 5 s, with no LTO in the qa profile
+
+## ✎ DOCUMENTATION
+
+- **measurements:** two overlapping ranges said no cost, and now say can't tell
+- **tests:** the signing guard's other limits, and what a census must override
+- **measurements:** what the timeout re-check has not been seen doing, and its limit
+- **readme:** the README opens with what a project gets, and says it needs x86_64 Linux
+- **readme:** the README opens with what the template gives you and how to start, and the detailed gate tables move to CONTRIBUTING
+- **mutants:** a workspace whose tests start the whole program first tries leaving them out of mutation runs
+- **readme:** a release is on master and a pre-release on pre-release, and the README no longer names a home folder
+- **pillars:** no crate may hold unsafe code, with no exception; what needs it is reached through an audited crate that wraps it safely
+- **release:** a pre-release is named X.Y.Z-beta within the last final's major and X.Y.Z-beta.N toward a new one, and a wip commit makes none
+
+## ⟳ CI
+
+- **cache:** CI reuses the Nix store and cargo builds between runs, unused code fails the build, and the README shows the crate's badges
+
+## ⚙ CHORES
+
+- **deps:** the watch runs releasable v1.51.2-beta, the re-made tag of the same code as v1.70.25-beta
+- **layers:** layers.toml declares what each role holds and what the project requires
+- **deps:** the watch runs releasable v1.60.2-beta, whose clean dev shell carries the signing programs a pre-release needs
+- **deps:** the watch runs releasable v1.41.110-beta, whose pre-releases are the version their changes reach and whose runs each get a scratch folder
+
