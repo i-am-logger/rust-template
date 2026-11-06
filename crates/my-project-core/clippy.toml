@@ -31,36 +31,38 @@ disallowed-methods = [
   { path = "std::mem::ManuallyDrop::new", reason = "pillar 4: own, don't leak -- use an RAII guard" },
   { path = "core::mem::forget", reason = "pillar 4: own, don't leak -- use an RAII guard" },
   { path = "core::mem::ManuallyDrop::new", reason = "pillar 4: own, don't leak -- use an RAII guard" },
-  # Waits (D2): a wait ends on the event, never on a timer or a poll. A test whose
-  # event cannot come then fails at once, on a second event that always comes,
-  # where a timer would hold it, and every mutant it catches, for the whole period.
+  # Waits (D2): a wait ends on its event, never on a poll, a sleep or a timer alone. A
+  # test whose event cannot come then fails at once, on a second event that always
+  # comes, where a timer would hold it, and every mutant it catches, for the whole
+  # period. A deadline as a backstop goes through the one helper that may wait with
+  # one (`event_within`), the only place clippy::disallowed_methods is expected.
   # tokio is not in the graph, so its paths are allow-invalid: they cost nothing
   # until someone adds the crate.
-  { path = "std::thread::sleep", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::thread::park_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::sync::mpsc::Receiver::try_recv", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::sync::mpsc::Receiver::try_iter", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::sync::Condvar::wait_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::sync::Condvar::wait_timeout_while", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::process::Child::try_wait", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::net::TcpStream::connect_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::net::TcpStream::set_read_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::net::TcpStream::set_write_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::net::UdpSocket::set_read_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::net::UdpSocket::set_write_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::os::unix::net::UnixStream::set_read_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::os::unix::net::UnixStream::set_write_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::os::unix::net::UnixDatagram::set_read_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::os::unix::net::UnixDatagram::set_write_timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::thread::sleep_ms", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::thread::park_timeout_ms", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "std::sync::Condvar::wait_timeout_ms", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)" },
-  { path = "tokio::time::sleep", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)", allow-invalid = true },
-  { path = "tokio::time::sleep_until", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)", allow-invalid = true },
-  { path = "tokio::time::timeout", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)", allow-invalid = true },
-  { path = "tokio::time::timeout_at", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)", allow-invalid = true },
-  { path = "tokio::time::interval", reason = "wait on the event, never a timer or a poll: a wait that cannot be met fails on a second event that always comes (a child's exit, a channel closing, EOF)", allow-invalid = true },
+  { path = "std::thread::sleep", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come" },
+  { path = "std::thread::park_timeout", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come" },
+  { path = "std::sync::mpsc::Receiver::recv_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::sync::mpsc::Receiver::try_recv", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come" },
+  { path = "std::sync::mpsc::Receiver::try_iter", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come" },
+  { path = "std::sync::Condvar::wait_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::sync::Condvar::wait_timeout_while", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::process::Child::try_wait", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come" },
+  { path = "std::net::TcpStream::connect_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::net::TcpStream::set_read_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::net::TcpStream::set_write_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::net::UdpSocket::set_read_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::net::UdpSocket::set_write_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::os::unix::net::UnixStream::set_read_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::os::unix::net::UnixStream::set_write_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::os::unix::net::UnixDatagram::set_read_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::os::unix::net::UnixDatagram::set_write_timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "std::thread::sleep_ms", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come" },
+  { path = "std::thread::park_timeout_ms", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come" },
+  { path = "std::sync::Condvar::wait_timeout_ms", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)" },
+  { path = "tokio::time::sleep", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come", allow-invalid = true },
+  { path = "tokio::time::sleep_until", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come", allow-invalid = true },
+  { path = "tokio::time::timeout", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)", allow-invalid = true },
+  { path = "tokio::time::timeout_at", reason = "a wait with a deadline goes through the one helper, event_within in crates/my-project/tests/support/wait.rs (D2)", allow-invalid = true },
+  { path = "tokio::time::interval", reason = "never a poll or a sleep (D2): block on the event, and a second event that always comes (a child's exit, a channel closing, EOF) ends the wait when it cannot come", allow-invalid = true },
   # Sans-IO (pillar 2): no thread, no ambient randomness. `rand` is not in the
   # graph, so its paths are marked allow-invalid: they cost nothing until
   # someone adds the crate, which is exactly when they must fire.

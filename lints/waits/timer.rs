@@ -1,6 +1,7 @@
 //! A test that waits for a reply the code under test never sends, and fails only
-//! when its timer runs out, beside every other timed wait and poll: clippy's
-//! `disallowed_methods` refuses each line marked `// banned`, and no other.
+//! when its timer runs out, beside a spin that polls for it and every other timed
+//! wait and poll: clippy's `disallowed_methods` refuses each line marked `// banned`,
+//! and no other.
 
 use std::io;
 use std::net::{SocketAddr, TcpStream, UdpSocket};
@@ -28,7 +29,11 @@ pub fn waits(
     to: &SocketAddr,
 ) -> io::Result<()> {
     let (tcp, udp, unix, datagram) = sockets;
-    let _polled = replies.try_recv(); // banned
+    let mut polled = replies.try_recv(); // banned
+    while polled.is_err() {
+        thread::yield_now();
+        polled = replies.try_recv(); // banned
+    }
     let _drained = replies.try_iter().count(); // banned
     let (lock, condvar) = ready;
     let guard = lock.lock().unwrap();

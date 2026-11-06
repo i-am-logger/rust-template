@@ -29,16 +29,22 @@ in the table; what is left out says why. Both are in `lints/EXCLUDED.md`.
 
 **Reverses if:** a lint's findings cost more to pay than the faults it stops: drop it here with the reason.
 
-### D2. A wait ends on the event, never on a timer
+### D2. A wait ends on its event, never on a poll, a sleep or a timer alone
 
 A test that waits for an event fails, when the event cannot come, on a second event
 that always comes: a child's exit, the channel's other end closing, EOF. It never
-fails by a timer running out. The timed waits and polls of std are banned in each
-`clippy.toml`, and the `event-waits` check shows each one refused on
-`lints/waits/timer.rs`, a test that fails only when its timer runs out.
+fails by a timer running out, and nothing loops to look again. A deadline is allowed
+as a backstop on a wait that ends on its event, and only through one helper,
+`event_within` in `crates/my-project/tests/support/wait.rs`: the next event on a
+channel, `Missed::Closed` at once when its sender's end closes, or
+`Missed::Deadline` once the stated deadline passes. Every timed wait and poll of std
+is banned in each `clippy.toml`. The `event-waits` check shows each one refused in
+`lints/waits/timer.rs`, a test that fails only when its timer runs out, beside a spin
+that polls for its reply, and nothing refused through `event_within`. The
+`wait-deadlines` check holds `event_within` as the one place the lint is expected.
 
-**Evidence:** in releasable (radicle-release `1ad87b4`), 9 tests that failed only by their timer were made to fail on the run they saw, and the same mutants' test time went from 621 s to 136 s: each mutant those tests caught had waited out a timer.
+**Evidence:** in releasable (radicle-release `1ad87b4`), 9 tests that failed only by their timer were made to fail on the run they saw, and the same mutants' test time went from 621 s to 136 s: each mutant those tests caught had waited out a timer. Polling is ruled out on the owner's word, "polling is an anti pattern in realtime event driven system", and the same rule allows a stated deadline on a blocked wait.
 
 **Cost:** a test is designed with its second event: the code under test owns a sender it drops, a child it waits on, a stream it reads to EOF. Production code is held to it too.
 
-**Reverses if:** a wait has no second event that always comes: expect `clippy::disallowed_methods` at that line, with the reason.
+**Reverses if:** ~~a wait has no second event that always comes: expect `clippy::disallowed_methods` at that line, with the reason.~~ Replaced (wait-deadlines): an expect outside `event_within` is refused. A wait that needs another shape of deadline, such as on a child's exit or a socket's read, is written beside `event_within` in the same module, and the `wait-deadlines` check counts it.
