@@ -19,9 +19,9 @@ owner, who holds a veto.
 
 Every clippy group, the restriction lints and what rustc leaves off are denied in
 `[workspace.lints]`, at 0 findings. Each lint the table names fires on its plant in
-`lints/plants` (the `lint-plants` check), so a lint that never fires is not kept as
-if it held: the twenty that cannot fire on edition 2024 code on stable rustc are left
-out with the rest, each for its reason, in `lints/EXCLUDED.md`.
+`lints/plants` (the `lint-plants` check). The twenty no plant can show on edition
+2024 code on stable rustc stay denied, listed with their reasons and checked to stay
+in the table; what is left out says why. Both are in `lints/EXCLUDED.md`.
 
 **Evidence:** each exclusion by reading the lint and, for those last ruled on, by planting its fault in a scratch crate; each kept lint by its plant. Paying the set down changed no outcome, 0 missed, and it cost +6.1% in instructions on a fixed input, mostly a table written as a `match`; the table came back, and the rest is +0.3% (`MEASUREMENTS.md`).
 

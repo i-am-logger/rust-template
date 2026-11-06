@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
-# usage: lint-plants <plants folder> <Cargo.toml> <clippy.toml>
+# usage: lint-plants <plants folder> <Cargo.toml> <clippy.toml> <EXCLUDED.md>
 #
 # Every lint the manifest's [workspace.lints] denies by name has a plant,
 # <plants>/<tool>/<lint>.rs, and that lint fires on it as an error under the
 # manifest's own lint table: so each lint the table names is seen catching a
 # fault. A group's plant names the member it shows with a first line
 # `// fires: <lint>`. A plant whose first line is `// crate` is a crate root of
-# its own; the rest are modules of one crate.
+# its own; the rest are modules of one crate. A lint no plant can show is listed,
+# one a line, under EXCLUDED.md's "Denied, no plant possible" heading, and each
+# one listed there must still be denied.
 set -euo pipefail
 shopt -s nullglob
 plants=$(cd "$1" && pwd -P)
 manifest=$(realpath "$2")
 clippy_toml=$(realpath "$3")
+excluded=$(realpath "$4")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export CARGO_TARGET_DIR=$work/target PLANTS_WORK=$work
@@ -24,6 +27,12 @@ denied() {
   awk '/^\[workspace\.lints\./ { t = $0; sub(/^\[workspace\.lints\./, "", t); sub(/\]$/, "", t); next }
        /^\[/ { t = "" }
        t != "" && /^[a-z_0-9]+ = / && /"(deny|forbid)"/ { print t " " $1 }' "$manifest"
+}
+
+# "<tool> <lint>" for each lint listed as denied with no plant possible.
+unplantable() {
+  awk '/^## / { on = ($0 ~ /^## Denied, no plant possible/); next }
+       on && /^- `[a-z]+::[a-z_0-9]+`/ { l = $2; gsub(/[`:]/, " ", l); split(l, p, " "); print p[1] " " p[2] }' "$excluded"
 }
 
 # A crate in <dir> holding the table's sections that match <regex>, with a copy
@@ -83,12 +92,22 @@ done
 for json in "$work"/*.json; do fired "$json" "${json%.json}"; done | sort -u > "$work/fired"
 
 status=0
+denied | sort > "$work/denied"
+unplantable | sort > "$work/unplantable"
+while read -r tool lint; do
+  echo "$tool::$lint: listed as denied with no plant possible, and the table does not deny it" >&2
+  status=1
+done < <(comm -13 "$work/denied" "$work/unplantable")
 while read -r tool lint; do
   plant=$plants/$tool/$lint.rs
   [ -f "$plant" ] || [ ! -f "$plants/$tool/$lint/mod.rs" ] || plant=$plants/$tool/$lint/mod.rs
   if [ ! -f "$plant" ]; then
-    echo "$tool::$lint: no plant at ${plant#"$plants"/}" >&2
-    status=1
+    if grep -qxF "$tool $lint" "$work/unplantable"; then
+      echo "ok $tool::$lint: denied, no plant possible"
+    else
+      echo "$tool::$lint: no plant at ${plant#"$plants"/}" >&2
+      status=1
+    fi
     continue
   fi
   code=$lint
@@ -106,5 +125,5 @@ while read -r tool lint; do
     echo "$tool::$lint: $code does not fire on its plant" >&2
     status=1
   fi
-done < <(denied)
+done < "$work/denied"
 exit "$status"

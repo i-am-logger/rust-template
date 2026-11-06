@@ -1,11 +1,11 @@
-# Lints left out of the strict set
+# The strict set: what is left out, and what no plant can show
 
 `Cargo.toml`'s `[workspace.lints]` denies every clippy group, the restriction
 lints and what rustc and rustdoc leave off, by name (`docs/decisions.md` D1).
 Each lint it names has a plant in `lints/plants/<tool>/<lint>.rs`, a fault that
-lint must catch, and the `lint-plants` check fails when one does not fire. A
-group's plant shows one of its members. What is left out is here, each with its
-reason.
+lint must catch, and the `lint-plants` check fails when one does not fire, or is
+denied with no plant possible, below. A group's plant shows one of its members.
+What is left out is here, each with its reason.
 
 ## No fault class
 
@@ -34,18 +34,34 @@ reason.
 - `unnameable_types`: a sealed trait is a public item with a private name
 - `unused_crate_dependencies`: false positives across a package's targets, by its own docs
 
-## Never fires on this workspace
+## Denied, no plant possible on edition 2024 stable
 
-The workspace is edition 2024 on stable rustc, so these find nothing to catch:
-each plant written for them fired nothing.
+These stay denied: each costs nothing, and catches its fault if an edition, a
+toolchain or a dependency brings that fault back. No plant can show one today,
+since the workspace is edition 2024 on stable rustc. The `lint-plants` check reads
+this list, one lint a line: each must still be denied in the table, and each lint
+the table denies with no plant must be here.
 
-- `deprecated_safe_2024`, `missing_unsafe_on_extern`, `rust_2021_incompatible_or_patterns`, `rust_2024_incompatible_pat`, `unsafe_attr_outside_unsafe`: edition 2024 refuses the code itself, as an error
-- `absolute_paths_not_starting_with_crate`, `keyword_idents_2018`: migrate code of the 2015 edition
-- `rust_2021_incompatible_closure_captures`, `rust_2021_prefixes_incompatible_syntax`, `rust_2021_prelude_collisions`: migrate code of the 2018 edition
-- `edition_2024_expr_fragment_specifier`, `if_let_rescope`, `impl_trait_overcaptures`, `keyword_idents_2024`, `rust_2024_guarded_string_incompatible_syntax`, `rust_2024_prelude_collisions`, `tail_expr_drop_order`: migrate code of the 2021 edition
-- `unstable_features`: stable rustc refuses `#![feature]` itself (E0554), and `rust-toolchain.toml` pins a stable release
-- `linker_info`: "forwards warnings from the linker that are known to be informational-only" [[source: rustc-lint-listing §linker-info]], which say nothing about the source
-- `deprecated_in_future`: not among the lints the rustc book lists as allowed by default [[source: rustc-lint-listing §index]], and a crate's own `#[deprecated(since = "99.0.0")]` does not trigger it
+- `rust::deprecated_safe_2024`: edition 2024 refuses the code itself, as an error
+- `rust::missing_unsafe_on_extern`: edition 2024 refuses the code itself, as an error
+- `rust::rust_2021_incompatible_or_patterns`: edition 2024 refuses the code itself, as an error
+- `rust::rust_2024_incompatible_pat`: edition 2024 refuses the code itself, as an error
+- `rust::unsafe_attr_outside_unsafe`: edition 2024 refuses the code itself, as an error
+- `rust::absolute_paths_not_starting_with_crate`: migrates code of the 2015 edition
+- `rust::keyword_idents_2018`: migrates code of the 2015 edition
+- `rust::rust_2021_incompatible_closure_captures`: migrates code of the 2018 edition
+- `rust::rust_2021_prefixes_incompatible_syntax`: migrates code of the 2018 edition
+- `rust::rust_2021_prelude_collisions`: migrates code of the 2018 edition
+- `rust::edition_2024_expr_fragment_specifier`: migrates code of the 2021 edition
+- `rust::if_let_rescope`: migrates code of the 2021 edition
+- `rust::impl_trait_overcaptures`: migrates code of the 2021 edition
+- `rust::keyword_idents_2024`: migrates code of the 2021 edition
+- `rust::rust_2024_guarded_string_incompatible_syntax`: migrates code of the 2021 edition
+- `rust::rust_2024_prelude_collisions`: migrates code of the 2021 edition
+- `rust::tail_expr_drop_order`: migrates code of the 2021 edition
+- `rust::unstable_features`: stable rustc refuses `#![feature]` itself (E0554), and `rust-toolchain.toml` pins a stable release
+- `rust::linker_info`: "forwards warnings from the linker that are known to be informational-only" [[source: rustc-lint-listing §linker-info]], which say nothing about the source
+- `rust::deprecated_in_future`: not among the lints the rustc book lists as allowed by default [[source: rustc-lint-listing §index]], and a crate's own `#[deprecated(since = "99.0.0")]` does not trigger it
 
 ## Held by other means
 
