@@ -22,10 +22,11 @@ case $run_slice in
 esac
 grep -q -F "/$run_slice/" /proc/self/cgroup ||
   refuse "RELEASABLE_RUN_SLICE names $run_slice, which does not hold this process"
+# Its scratch is made in the run's own folder, which goes when the run ends (D7).
+"$root/.cargo/run-scratch" contain-proof || exit 1
 
 CONTAIN_TMP=$(mktemp -d)
 export CONTAIN_TMP
-trap 'rm -rf "$CONTAIN_TMP"' EXIT
 
 # A test killed at its memory bound leaves no failed unit in the service manager,
 # one more for every kill: the unit it runs in is unloaded when it ends, killed or

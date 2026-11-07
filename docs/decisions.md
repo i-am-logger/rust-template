@@ -223,8 +223,10 @@ script or test makes its scratch only under `TMPDIR` (`mktemp -d`, `std::env::te
 `tempfile::tempdir`), never under a fixed path, the repository's `target/`, or `/tmp`
 by name: what it makes there goes when the run goes, and nothing else has to. The
 features check builds its copy of the tree there, and the containment check its
-planted runners; the one control that needs a folder inside the workspace points
-`TMPDIR` at `target/` itself.
+planted runners; ~~the one control that needs a folder inside the workspace points
+`TMPDIR` at `target/` itself~~ the control that needs a run's folder inside a
+workspace makes both inside the check's own folder (replaced once the runners
+refused any `TMPDIR` but the run's, which `target/` is not).
 
 An exit trap is no substitute: a SIGKILL runs none, so what removes a run's scratch
 is the run's folder, not the script that made it.
@@ -232,12 +234,20 @@ is the run's folder, not the script that made it.
 What enforces it:
 
 - The runners (`.cargo/contain-test`, `.cargo/contain-proof`, `.cargo/contained-mutants`)
-  refuse a `TMPDIR` that is not the run's own: it must equal the folder releasable
-  names in `RELEASABLE_RUN_TMP` and exist. A planted runner whose `TMPDIR` is under
-  `/tmp`, one with the variable unset, one whose variable names another folder, and
-  one inside the workspace are each refused for it. Once they refuse, their own exit
-  traps go. Not yet in force: no releasable release names the folder yet; until one
-  does, the runners keep their exit traps.
+  refuse a `TMPDIR` that is not the run's own (`.cargo/run-scratch`): the folder
+  releasable names in `RELEASABLE_RUN_TMP` must exist, and a runner that starts a
+  run's work (`contain-proof`, `contained-mutants`, `contain-test --all`) needs
+  `TMPDIR` to be it, while a test's runner, handed a folder made inside it, needs
+  `TMPDIR` inside it. Every command the watch runs is given the folder as both
+  (releasable v1.61.2-beta); `releasable run` passes its starter's through, so a
+  run inside a check names the check's. In the containment check, a `TMPDIR` under
+  `/tmp`, the variable unset, a variable naming another folder, a folder that is
+  gone, and a run's folder inside a workspace are each refused for it, a test's
+  runner takes a folder inside the run's, and `contain-test --all` and
+  `contained-mutants` refuse one that is not the run's itself. The runners hold no
+  exit trap. ~~Not yet in force: no releasable release names the folder yet; until
+  one does, the runners keep their exit traps.~~ In force since releasable
+  v1.61.2-beta named the folder.
 - `accountable check scratch`, specified here for accountable to build:
   - It reads the lines a commit adds, as `signal-targets` does: shell files the
     repository runs (`.cargo/*`, `scripts/`, `lints/` shell plants excluded),

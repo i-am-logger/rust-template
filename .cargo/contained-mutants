@@ -10,16 +10,15 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd -P)
+"$here/run-scratch" contained-mutants || exit 1
 runner=$here/contain-test
 period=$("$here/contain-proof" "$runner" .config/nextest.toml)
 
-# In the run's TMPDIR, outside the workspace: a cargo project under a workspace
-# that does not list it fails to build (.cargo/contain-proof holds this).
+# In the run's own folder (D7), outside the workspace: a cargo project under a
+# workspace that does not list it fails to build (.cargo/contain-proof holds this).
+# The folder goes when the run ends, however it ends.
 CONTAIN_TMP=$(mktemp -d)
 export CONTAIN_TMP
-trap 'rm -rf "$CONTAIN_TMP"' EXIT
-trap 'exit 143' TERM
-trap 'exit 130' INT
 
 host=$(rustc -vV | sed -n 's/^host: //p')
 var=CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z-' 'A-Z_')_RUNNER

@@ -757,8 +757,10 @@ exit "$status"
 # run that started it, no memory bound, a doctest bundle handed an inherited path,
 # examples of one bundle sharing a process (D6), and a jobserver address handed to
 # a test that holds none of its descriptors; and on a nextest profile whose
-# kill does not go straight to SIGKILL, and a TMPDIR inside the workspace, where a
-# test's cargo project is refused. It runs inside a run, as the watch's checks do,
+# kill does not go straight to SIGKILL; and on a TMPDIR that is not the folder of
+# the run (under /tmp, no folder named, another folder, a folder gone, or one inside
+# a workspace, where a test's cargo project is refused), at each of the runners. It
+# runs inside a run, as the watch's checks do,
 # and refuses to run outside one (RELEASABLE_RUN_SLICE).
 # A catch by timeout is run once more (.cargo/recheck-timeouts), seen failing both ways
 # on logs written here, and a run with one that does not hold judges nothing, a run
@@ -771,7 +773,7 @@ exit "$status"
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".cargo/bound-test", ".cargo/contain-test", ".cargo/contain-proof", "lints/signals/outside.sh", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml", "budgets.toml", "lints/memory/"]
+paths = [".cargo/bound-test", ".cargo/contain-test", ".cargo/contain-proof", "lints/signals/outside.sh", ".cargo/contained-mutants", ".cargo/run-scratch", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml", "budgets.toml", "lints/memory/"]
 command = '''
 mkdir -p target
 c=$(mktemp -d) || exit 1
@@ -795,7 +797,7 @@ sed 's/grace-period = "0s"/grace-period = "10s"/' .config/nextest.toml > "$c/gra
 # last line, the run it starts, is replaced.
 run='exec releasable run --memory-max "$bound" --label "test ${1##*/}" -- "$@"'
 planted() {
-  mkdir -p "$c/$1/.cargo" && cp budgets.toml "$c/$1/" && cp .cargo/contain-test "$c/$1/.cargo/" || return 1
+  mkdir -p "$c/$1/.cargo" && cp budgets.toml "$c/$1/" && cp .cargo/contain-test .cargo/run-scratch "$c/$1/.cargo/" || return 1
   while IFS= read -r line; do
     if [ "$line" = "$run" ]; then printf '%s\n' "$2"; else printf '%s\n' "$line"; fi
   done < .cargo/bound-test > "$c/$1/.cargo/bound-test" || return 1
@@ -812,7 +814,7 @@ planted leak "${scope/ --collect/} -- \"\$@\"" &&
 # A runner of each kind contain-test itself can get wrong: a copy without one of
 # its lines, beside bound-test.
 dropped() {
-  mkdir -p "$c/$1/.cargo" && cp budgets.toml "$c/$1/" && cp .cargo/bound-test "$c/$1/.cargo/" || return 1
+  mkdir -p "$c/$1/.cargo" && cp budgets.toml "$c/$1/" && cp .cargo/bound-test .cargo/run-scratch "$c/$1/.cargo/" || return 1
   while IFS= read -r line; do
     [ "$line" = "$2" ] || printf '%s\n' "$line"
   done < .cargo/contain-test > "$c/$1/.cargo/contain-test" || return 1
@@ -832,7 +834,25 @@ refused "a doctest path inherited" "$c/inherited/.cargo/contain-test" .config/ne
 refused "doctests as threads" "$c/threads/.cargo/contain-test" .config/nextest.toml "ran its examples as threads of one process" || exit 1
 refused "a jobserver address inherited" "$c/jobserver/.cargo/contain-test" .config/nextest.toml "jobserver address whose descriptors it does not hold" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
-(TMPDIR="$PWD/target"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
+# Scratch only in the run's own folder (D7, .cargo/run-scratch): TMPDIR is the folder
+# RELEASABLE_RUN_TMP names, and it exists. A folder made inside the check's own,
+# under a workspace of its own, stands in for the run's folder inside a workspace.
+mkdir -p "$c/other" "$c/ws/run" && printf '[workspace]\n' > "$c/ws/Cargo.toml" || exit 1
+(TMPDIR=/tmp; export TMPDIR; refused "a TMPDIR under /tmp" .cargo/contain-test .config/nextest.toml "TMPDIR is '/tmp', which is not this run's folder") || exit 1
+(unset RELEASABLE_RUN_TMP; refused "no run folder named" .cargo/contain-test .config/nextest.toml "RELEASABLE_RUN_TMP names no folder") || exit 1
+(RELEASABLE_RUN_TMP="$c/other"; export RELEASABLE_RUN_TMP; refused "another folder named" .cargo/contain-test .config/nextest.toml "which is not this run's folder $c/other") || exit 1
+(TMPDIR="$c/gone"; RELEASABLE_RUN_TMP="$c/gone"; export TMPDIR RELEASABLE_RUN_TMP; refused "a run folder that is gone" .cargo/contain-test .config/nextest.toml "which does not exist") || exit 1
+(TMPDIR="$c/ws/run"; RELEASABLE_RUN_TMP="$c/ws/run"; export TMPDIR RELEASABLE_RUN_TMP; refused "a run folder in a workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
+# A test's runner takes a folder inside the run's and no other; with --all it starts
+# a run's work, and takes the run's folder itself; so does the mutation wrapper.
+mkdir -p "$RELEASABLE_RUN_TMP/one-test" || exit 1
+(TMPDIR="$RELEASABLE_RUN_TMP/one-test" CONTAIN_TMP="$c" .cargo/contain-test sh -c true) || { echo "a test's runner refused a folder inside the run's" >&2; exit 1; }
+if (TMPDIR=/tmp CONTAIN_TMP="$c" .cargo/contain-test sh -c true) 2> "$c/err"; then echo "a test's runner took TMPDIR=/tmp" >&2; exit 1; fi
+grep -q "^contain-test: TMPDIR is '/tmp'" "$c/err" || { echo "a test's runner refused /tmp for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+if (TMPDIR="$RELEASABLE_RUN_TMP/one-test" .cargo/contain-test --all true) 2> "$c/err"; then echo "contain-test --all took a folder inside the run's" >&2; exit 1; fi
+grep -q "^contain-test: TMPDIR is '$RELEASABLE_RUN_TMP/one-test'" "$c/err" || { echo "contain-test --all refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
+if (TMPDIR=/tmp .cargo/contained-mutants --list) 2> "$c/err"; then echo "the mutation wrapper took TMPDIR=/tmp" >&2; exit 1; fi
+grep -q "^contained-mutants: TMPDIR is '/tmp'" "$c/err" || { echo "the mutation wrapper refused /tmp for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 # The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
 # the test that allocates without end is killed by SIGKILL at its memory bound, not
 # by the timer, and its twin, which holds a little, passes. It runs in a slice of
