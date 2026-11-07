@@ -278,6 +278,10 @@ echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused und
 # those files sits in the function named for it. The scan and the reading of
 # functions are each seen finding a planted case first. Its cost follows the change.
 # `helpers` lists them as file:function (a project sets it to its own).
+# A first commit, with nothing before it, is compared with the empty tree: what it
+# brings is all its change, and a scan of it costs no more than that. mutants-diff,
+# far costlier per line, tests nothing there; this scan does not leave a first
+# commit unscanned.
 [[watch.check]]
 name = "ban-suppressions"
 on = "tree"
@@ -345,6 +349,10 @@ echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 # variable holds when the kill runs: a coproc is held by construction, as
 # .cargo/contain-proof holds one alive on a pipe, not by this scan. Text in a shell
 # file is scanned even where it is only a message, so a message names no kill.
+# A first commit, with nothing before it, is compared with the empty tree: what it
+# brings is all its change, and a scan of it costs no more than that. mutants-diff,
+# far costlier per line, tests nothing there; this scan does not leave a first
+# commit unscanned.
 [[watch.check]]
 name = "signal-targets"
 on = "tree"
@@ -360,6 +368,10 @@ command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /
 # (.cargo/units-collected, the scan, which is not scanned itself). Its cost follows
 # the change. A diff cannot see a --collect on another line of the same command, so
 # the flag goes on the line that names systemd-run.
+# A first commit, with nothing before it, is compared with the empty tree: what it
+# brings is all its change, and a scan of it costs no more than that. mutants-diff,
+# far costlier per line, tests nothing there; this scan does not leave a first
+# commit unscanned.
 [[watch.check]]
 name = "units-collected"
 on = "tree"
@@ -618,6 +630,10 @@ if HOME=$home .cargo/new-project other-tool 2> /dev/null; then echo "a second ru
 # A line naming the template's crates, added since the last commit that passed, is
 # in a file the `new-project` check reads, as the watch keys it; otherwise a rename
 # could break with that check never run. Its cost follows the change.
+# A first commit, with nothing before it, is compared with the empty tree: what it
+# brings is all its change, and a scan of it costs no more than that. mutants-diff,
+# far costlier per line, tests nothing there; this scan does not leave a first
+# commit unscanned.
 [[watch.check]]
 name = "new-project-inputs"
 on = "tree"
