@@ -392,6 +392,17 @@ and 11 s, the third mutant about 1 s; the baseline built in 4 s in all four, so 
 copy of the tree adds no second build. No A/A arm was run, and the ranges touch, so
 nothing finer than one mutant's test run is claimed.
 
+In cargo-watch-tests, a project made from this template, on a defect it really had
+(its runner at `e1838c0` handed tests cargo-mutants' jobserver address, and its
+`reach` test, which starts cargo, failed under every mutant): one mutant of an
+untested function, through `.cargo/contained-mutants` with the sentinel, exited 1,
+the sentinel caught by `cargo-watch-tests::reach
+a_second_fresh_run_says_it_waits_for_the_first`. With the runner fixed, 2 runs each,
+interleaved, at a load of 31 to 78 on 32 CPUs: the wrapper took 95 and 79 s with the
+sentinel against 56 and 49 s without, and cargo-mutants' phase 67 and 54 s against 33
+and 29 s. There one mutant runs all 347 of the workspace's tests, so the sentinel
+costs one whole-workspace test run per mutation run.
+
 ### Instructions on a fixed input
 
 `valgrind --tool=cachegrind --cache-sim=no` over a program that drives `Machine` with
