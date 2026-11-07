@@ -656,7 +656,10 @@ command = ".cargo/properties"
 # whole-workspace tests; .cargo/mutants.toml). A survivor is a change no test
 # notices. Its cost follows the change: a commit tests its own change and no
 # earlier one's, a burst of commits is one comparison, and no run tests every
-# mutant; a first commit's change is the whole of it. A verdict is every mutant
+# mutant; a first commit's change is the whole of it. Past every commit judged or
+# green, releasable compares with the parent of the oldest red one, so the whole
+# history is the change too where that red commit is the first one: every mutant
+# of the tree is tested then, not only a commit's own. A verdict is every mutant
 # caught (0, or 3 where some were caught by timeout) or some missed (2), each
 # missed one a survivor that `releasable watch survivors` lists until a test
 # catches it or its line is gone; what is open is judged again first, and a
