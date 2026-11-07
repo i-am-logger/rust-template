@@ -1,0 +1,4 @@
+# Survivors no test can settle, one decision a line, its three fields split by a tab:
+# the file, the mutant as `releasable watch survivors` names it, and why no test can
+# tell it from the code. A decision closes that survivor. A line without a tab is
+# read as no decision.

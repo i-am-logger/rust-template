@@ -651,14 +651,19 @@ on = "workspace"
 tier = "on-commit"
 command = ".cargo/properties"
 
-# The strength gate: every mutant of a line this commit changed, in any crate,
-# must be caught by some test (cargo-mutants, whole-workspace tests;
-# .cargo/mutants.toml). A survivor is a change no test notices. Its cost follows
-# the change: a commit is compared with its parent, so it tests its own change and
-# no earlier one's, and no run tests every mutant; a first commit's change is the
-# whole of it. What a commit the loop passes over changed is not compared again.
-# `base = "passed"` puts the nearest commit that passed in the key, so a result is
-# reused only on the same line of history. cargo-mutants builds each mutant in a
+# The strength gate: every mutant of a line changed since the nearest commit this
+# check judged, in any crate, must be caught by some test (cargo-mutants,
+# whole-workspace tests; .cargo/mutants.toml). A survivor is a change no test
+# notices. Its cost follows the change: a commit tests its own change and no
+# earlier one's, a burst of commits is one comparison, and no run tests every
+# mutant; a first commit's change is the whole of it. A verdict is every mutant
+# caught (0, or 3 where some were caught by timeout) or some missed (2), each
+# missed one a survivor that `releasable watch survivors` lists until a test
+# catches it or its line is gone; what is open is judged again first, and a
+# survivor a test now catches is settled. Any other exit, an unmutated tree that
+# failed included, judged nothing, so the next commit is compared with what this
+# one would have been. `base = "judged"` puts that commit in the key, so a result
+# is reused only on the same line of history. cargo-mutants builds each mutant in a
 # copy of the tree under
 # $TMPDIR, about a gigabyte per job: the watch's folder for this run, on disk and
 # removed when the run ends, however it ends. Each mutant runs the whole workspace's tests in
@@ -672,10 +677,34 @@ command = ".cargo/properties"
 name = "mutants-diff"
 on = "workspace"
 tier = "on-commit"
-base = "passed"
+base = "judged"
+judged-exits = [2, 3]
 command = '''
-base=$(git rev-parse --verify --quiet 'HEAD^') || base=$(git hash-object -t tree /dev/null)
 mkdir -p target
+# What is open is judged again first, as a run's own logs are in mutants.out.
+if [ -s "${RELEASABLE_OPEN-}" ]; then
+  # Each by its file and its description, since its line moves as the file is
+  # edited, and --re alone also lets every struct field deletion through.
+  pair() { sed -E 's/^([^:]*):[0-9]+:[0-9]+: (.*)$/\1\t\2/' "$@" | sort -u; }
+  pair "$RELEASABLE_OPEN" > target/mutants-open.told
+  args=()
+  while IFS=$'\t' read -r path what; do
+    args+=(-f "$path" --re "$(printf '%s' "$what" | sed -E 's/[][\.*^$+?(){}|\\]/\\&/g')\$")
+  done < target/mutants-open.told
+  again=0
+  PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace "${args[@]}" || again=$?
+  case $again in
+  0 | 2 | 3)
+    # Settled: caught now, as told, with no mutant of the same pair missed.
+    pair mutants.out/missed.txt > target/mutants-open.missed
+    cat mutants.out/caught.txt mutants.out/timeout.txt | pair |
+      comm -12 - target/mutants-open.told | comm -23 - target/mutants-open.missed |
+      sed -E 's/^([^\t]*)\t(.*)$/\1:0:0: \2/' > "$RELEASABLE_SETTLED"
+    ;;
+  *) exit "$again" ;;
+  esac
+fi
+base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
 git diff "$base" HEAD -- '*.rs' > target/mutants.diff
 if [ ! -s target/mutants.diff ]; then
   echo "no Rust lines changed since $base: no mutants to test"
@@ -686,7 +715,15 @@ if [ -z "$mutants" ]; then
   echo "no mutants in the lines changed since $base"
   exit 0
 fi
-PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in-diff target/mutants.diff
+status=0
+PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in-diff target/mutants.diff || status=$?
+case $status in
+0 | 2 | 3)
+  cat mutants.out/caught.txt mutants.out/missed.txt mutants.out/timeout.txt | wc -l > "$RELEASABLE_TRIED"
+  cp mutants.out/missed.txt "$RELEASABLE_SURVIVORS"
+  ;;
+esac
+exit "$status"
 '''
 
 # What a test run relies on (.cargo/contain-proof) holds, and the proof is seen
