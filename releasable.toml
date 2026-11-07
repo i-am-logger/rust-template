@@ -752,9 +752,13 @@ exit "$status"
 # What a test run relies on (.cargo/contain-proof) holds, and the proof is seen
 # failing for each reason, on a runner whose run is planted wrong: a unit left
 # loaded when it ends, no signal scope (a test signals the process that started its
-# runner), a child that runs outside the run and outlives its test, a run in a
+# runner), a test that runs outside the run, a background child that runs outside
+# it and outlives its test, a run in a
 # session of its own that nextest's kills do not reach, a test that runs outside the
-# run that started it, no memory bound, a doctest bundle handed an inherited path,
+# run that started it, though it starts late, as a run waiting for the machine's
+# admission does (the proof asks where a test runs first, before any check that
+# reads a test's output against a deadline), no memory bound, a doctest bundle
+# handed an inherited path,
 # examples of one bundle sharing a process (D6), and a jobserver address handed to
 # a test that holds none of its descriptors; and on a nextest profile whose
 # kill does not go straight to SIGKILL; and on a TMPDIR that is not the folder of
@@ -808,8 +812,9 @@ scope='exec systemd-run --user --scope --quiet --collect --slice-inherit --expan
 planted leak "${scope/ --collect/} -- \"\$@\"" &&
   planted unscoped "$scope -- \"\$@\"" &&
   planted escape "${run%\"\$@\"}systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\"" &&
+  planted child "${run%\"\$@\"}sh -c 'case \"\$*\" in *\"sleep 5 &\"*) exec systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\" ;; esac; exec \"\$@\"' runner \"\$@\"" &&
   planted detached "setsid bash -c '\"\$@\"' detached ${run#exec } <&0 & wait \"\$!\"" &&
-  planted outside "exec env -u RELEASABLE_RUN_SLICE ${run#exec }" &&
+  planted outside "sleep 4; exec env -u RELEASABLE_RUN_SLICE ${run#exec }" &&
   planted unbound "${run/--memory-max \"\$bound\" /}" || { echo "a planted runner was not made" >&2; exit 1; }
 # A runner of each kind contain-test itself can get wrong: a copy without one of
 # its lines, beside bound-test.
@@ -826,9 +831,10 @@ dropped inherited 'unset RUSTDOC_DOCTEST_BIN_PATH' &&
   dropped jobserver 'unset CARGO_MAKEFLAGS MAKEFLAGS MFLAGS' || { echo "a planted runner was not made" >&2; exit 1; }
 refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml "would leave its unit failed" || exit 1
 refused "no signal scope" "$c/unscoped/.cargo/contain-test" .config/nextest.toml "signalled the process that started its runner" || exit 1
-refused "a child outside the run" "$c/escape/.cargo/contain-test" .config/nextest.toml "outlived its test" || exit 1
+refused "a run outside the caller's, started late" "$c/outside/.cargo/contain-test" .config/nextest.toml "ran outside the run that started it" || exit 1
+refused "a test outside the run" "$c/escape/.cargo/contain-test" .config/nextest.toml "ran outside the run that started it" || exit 1
+refused "a child outside the run" "$c/child/.cargo/contain-test" .config/nextest.toml "outlived its test" || exit 1
 refused "a run out of nextest's reach" "$c/detached/.cargo/contain-test" .config/nextest.toml "left the test, or its child in a session of its own, running" || exit 1
-refused "a run outside the caller's" "$c/outside/.cargo/contain-test" .config/nextest.toml "ran outside the run that started it" || exit 1
 refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
 refused "a doctest path inherited" "$c/inherited/.cargo/contain-test" .config/nextest.toml "handed a doctest bundle's path it inherited" || exit 1
 refused "doctests as threads" "$c/threads/.cargo/contain-test" .config/nextest.toml "ran its examples as threads of one process" || exit 1

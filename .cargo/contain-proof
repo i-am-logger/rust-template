@@ -28,6 +28,17 @@ grep -q -F "/$run_slice/" /proc/self/cgroup ||
 CONTAIN_TMP=$(mktemp -d)
 export CONTAIN_TMP
 
+# A test runs inside the run that started its runner, so that run's bound, and the
+# machine's account of every run, hold it. This comes first, as each check below
+# reads a test's output against a short deadline, which holds only for a run nested
+# in its caller's: one outside it waits for the machine's admission first, for as
+# long as the machine is full.
+where=$("$runner" sh -c 'sed -n "s|^0::||p" /proc/self/cgroup' 2> /dev/null) || true
+case $where in
+  */"$run_slice"/*) ;;
+  *) refuse "a test under the runner ran outside the run that started it ($run_slice): '$where'" ;;
+esac
+
 # A test killed at its memory bound leaves no failed unit in the service manager,
 # one more for every kill: the unit it runs in is unloaded when it ends, killed or
 # not. Asked while the test lives, since the manager marks a unit failed only after
@@ -77,14 +88,6 @@ out=$("$runner" sh -c 'sleep 5 & echo contained' 2> "$CONTAIN_TMP/runner.err") |
 [ "$out" = contained ] ||
   refuse "a test under the runner did not run: $(tr "\n" " " < "$CONTAIN_TMP/runner.err")(the runner needs Linux 6.12 or later and a user service manager)"
 [ $((SECONDS - started)) -lt 3 ] || refuse "a background child outlived its test"
-
-# A test runs inside the run that started its runner, so that run's bound, and the
-# machine's account of every run, hold it.
-where=$("$runner" sh -c 'sed -n "s|^0::||p" /proc/self/cgroup' 2> /dev/null) || true
-case $where in
-  */"$run_slice"/*) ;;
-  *) refuse "a test under the runner ran outside the run that started it ($run_slice): '$where'" ;;
-esac
 
 # A test may make a cargo project under its temporary folder. Under a workspace
 # that does not list it, cargo refuses it, and every mutant would count as caught.
