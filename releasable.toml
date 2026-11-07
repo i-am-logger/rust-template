@@ -573,7 +573,8 @@ done
 # the project still checks, and one whose releasable/signing.toml, in its second
 # folder, declares a key, where it lists that key as the one signer. It makes no key,
 # leaves the policy naming the machine's signer and no path, and leaves none of the
-# template's releases and the version at 0.1.0. Then what a
+# template's releases and the version at 0.1.0, and the contribution certificate
+# byte for byte, linked from CONTRIBUTING.md, with a LICENSE. Then what a
 # rename can break, the project's event-waits check among it; on a release commit
 # the copy holds those releases. The
 # copy reads no global or system git config, so nothing there can sign. In a project
@@ -584,14 +585,15 @@ done
 [[watch.check]]
 name = "new-project"
 on = "inputs"
-paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "docs/decisions.md", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
+paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CERTIFICATE.md", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "LICENSE", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "docs/decisions.md", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
 bare=$(mktemp -d) || exit 1
 home=$(mktemp -d) || exit 1
 machine=$(mktemp -d) || exit 1
-trap 'rm -rf "$work" "$bare" "$home" "$machine"' EXIT
+plants=$(mktemp -d) || exit 1
+trap 'rm -rf "$work" "$bare" "$home" "$machine" "$plants"' EXIT
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 for copy in "$work" "$bare"; do
   git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done | tar -c --null -T - | tar -x -C "$copy" || exit 1
@@ -620,6 +622,27 @@ if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-proje
 [ -d crates/some-tool-domain ] || { echo "the crates did not move" >&2; exit 1; }
 [ "$(grep -A1 -E '^name = "some-tool(-domain|-core)?"$' Cargo.lock | grep '^version = ' | sort -u)" = 'version = "0.1.0"' ] || { echo "the version is not 0.1.0" >&2; exit 1; }
 [ -z "$(git ls-files CHANGELOG.md .releasable/releases.toml .releasable/assets .releasable/retired_signers)" ] || { echo "the template's releases are still here" >&2; exit 1; }
+# The contribution certificate travels with the project unchanged, linked from its
+# CONTRIBUTING, with a LICENSE for it to defer to; each is seen refused when planted
+# wrong: the certificate edited, the link gone, the licence gone.
+certificate=e6f873e63b61d1da029b7da323c6436def649da39b42bf2f06b775dc4979c658
+certified() {
+  [ "$(sha256sum < "$1/CERTIFICATE.md" | cut -d' ' -f1)" = "$certificate" ] || { echo "CERTIFICATE.md is not the contribution certificate, byte for byte" >&2; return 1; }
+  grep -q -F '](CERTIFICATE.md)' "$1/CONTRIBUTING.md" || { echo "CONTRIBUTING.md does not link CERTIFICATE.md" >&2; return 1; }
+  [ -s "$1/LICENSE" ] || { echo "there is no LICENSE for the certificate to defer to" >&2; return 1; }
+}
+certified . || exit 1
+for plant in edited unlinked unlicensed; do
+  mkdir "$plants/$plant" && cp CERTIFICATE.md CONTRIBUTING.md LICENSE "$plants/$plant/" || exit 1
+done
+printf 'x' >> "$plants/edited/CERTIFICATE.md"
+sed -i 's/](CERTIFICATE\.md)/]()/' "$plants/unlinked/CONTRIBUTING.md"
+! cmp -s CONTRIBUTING.md "$plants/unlinked/CONTRIBUTING.md" || { echo "a link gone: nothing planted" >&2; exit 1; }
+rm "$plants/unlicensed/LICENSE"
+for plant in "edited:not the contribution certificate" "unlinked:does not link" "unlicensed:no LICENSE"; do
+  if certified "$plants/${plant%%:*}" 2> "$plants/err"; then echo "a certificate planted ${plant%%:*}: not refused" >&2; exit 1; fi
+  grep -q "${plant#*:}" "$plants/err" || { echo "a certificate planted ${plant%%:*}: refused for another reason: $(cat "$plants/err")" >&2; exit 1; }
+done
 accountable check docs || exit 1
 accountable check layers || exit 1
 treefmt --fail-on-change || exit 1

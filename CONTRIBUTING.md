@@ -192,6 +192,21 @@ version, so it makes none.
 A release on `master` is a person's: `releasable prepare --no-patch --from
 <pre-release tag>` in the `master` worktree, then `releasable publish`.
 
+## Contributing from outside
+
+A commit by someone outside the project's own team is signed off: its last
+paragraph is a `Signed-off-by:` line with the author's name and email, which
+`dev-commit` takes as its last `-m`:
+
+```bash
+dev-commit -m "type(scope): subject" -m "paragraph" -m "Signed-off-by: Name <email>" <path>...
+```
+
+The sign-off certifies the [Contribution Certificate](CERTIFICATE.md) as
+`CERTIFICATE.md` reads at the commit the contribution is based on. A file's
+licence is the one it names or, where it names none, the one in `LICENSE`. The
+team's own commits carry no sign-off.
+
 ## Code of Conduct
 
 This project follows the [Code of Conduct](CODE_OF_CONDUCT.md).
