@@ -3,8 +3,9 @@
 #
 # Proves what a test run relies on, or says which part fails, and prints
 # nextest's period in seconds. It runs inside a run (`releasable run`, or a check
-# of the watch), as a test run does; only its memory check starts a test outside
-# one, in a slice of its own.
+# of the watch), as a test run does, and every slice it makes is under that run's
+# slice, which releasable names in RELEASABLE_RUN_SLICE: the run's bound, and the
+# machine's account of every run, hold what the proof starts too.
 set -euo pipefail
 
 runner=$1
@@ -14,6 +15,13 @@ refuse() {
   echo "contain-proof: $*" >&2
   exit 1
 }
+run_slice=${RELEASABLE_RUN_SLICE:-}
+case $run_slice in
+  runs-*.slice) ;;
+  *) refuse "contain-proof runs inside a run (releasable run), which names its slice in RELEASABLE_RUN_SLICE: '$run_slice'" ;;
+esac
+grep -q -F "/$run_slice/" /proc/self/cgroup ||
+  refuse "RELEASABLE_RUN_SLICE names $run_slice, which does not hold this process"
 
 CONTAIN_TMP=$(mktemp -d)
 export CONTAIN_TMP
@@ -69,6 +77,14 @@ out=$("$runner" sh -c 'sleep 5 & echo contained' 2> "$CONTAIN_TMP/runner.err") |
   refuse "a test under the runner did not run: $(tr "\n" " " < "$CONTAIN_TMP/runner.err")(the runner needs Linux 6.12 or later and a user service manager)"
 [ $((SECONDS - started)) -lt 3 ] || refuse "a background child outlived its test"
 
+# A test runs inside the run that started its runner, so that run's bound, and the
+# machine's account of every run, hold it.
+where=$("$runner" sh -c 'sed -n "s|^0::||p" /proc/self/cgroup' 2> /dev/null) || true
+case $where in
+  */"$run_slice"/*) ;;
+  *) refuse "a test under the runner ran outside the run that started it ($run_slice): '$where'" ;;
+esac
+
 # A test may make a cargo project under its temporary folder. Under a workspace
 # that does not list it, cargo refuses it, and every mutant would count as caught.
 # shellcheck disable=SC2016 # expanded by the test's shell
@@ -104,23 +120,27 @@ wait "$leader" 2> /dev/null || true
 
 # A test that allocates without end is killed at budgets.toml's [tests] memory-max
 # (.cargo/bound-test), not left to its timer. It starts in a slice of twice the
-# bound, so a runner with no bound of its own is stopped too, and told apart by
-# that slice's peak, which stays under one and a half times the bound only where
-# the runner held the test elsewhere; releasable names the bound it killed at.
+# bound, inside the run this proof runs in, so a runner with no bound of its own is
+# stopped too, and told apart by that slice's peak: at least nine tenths of the
+# bound shows the test grew inside it, and under one and a half times the bound,
+# that the runner held it at its bound; releasable names the bound it killed at.
+# The test is told the guard is its run's slice, so a run it starts nests there.
 # tail on /dev/zero buffers a line that never ends, so it grows evenly.
 bound=$(sed -n '/^\[tests\]$/,/^\[/s/^memory-max = "\(.*\)"$/\1/p' "$root/budgets.toml")
 bytes=$(numfmt --from=iec "$bound" 2> /dev/null) || refuse "budgets.toml's [tests] memory-max is no size: '$bound'"
-guard=contain_proof_$$.slice
+guard=${run_slice%.slice}-containproof$$.slice
 systemctl --user set-property --runtime "$guard" MemoryMax=$((bytes * 2)) MemorySwapMax=0 ||
   refuse "no user service manager to bound a test's memory in"
 status=0
-systemd-run --user --scope --quiet --collect --slice="$guard" --expand-environment=no \
+RELEASABLE_RUN_SLICE=$guard systemd-run --user --scope --quiet --collect --slice="$guard" --expand-environment=no \
   "$runner" tail /dev/zero 2> "$CONTAIN_TMP/bound.err" || status=$?
 peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
 systemctl --user stop "$guard" 2> /dev/null || true
 systemctl --user revert "$guard" > /dev/null 2>&1 || true
 [ "$status" -eq 137 ] ||
   refuse "a test that allocates without end ended with status $status, not by SIGKILL at its memory bound: $(tr "\n" " " < "$CONTAIN_TMP/bound.err")"
+[ "$peak" -ge $((bytes * 9 / 10)) ] ||
+  refuse "a test that allocates without end came to $peak bytes in this proof's slice, under its memory bound of $bound: it grew outside the run that started it"
 [ "$peak" -lt $((bytes * 3 / 2)) ] ||
   refuse "a test that allocates without end came to $peak bytes, past its memory bound of $bound: the runner bounds no memory"
 grep -q "killed by SIGKILL at the $bound memory bound" "$CONTAIN_TMP/bound.err" ||

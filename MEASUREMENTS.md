@@ -310,6 +310,14 @@ where the profile's timer would have ended it at 30 s, and its twin, holding 16 
 passed. With the bound taken out of a copy of `.cargo/bound-test`, the same test ran on
 until a slice of twice the bound stopped it, at 2,147,483,648 bytes. One run each.
 
+Where that slice sits decides what its peak shows. Made at the top of the user's
+service manager, outside any run, it held only the process that starts the test:
+`releasable run` finds no run on its path and starts the test as a run of its own
+under `runs.slice`, beside the caller's, and the slice's peak was 6,139,904 to
+6,483,968 bytes in 3 runs of the proof, which passed. Made under the caller's run
+slice, it holds the test, and its peak was 1,077,055,488 to 1,077,878,784 bytes in
+3 runs, against a bound of 1,073,741,824. 2026-11-06.
+
 ### A test's teardown
 
 A planted test starts `sleep 20` and sleeps past nextest's mutants profile, with its

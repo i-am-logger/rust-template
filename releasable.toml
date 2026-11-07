@@ -693,10 +693,12 @@ PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in
 # failing for each reason, on a runner whose run is planted wrong: a unit left
 # loaded when it ends, no signal scope (a test signals the process that started its
 # runner), a child that runs outside the run and outlives its test, a run in a
-# session of its own that nextest's kills do not reach, and no memory bound; and on
-# a nextest profile whose kill does not go straight to SIGKILL, and a TMPDIR inside
-# the workspace, where a test's cargo project is refused. It runs inside a run, as
-# the watch's checks do.
+# session of its own that nextest's kills do not reach, a test that runs outside the
+# run that started it, no memory bound, a doctest bundle handed an inherited path,
+# and examples of one bundle sharing a process (D6); and on a nextest profile whose
+# kill does not go straight to SIGKILL, and a TMPDIR inside the workspace, where a
+# test's cargo project is refused. It runs inside a run, as the watch's checks do,
+# and refuses to run outside one (RELEASABLE_RUN_SLICE).
 # A catch by timeout is run once more (.cargo/recheck-timeouts), seen failing both ways
 # on logs written here. The flags of
 # .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
@@ -741,6 +743,7 @@ planted leak "${scope/ --collect/} -- \"\$@\"" &&
   planted unscoped "$scope -- \"\$@\"" &&
   planted escape "${run%\"\$@\"}systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\"" &&
   planted detached "setsid bash -c '\"\$@\"' detached ${run#exec } <&0 & wait \"\$!\"" &&
+  planted outside "exec systemd-run --user --scope --quiet --collect --expand-environment=no ${run#exec }" &&
   planted unbound "${run/--memory-max \"\$bound\" /}" || { echo "a planted runner was not made" >&2; exit 1; }
 # A runner of each kind contain-test itself can get wrong: a copy without one of
 # its lines, beside bound-test.
@@ -758,7 +761,8 @@ refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml 
 refused "no signal scope" "$c/unscoped/.cargo/contain-test" .config/nextest.toml "signalled the process that started its runner" || exit 1
 refused "a child outside the run" "$c/escape/.cargo/contain-test" .config/nextest.toml "outlived its test" || exit 1
 refused "a run out of nextest's reach" "$c/detached/.cargo/contain-test" .config/nextest.toml "left the test, or its child in a session of its own, running" || exit 1
-refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "not by SIGKILL at its memory bound" || exit 1
+refused "a run outside the caller's" "$c/outside/.cargo/contain-test" .config/nextest.toml "ran outside the run that started it" || exit 1
+refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
 refused "a doctest path inherited" "$c/inherited/.cargo/contain-test" .config/nextest.toml "handed a doctest bundle's path it inherited" || exit 1
 refused "doctests as threads" "$c/threads/.cargo/contain-test" .config/nextest.toml "ran its examples as threads of one process" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
@@ -766,7 +770,9 @@ refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || e
 # The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
 # the test that allocates without end is killed by SIGKILL at its memory bound, not
 # by the timer, and its twin, which holds a little, passes. It runs in a slice of
-# twice the bound, whose peak stays under one and a half times it.
+# twice the bound under the run this check runs in (RELEASABLE_RUN_SLICE), named
+# to the tests as their run's slice so their runs nest in it, whose peak stays
+# under one and a half times it.
 bytes=$(numfmt --from=iec "$(sed -n '/^\[tests\]$/,/^\[/s/^memory-max = "\(.*\)"$/\1/p' budgets.toml)") || exit 1
 mkdir -p "$c/grow/src" "$c/grow/tests" "$c/grow/.config" || exit 1
 printf '[package]\nname = "grow"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n[workspace]\n' > "$c/grow/Cargo.toml"
@@ -774,9 +780,13 @@ printf '[package]\nname = "grow"\nversion = "0.0.0"\nedition = "2024"\npublish =
 cp lints/memory/grows.rs "$c/grow/tests/" || exit 1
 { echo "[profile.mutants]"; sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*/&/p' .config/nextest.toml; } > "$c/grow/.config/nextest.toml"
 grep -q '^slow-timeout = ' "$c/grow/.config/nextest.toml" || { echo ".config/nextest.toml has no [profile.mutants] slow-timeout" >&2; exit 1; }
-guard=containment_$$.slice
+case ${RELEASABLE_RUN_SLICE:-} in
+  runs-*.slice) ;;
+  *) echo "this check runs inside a run, which names its slice in RELEASABLE_RUN_SLICE" >&2; exit 1 ;;
+esac
+guard=${RELEASABLE_RUN_SLICE%.slice}-containment$$.slice
 systemctl --user set-property --runtime "$guard" MemoryMax=$((bytes * 2)) MemorySwapMax=0 || exit 1
-(cd "$c/grow" && CARGO_TARGET_DIR="$PWD/target" systemd-run --user --scope --quiet --collect --slice="$guard" --expand-environment=no \
+(cd "$c/grow" && CARGO_TARGET_DIR="$PWD/target" RELEASABLE_RUN_SLICE=$guard systemd-run --user --scope --quiet --collect --slice="$guard" --expand-environment=no \
   "$OLDPWD/.cargo/contain-test" --all cargo nextest run --offline --profile mutants --no-fail-fast --cargo-quiet) > "$c/grow.log" 2>&1
 peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
 systemctl --user stop "$guard" 2> /dev/null || true
