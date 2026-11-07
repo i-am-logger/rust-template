@@ -152,6 +152,13 @@ seen=$(RUSTDOC_DOCTEST_BIN_PATH=/a/stale/bundle "$runner" sh -c 'echo "${RUSTDOC
 [ "$seen" = none ] ||
   refuse "a test under the runner was handed a doctest bundle's path it inherited: '$seen'"
 
+# No program is handed a jobserver's address: it names descriptors of the process
+# that set it, such as cargo-mutants, and a run of its own holds none of them.
+seen=$(CARGO_MAKEFLAGS='-j --jobserver-auth=10,12' MAKEFLAGS='-j --jobserver-auth=10,12' MFLAGS=-j \
+  "$runner" sh -c 'echo "${CARGO_MAKEFLAGS-}${MAKEFLAGS-}${MFLAGS-}"' 2>&1) || true
+[ -z "$seen" ] ||
+  refuse "a test under the runner was handed a jobserver address whose descriptors it does not hold: '$seen'"
+
 # Each example of a merged doctest bundle (edition 2024) runs in a process of its
 # own, as rustdoc runs them, not as a thread of one shared process (D6). Each of two
 # examples writes its process id.

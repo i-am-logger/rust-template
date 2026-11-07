@@ -735,7 +735,8 @@ exit "$status"
 # runner), a child that runs outside the run and outlives its test, a run in a
 # session of its own that nextest's kills do not reach, a test that runs outside the
 # run that started it, no memory bound, a doctest bundle handed an inherited path,
-# and examples of one bundle sharing a process (D6); and on a nextest profile whose
+# examples of one bundle sharing a process (D6), and a jobserver address handed to
+# a test that holds none of its descriptors; and on a nextest profile whose
 # kill does not go straight to SIGKILL, and a TMPDIR inside the workspace, where a
 # test's cargo project is refused. It runs inside a run, as the watch's checks do,
 # and refuses to run outside one (RELEASABLE_RUN_SLICE).
@@ -796,7 +797,8 @@ dropped() {
   chmod +x "$c/$1/.cargo/contain-test"
 }
 dropped inherited 'unset RUSTDOC_DOCTEST_BIN_PATH' &&
-  dropped threads '  export RUSTDOC_DOCTEST_BIN_PATH' || { echo "a planted runner was not made" >&2; exit 1; }
+  dropped threads '  export RUSTDOC_DOCTEST_BIN_PATH' &&
+  dropped jobserver 'unset CARGO_MAKEFLAGS MAKEFLAGS MFLAGS' || { echo "a planted runner was not made" >&2; exit 1; }
 refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml "would leave its unit failed" || exit 1
 refused "no signal scope" "$c/unscoped/.cargo/contain-test" .config/nextest.toml "signalled the process that started its runner" || exit 1
 refused "a child outside the run" "$c/escape/.cargo/contain-test" .config/nextest.toml "outlived its test" || exit 1
@@ -805,6 +807,7 @@ refused "a run outside the caller's" "$c/outside/.cargo/contain-test" .config/ne
 refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
 refused "a doctest path inherited" "$c/inherited/.cargo/contain-test" .config/nextest.toml "handed a doctest bundle's path it inherited" || exit 1
 refused "doctests as threads" "$c/threads/.cargo/contain-test" .config/nextest.toml "ran its examples as threads of one process" || exit 1
+refused "a jobserver address inherited" "$c/jobserver/.cargo/contain-test" .config/nextest.toml "jobserver address whose descriptors it does not hold" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 (TMPDIR="$PWD/target"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
 # The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:

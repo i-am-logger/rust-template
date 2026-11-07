@@ -41,4 +41,9 @@ if [ -f "$1" ] && grep -q -a -F RUSTDOC_DOCTEST_RUN_NB_TEST "$1" &&
   RUSTDOC_DOCTEST_BIN_PATH=$1
   export RUSTDOC_DOCTEST_BIN_PATH
 fi
+# A jobserver's address names descriptors of the process that set it, such as
+# cargo-mutants, and a run of its own holds none of them: a cargo or make the test
+# starts would warn that it cannot reach them, under every mutant and in no
+# baseline, which a test that reads that output counts as a failure.
+unset CARGO_MAKEFLAGS MAKEFLAGS MFLAGS
 exec "$(dirname "$0")/bound-test" "$@"
