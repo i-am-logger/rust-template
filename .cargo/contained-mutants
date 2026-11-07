@@ -46,7 +46,64 @@ esac
 if grep -q '^jobs' "$here/mutants.toml"; then
   unset CARGO_TARGET_DIR
 fi
-cargo mutants --timeout $((period * 3)) "$@" || status=$?
+
+# A mutant no test can reach must be missed. cargo-mutants runs its baseline over
+# the mutated crates alone and each mutant over the whole workspace, in an
+# environment of its own, so a test that fails there for a reason outside the code
+# fails under every mutant and counts as catching each one. The run mutates a copy
+# of the tree with a module of one function beside the first file it mutates, named
+# with a token no test can know, and tests that function's mutant with the rest. A
+# catch of it names the test that fails whatever the code, and the run judges
+# nothing (1); missed, as it must be, it is no survivor of the run.
+first=$(cargo mutants --list "$@" | sed -n '1s/^\([^:]*\):[0-9]*:[0-9]*: .*$/\1/p')
+args=("$@")
+if [ -n "$first" ]; then
+  sentinel=mutation_sentinel_$(od -A n -N 8 -t x1 /dev/urandom | tr -d ' \n')
+  tree=$CONTAIN_TMP/tree
+  mkdir "$tree"
+  git ls-files -z --cached --others --exclude-standard |
+    while IFS= read -r -d '' path; do [ ! -e "$path" ] || printf '%s\0' "$path"; done |
+    tar --null -T - -cf - | tar -xf - -C "$tree"
+  case $first in
+    */*) file=${first%/*}/$sentinel.rs ;;
+    *) file=$sentinel.rs ;;
+  esac
+  printf '/// A function no test can name.\nfn %s() {\n    core::hint::black_box(());\n}\n' "$sentinel" > "$tree/$file"
+  printf '\n#[path = "%s.rs"]\nmod %s;\n' "$sentinel" "$sentinel" >> "$tree/$first"
+  args=()
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --in-diff)
+        cp "$2" "$CONTAIN_TMP/in-diff"
+        printf 'diff --git a/%s b/%s\nnew file mode 100644\n--- /dev/null\n+++ b/%s\n@@ -0,0 +1,%s @@\n' \
+          "$file" "$file" "$file" "$(wc -l < "$tree/$file")" >> "$CONTAIN_TMP/in-diff"
+        sed 's/^/+/' "$tree/$file" >> "$CONTAIN_TMP/in-diff"
+        args+=(--in-diff "$CONTAIN_TMP/in-diff")
+        shift 2
+        ;;
+      -f | --file) args+=("$1" "$2" -f "$file"); shift 2 ;;
+      --re) args+=("$1" "$2" --re "$sentinel"); shift 2 ;;
+      *) args+=("$1"); shift ;;
+    esac
+  done
+  args+=(-d "$tree" --output "$PWD")
+fi
+cargo mutants --timeout $((period * 3)) "${args[@]}" || status=$?
+if [ -n "$first" ] && { [ "$status" -eq 0 ] || [ "$status" -eq 2 ] || [ "$status" -eq 3 ]; }; then
+  if grep -q -F "$sentinel" mutants.out/missed.txt 2> /dev/null; then
+    grep -v -F "$sentinel" mutants.out/missed.txt > "$CONTAIN_TMP/missed" || true
+    cp "$CONTAIN_TMP/missed" mutants.out/missed.txt
+    if [ "$status" -eq 2 ] && [ ! -s mutants.out/missed.txt ]; then
+      if [ -s mutants.out/timeout.txt ]; then status=3; else status=0; fi
+    fi
+  else
+    outcome=$(grep -l -F "$sentinel" mutants.out/caught.txt mutants.out/timeout.txt mutants.out/unviable.txt 2> /dev/null | sed -n '1s|^mutants.out/||p' || true)
+    log=$(grep -l -F "$sentinel" mutants.out/log/*.log 2> /dev/null | sed -n 1p || true)
+    by=$(sed 's/\x1b\[[0-9;]*m//g' "${log:-/dev/null}" | grep -m 1 -E '^[[:space:]]+(FAIL|TIMEOUT|SIG[A-Z]+) ' | sed -E 's/^[[:space:]]+//' || true)
+    echo "contained-mutants: a mutant no test can reach ($file) was not missed (${outcome:-not tested}): ${by:-no failing test in its log}; a test that fails whatever the code counts as catching every mutant" >&2
+    status=1
+  fi
+fi
 
 # Each catch says what caught it, and a catch by timeout is run once more
 # (.cargo/recheck-timeouts). One that does not hold makes the run judge nothing (1),

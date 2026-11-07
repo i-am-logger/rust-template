@@ -371,6 +371,27 @@ before, 515–1,522 ms with D6, and 520–1,541 ms for the same runner again (A/
 ranges overlap, so the two are not told apart here. The runner's search for rustdoc's
 two strings took 1.9 to 2.1 ms on the largest test binary, 5,013,096 bytes, 5 runs.
 
+### A mutant no test can reach
+
+`releasable watch pass --committed mutants-diff` in a clone at b464726, on a commit
+that adds an untested `same(n: u32) -> u32` to domain, 2026-11-06, one run per arm
+unless counted. The planted test, in the bin crate, fails only when built inside a
+copy cargo-mutants made: cargo-mutants' baseline runs only domain's tests, and the
+unmutated run of every test (`accountable fresh-tests`) builds elsewhere.
+
+| The run | Exit | What it reported |
+|---|---|---|
+| planted test, no sentinel | 0 | both mutants of `same` caught, by the planted test; judged, no survivor |
+| planted test, with the sentinel | 1 | the sentinel caught by `my-project::plant passes_only_outside_a_mutant_copy`; judged nothing |
+| no planted test, no sentinel (2 runs) | 2 | both mutants missed; tried 2 |
+| no planted test, with the sentinel (2 runs) | 2 | both mutants missed, the sentinel not among them; tried 2 |
+
+The cost, the same 2 + 2 runs, interleaved: the check took 11.7 and 13.0 s without the
+sentinel and 13.0 and 14.4 s with it; cargo-mutants' own phase 9 and 10 s against 10
+and 11 s, the third mutant about 1 s; the baseline built in 4 s in all four, so the
+copy of the tree adds no second build. No A/A arm was run, and the ranges touch, so
+nothing finer than one mutant's test run is claimed.
+
 ### Instructions on a fixed input
 
 `valgrind --tool=cachegrind --cache-sim=no` over a program that drives `Machine` with

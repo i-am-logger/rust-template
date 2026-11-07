@@ -746,7 +746,9 @@ exit "$status"
 # and refuses to run outside one (RELEASABLE_RUN_SLICE).
 # A catch by timeout is run once more (.cargo/recheck-timeouts), seen failing both ways
 # on logs written here, and a run with one that does not hold judges nothing, a run
-# that also missed a mutant included. The flags of
+# that also missed a mutant included. A mutant no test can reach is tested in
+# every run and must be missed (.cargo/contained-mutants): caught, missed beside
+# a survivor, and missed alone, with cargo-mutants replaced. The flags of
 # .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
 # const fn that never ends, and .cargo/contained-mutants hands cargo-mutants those
 # flags, and no shared target folder once there is more than one job.
@@ -938,6 +940,7 @@ case "\$1 \$2" in
     printf '\n*** a.rs:1:1: replace x\n        TIMEOUT [  30.003s] ( 1/2) core::t a_test\n' > mutants.out/log/m.log
     exit 2
     ;;
+  "mutants --list") ;;
   "mutants --baseline=skip")
     while [ "\$1" != --output ]; do shift; done
     mkdir -p "\$2/mutants.out/log" && : > "\$2/mutants.out/log/m.log"
@@ -951,6 +954,59 @@ status=0
 (cd "$c/rk" && PATH="$c/rk-bin:$c/bin:$PATH" "$OLDPWD/.cargo/contained-mutants") > "$c/err" 2>&1 || status=$?
 [ "$status" -eq 1 ] && grep -q 'the first time was the machine' "$c/err" ||
   { echo "a catch by timeout that did not hold, in a run that missed a mutant: the wrapper exited $status:" >&2; cat "$c/err" >&2; exit 1; }
+# A mutant no test can reach is tested in every run, in a copy of the tree beside
+# the first file mutated, and must be missed: caught, the run judges nothing (1) and
+# names the test that caught it; missed, it is no survivor of the run, and a run
+# that missed it alone caught every mutant (0).
+mkdir -p "$c/sx/.config" "$c/sx/src" "$c/sx-bin" && cp .config/nextest.toml "$c/sx/.config/" || exit 1
+printf 'pub fn a() -> u32 {\n    1\n}\n' > "$c/sx/src/a.rs"
+(cd "$c/sx" && git init --quiet && git add src/a.rs) || exit 1
+printf 'diff --git a/src/a.rs b/src/a.rs\n' > "$c/sx/a.diff"
+cat > "$c/sx-bin/cargo" <<SH
+#!/bin/sh
+case "\$1 \$2" in
+  "mutants --list") echo "src/a.rs:2:5: replace a -> u32 with 0" ;;
+  "mutants --timeout")
+    diff= tree=
+    while [ \$# -gt 0 ]; do
+      case \$1 in --in-diff) diff=\$2 ;; -d) tree=\$2 ;; esac
+      shift
+    done
+    name=\$(sed -n 's|^+++ b/src/\(mutation_sentinel_[0-9a-f]*\)\.rs\$|\1|p' "\$diff")
+    [ -n "\$name" ] && grep -q -x "fn \$name() {" "\$tree/src/\$name.rs" && grep -q -x "mod \$name;" "\$tree/src/a.rs" || {
+      echo "the copy or the diff holds no sentinel" >&2
+      exit 9
+    }
+    mkdir -p mutants.out/log
+    : > mutants.out/caught.txt
+    : > mutants.out/timeout.txt
+    : > mutants.out/missed.txt
+    [ "\$SX" = alone ] || printf 'src/a.rs:2:5: replace a -> u32 with 0\n' > mutants.out/missed.txt
+    if [ "\$SX" = caught ]; then
+      printf 'src/%s.rs:3:5: replace %s with ()\n' "\$name" "\$name" > mutants.out/caught.txt
+      printf '\n*** src/%s.rs:3:5: replace %s with ()\n        FAIL [   0.010s] ( 1/2) core::plant fails_whatever_the_code\n' "\$name" "\$name" > mutants.out/log/s.log
+    else
+      printf 'src/%s.rs:3:5: replace %s with ()\n' "\$name" "\$name" >> mutants.out/missed.txt
+    fi
+    exit 2
+    ;;
+  *) exec "$real" "\$@" ;;
+esac
+SH
+chmod +x "$c/sx-bin/cargo"
+sentinel() { (cd "$c/sx" && SX=$1 PATH="$c/sx-bin:$c/bin:$PATH" "$OLDPWD/.cargo/contained-mutants" --workspace --in-diff a.diff) > "$c/err" 2>&1; }
+status=0
+sentinel caught || status=$?
+[ "$status" -eq 1 ] && grep -q 'not missed (caught.txt): FAIL .* core::plant fails_whatever_the_code' "$c/err" ||
+  { echo "a sentinel caught by a test: the wrapper exited $status:" >&2; cat "$c/err" >&2; exit 1; }
+status=0
+sentinel missed || status=$?
+[ "$status" -eq 2 ] && [ "$(cat "$c/sx/mutants.out/missed.txt")" = 'src/a.rs:2:5: replace a -> u32 with 0' ] ||
+  { echo "a sentinel missed beside one survivor: the wrapper exited $status, missed: $(cat "$c/sx/mutants.out/missed.txt")" >&2; cat "$c/err" >&2; exit 1; }
+status=0
+sentinel alone || status=$?
+[ "$status" -eq 0 ] && [ ! -s "$c/sx/mutants.out/missed.txt" ] ||
+  { echo "a sentinel the only mutant missed: the wrapper exited $status, missed: $(cat "$c/sx/mutants.out/missed.txt")" >&2; cat "$c/err" >&2; exit 1; }
 '''
 
 # The gates' own gate: one violation planted per gate in a scratch copy

@@ -76,6 +76,16 @@ time only: it says nothing about which tests are strong. The
 compile-fail cases are left out, since they judge no mutant; they run in the `unit`
 check.
 
+Every run also tests a mutant no test can reach, and it must be missed. cargo-mutants
+runs its unmutated baseline over the mutated crates alone and each mutant over the
+whole workspace, in an environment of its own, so a test that fails there for a
+reason outside the code fails under every mutant and counts as catching each one.
+The run mutates a copy of the tree holding, beside the first file it mutates, a
+module of one function named with a token no test can know. A catch of that function's
+mutant names the test that fails whatever the code, and the run judges nothing.
+Missed, as it must be, it is no survivor. It costs one more mutant in the same run
+and no second build (MEASUREMENTS.md, "A mutant no test can reach").
+
 ## Gates and instruments
 
 ### The pillars in full
