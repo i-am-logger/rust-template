@@ -146,7 +146,10 @@ background job, and a shell kill in a Rust string other than a one-line script's
 while a member of the group blocks on a pipe the proof holds open, so the number
 names that group throughout. The `ban-suppressions` check holds the helper's `send`,
 the one signal through a pidfd, and `signal_child`'s one read of a child's status as
-the only places the ban is expected, each by name.
+the only places the ban is expected, each by name. The `budgets` check counts a
+crate's `#[expect]` attributes under its `src/` alone, in that crate's `expect_attr`
+budget: the template's sit in test support and count in none, while a project whose
+program signals carries them in that crate's `expect_attr` in `budgets.toml`.
 
 What a test's signal can reach is the second layer: ~~today the PID namespace of
 `.cargo/contain-test`, where no process outside the test has a number the test can
