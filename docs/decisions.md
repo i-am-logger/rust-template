@@ -211,3 +211,68 @@ runs sees no path it inherited; a runner without either line is refused for it.
 **Limit:** a test binary whose own text holds both strings is given its path too, and a merged bundle it starts other than through rustdoc or this runner would inherit that path.
 
 **Reverses if:** rustdoc gives a bundle its path through a runner too, or its book stops promising a process per doctest: the runner's lines go.
+
+### D7. A run's scratch lives only in the run's own folder, and heavy work runs as a watch job
+
+Tests, mutation runs and checks run as jobs of the watch (`devenv test`, `releasable
+watch pass <check>`, the watch's streams), never by hand. Each such run gets a
+temporary folder of its own as `TMPDIR` from releasable, which removes it when the run
+ends, however it ends: its owner is a lock the kernel lets go when the run's holder
+ends, and a sweep at the next start reclaims the folder of a run killed outright. So a
+script or test makes its scratch only under `TMPDIR` (`mktemp -d`, `std::env::temp_dir`,
+`tempfile::tempdir`), never under a fixed path, the repository's `target/`, or `/tmp`
+by name: what it makes there goes when the run goes, and nothing else has to. The
+features check builds its copy of the tree there, and the containment check its
+planted runners; the one control that needs a folder inside the workspace points
+`TMPDIR` at `target/` itself.
+
+An exit trap is no substitute: a SIGKILL runs none, so what removes a run's scratch
+is the run's folder, not the script that made it.
+
+What enforces it:
+
+- The runners (`.cargo/contain-test`, `.cargo/contain-proof`, `.cargo/contained-mutants`)
+  refuse a `TMPDIR` that is not the run's own: it must equal the folder releasable
+  names in `RELEASABLE_RUN_TMP` and exist. A planted runner whose `TMPDIR` is under
+  `/tmp`, one with the variable unset, one whose variable names another folder, and
+  one inside the workspace are each refused for it. Once they refuse, their own exit
+  traps go. Not yet in force: no releasable release names the folder yet; until one
+  does, the runners keep their exit traps.
+- `accountable check scratch`, specified here for accountable to build:
+  - It reads the lines a commit adds, as `signal-targets` does: shell files the
+    repository runs (`.cargo/*`, `scripts/`, `lints/` shell plants excluded),
+    `releasable.toml` and `devenv.nix` script bodies, and Rust test code (`tests/`,
+    `#[cfg(test)]`).
+  - It refuses, in shell: `mktemp` given a folder (`-p`, `--tmpdir=`, or a template
+    holding `/`) whose root is not `$TMPDIR` or a variable the same file assigned from
+    a `mktemp -d` that names none; a literal path under `/tmp`, `/var/tmp`,
+    `~/.cache`, `$HOME/.cache` or `target/` that a command writes or makes a folder
+    in; `TMPDIR=` set to anything but such a variable.
+  - It refuses, in Rust test code: `tempfile::Builder::tempdir_in`, `tempfile_in`,
+    `TempDir::new_in` or `NamedTempFile::new_in` given a literal path, and a literal
+    `"/tmp"` or `"/var/tmp"` path.
+  - Plants, each refused for its reason: `mktemp -d ~/.cache/rt/mXXXXXX` (the
+    incident), `mktemp -d "$PWD/target/x.XXXXXX"`, `mktemp -d /tmp/x.XXXXXX`,
+    `mktemp -p /var/tmp`, `TMPDIR=/tmp`, `tempfile::Builder::new().tempdir_in("/tmp")`,
+    `Path::new("/tmp/x")`. Twins, each passing: `mktemp -d`, `mktemp -d
+    "$TMPDIR/x.XXXXXX"`, `d=$(mktemp -d); mktemp -d "$d/XXXXXX"`,
+    `tempfile::tempdir()`, `std::env::temp_dir()`.
+  - Limit: a path built from pieces at run time, and a folder a program makes for
+    itself; the runners' refusal holds those at run time.
+
+**Evidence:** on 2026-11-06, `~/.cache/rt` held 138G from six killed mutation runs of
+another repository, whose wrapper made its scratch with `mktemp -d
+~/.cache/rt/mXXXXXX` and removed it only in an exit trap, which a SIGKILL skips;
+85G of it was from the run killed at 11:23:26. Nothing could reclaim them, since they
+lay outside releasable's folder and carried no owner, so a person had to remove them.
+The owner asked, "so how come i need to manually delete 138GB?", and said of running
+heavy work outside the watch, "i would not run by hand". This template's own checks
+had left 19 folders, 34M, under `target/` from runs stopped in flight. A command the
+watch runs is given `~/.cache/releasable/tmp/<run>` as `TMPDIR` (seen for a mutation
+run); a by-hand `releasable run` gives none (v1.58.0-beta).
+
+**Cost:** no test, mutation run or check by hand. A run's scratch stays until the
+run ends, so a long run that loops a script holds all of it until then.
+
+**Reverses if:** a run's folder outlives its run, a killed run's missed by the sweep:
+then scratch moves to whatever ends with the run.

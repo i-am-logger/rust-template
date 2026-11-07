@@ -468,12 +468,12 @@ done
 # no feature can depend on another being on. `--no-dev-deps` strips the
 # dev-dependencies from the real Cargo.toml files while it runs, and the other
 # checks compile the same tree at the same time, so it runs on a copy of the
-# working tree under target/, which git ignores.
+# working tree in the run's temporary folder (D7).
 [[watch.check]]
 name = "features"
 on = "workspace"
 command = '''
-copy=$(mktemp -d "$PWD/target/features.XXXXXX") || exit 1
+copy=$(mktemp -d) || exit 1
 trap 'rm -rf "$copy"' EXIT
 git ls-files -z --cached --others --exclude-standard |
   while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done |
@@ -710,7 +710,7 @@ on = "inputs"
 paths = [".cargo/bound-test", ".cargo/contain-test", ".cargo/contain-proof", "lints/signals/outside.sh", ".cargo/contained-mutants", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml", "budgets.toml", "lints/memory/"]
 command = '''
 mkdir -p target
-c=$(mktemp -d target/contain-controls.XXXXXX) || exit 1
+c=$(mktemp -d) || exit 1
 trap 'rm -rf "$c"' EXIT
 mkdir "$c/bin"
 .cargo/contain-proof .cargo/contain-test .config/nextest.toml > /dev/null || exit 1
@@ -766,7 +766,7 @@ refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml 
 refused "a doctest path inherited" "$c/inherited/.cargo/contain-test" .config/nextest.toml "handed a doctest bundle's path it inherited" || exit 1
 refused "doctests as threads" "$c/threads/.cargo/contain-test" .config/nextest.toml "ran its examples as threads of one process" || exit 1
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
-(TMPDIR="$PWD/$c"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
+(TMPDIR="$PWD/target"; export TMPDIR; refused "a TMPDIR in the workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
 # The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
 # the test that allocates without end is killed by SIGKILL at its memory bound, not
 # by the timer, and its twin, which holds a little, passes. It runs in a slice of
@@ -817,7 +817,7 @@ case "$1" in
 esac
 SH
 chmod +x "$c/fx-bin/cargo"
-recheck() { CARGO_TARGET_DIR=/a/mutants/folder PATH="$PWD/$c/fx-bin:$PATH" RC_UNMUTATED=$1 RC_MUTANT=$2 .cargo/recheck-timeouts 30 "$fx/log/m.log" -- > "$c/err" 2>&1; }
+recheck() { CARGO_TARGET_DIR=/a/mutants/folder PATH="$c/fx-bin:$PATH" RC_UNMUTATED=$1 RC_MUTANT=$2 .cargo/recheck-timeouts 30 "$fx/log/m.log" -- > "$c/err" 2>&1; }
 recheck passed TIMEOUT || { echo "a real timeout catch was refused:" >&2; cat "$c/err" >&2; exit 1; }
 grep -q 'CAUGHT-BY TIMEOUT core::t a_test a.rs:1:1: replace x' "$c/err" || { echo "the catch was not named:" >&2; cat "$c/err" >&2; exit 1; }
 grep -q 'RECHECK core::t a_test unmutated passed mutant TIMEOUT => caught' "$c/err" || { echo "the recheck was misread:" >&2; cat "$c/err" >&2; exit 1; }
@@ -845,16 +845,16 @@ RUSTFLAGS="$flags" timeout 120 cargo check --quiet --offline --manifest-path "$c
 [ "$status" -ne 0 ] || { echo "$flags: a const fn that never ends was not refused" >&2; exit 1; }
 grep -q 'constant evaluation is taking a long time' "$c/err" || { echo "a const fn that never ends: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 real=$(command -v cargo)
-printf '#!/bin/sh\nif [ "$1" = mutants ]; then printf "%%s|%%s\\n" "${CARGO_TARGET_DIR-none}" "${RUSTFLAGS-none}" > "%s/told"; exit 0; fi\nexec "%s" "$@"\n' "$PWD/$c" "$real" > "$c/bin/cargo"
+printf '#!/bin/sh\nif [ "$1" = mutants ]; then printf "%%s|%%s\\n" "${CARGO_TARGET_DIR-none}" "${RUSTFLAGS-none}" > "%s/told"; exit 0; fi\nexec "%s" "$@"\n' "$c" "$real" > "$c/bin/cargo"
 printf '#!/bin/sh\necho "        PASS [   0.010s] ( 1/1) a quick"\n' > "$c/bin/accountable"
 chmod +x "$c/bin/cargo" "$c/bin/accountable"
 mkdir "$c/seed-bin"
 printf '#!/bin/sh\necho "proptest: The env-var PROPTEST_RNG_SEED=abc can'"'"'t be parsed as u64, using default of random."\n' > "$c/seed-bin/cargo"
 chmod +x "$c/seed-bin/cargo"
-if PATH="$PWD/$c/seed-bin:$PATH" .cargo/properties "$(git hash-object -t tree /dev/null)" > "$c/err" 2>&1; then echo "a seed proptest cannot parse: not refused" >&2; exit 1; fi
+if PATH="$c/seed-bin:$PATH" .cargo/properties "$(git hash-object -t tree /dev/null)" > "$c/err" 2>&1; then echo "a seed proptest cannot parse: not refused" >&2; exit 1; fi
 grep -q 'cannot be reproduced' "$c/err" || { echo "a seed proptest cannot parse: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
 told() {
-  (PATH="$PWD/$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder "$@") > "$c/wrapper.log" 2>&1 || { echo "the wrapper, with cargo-mutants planted, failed:" >&2; cat "$c/wrapper.log" >&2; exit 1; }
+  (PATH="$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder "$@") > "$c/wrapper.log" 2>&1 || { echo "the wrapper, with cargo-mutants planted, failed:" >&2; cat "$c/wrapper.log" >&2; exit 1; }
   cat "$c/told"
 }
 case "$(told .cargo/contained-mutants)" in
