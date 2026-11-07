@@ -63,7 +63,8 @@ survivors` lists each with the line it stands on, and each run first tests the o
 ones again, so one stays listed until a test catches it, its line is gone, or
 `.releasable/equivalent-mutants` says why no test can. What a diff cannot see stays a
 limit: a commit that only changes a test makes no mutants, so a weakened test goes
-unseen, and a line no diff has touched is not mutated.
+unseen, a line no diff has touched is not mutated, and a first commit, or a line
+of commits red back to its first, has nothing to compare with and tests no mutant.
 
 `.cargo/contained-mutants` runs cargo-mutants under nextest's `mutants` profile
 (`.config/nextest.toml`), which stops at the first failure, and with
