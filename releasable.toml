@@ -741,7 +741,8 @@ exit "$status"
 # test's cargo project is refused. It runs inside a run, as the watch's checks do,
 # and refuses to run outside one (RELEASABLE_RUN_SLICE).
 # A catch by timeout is run once more (.cargo/recheck-timeouts), seen failing both ways
-# on logs written here. The flags of
+# on logs written here, and a run with one that does not hold judges nothing, a run
+# that also missed a mutant included. The flags of
 # .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
 # const fn that never ends, and .cargo/contained-mutants hands cargo-mutants those
 # flags, and no shared target folder once there is more than one job.
@@ -919,6 +920,33 @@ case "$(told "$c/jobs/.cargo/contained-mutants")" in
   "none|"*"$flags") ;;
   *) echo "jobs in mutants.toml: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
 esac
+# A catch by timeout that does not hold makes the run judge nothing (1), whatever
+# cargo-mutants said: here it missed a mutant too (2), and the doubtful catch would
+# otherwise be counted as tried and the run judged.
+mkdir -p "$c/rk/.config" "$c/rk-bin" && cp .config/nextest.toml "$c/rk/.config/" || exit 1
+cat > "$c/rk-bin/cargo" <<SH
+#!/bin/sh
+case "\$1 \$2" in
+  "mutants --timeout")
+    mkdir -p mutants.out/log
+    printf 'a.rs:1:1: replace x\n' > mutants.out/caught.txt
+    printf 'a.rs:2:1: replace y\n' > mutants.out/missed.txt
+    printf '\n*** a.rs:1:1: replace x\n        TIMEOUT [  30.003s] ( 1/2) core::t a_test\n' > mutants.out/log/m.log
+    exit 2
+    ;;
+  "mutants --baseline=skip")
+    while [ "\$1" != --output ]; do shift; done
+    mkdir -p "\$2/mutants.out/log" && : > "\$2/mutants.out/log/m.log"
+    ;;
+  "nextest run") ;;
+  *) exec "$real" "\$@" ;;
+esac
+SH
+chmod +x "$c/rk-bin/cargo"
+status=0
+(cd "$c/rk" && PATH="$c/rk-bin:$c/bin:$PATH" "$OLDPWD/.cargo/contained-mutants") > "$c/err" 2>&1 || status=$?
+[ "$status" -eq 1 ] && grep -q 'the first time was the machine' "$c/err" ||
+  { echo "a catch by timeout that did not hold, in a run that missed a mutant: the wrapper exited $status:" >&2; cat "$c/err" >&2; exit 1; }
 '''
 
 # The gates' own gate: one violation planted per gate in a scratch copy

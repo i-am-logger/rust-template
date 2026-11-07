@@ -48,9 +48,11 @@ if grep -q '^jobs' "$here/mutants.toml"; then
 fi
 cargo mutants --timeout $((period * 3)) "$@" || status=$?
 
-# Each catch says what caught it, and a catch by timeout is run once more (.cargo/recheck-timeouts).
+# Each catch says what caught it, and a catch by timeout is run once more
+# (.cargo/recheck-timeouts). One that does not hold makes the run judge nothing (1),
+# whatever cargo-mutants said: a catch it cannot stand behind is not counted.
 mapfile -t logs < <(find mutants.out/log -name '*.log' -newer "$started" 2>/dev/null)
 if [ "${#logs[@]}" -gt 0 ]; then
-  "$here/recheck-timeouts" "$period" "${logs[@]}" -- "$@" || [ "$status" -ne 0 ] || status=1
+  "$here/recheck-timeouts" "$period" "${logs[@]}" -- "$@" || status=1
 fi
 exit "$status"
