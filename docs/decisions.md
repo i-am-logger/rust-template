@@ -142,7 +142,9 @@ ends, and a kill of the number then reaches whatever took it; replaced by:) a ki
 shell file, at a command start or inside a quoted string, of anything but a coproc
 the file holds, a job (`%N`), or `$$` in a script that starts no subshell or
 background job, and a shell kill in a Rust string other than a one-line script's
-`kill $$` that forks nothing. `.cargo/contain-proof` signals its test's group by number only
+`kill $$` that forks nothing. A word after a kill is a message only where no kill can
+take it: in a Rust string, and in a shell string nothing runs. Elsewhere it is a name,
+which util-linux's `kill` accepts. `.cargo/contain-proof` signals its test's group by number only
 while a member of the group blocks on a pipe the proof holds open, so the number
 names that group throughout. The `ban-suppressions` check holds the helper's `send`,
 the one signal through a pidfd, and `signal_child`'s one read of a child's status as

@@ -31,13 +31,32 @@ targets() {
       close(file)
       return 0
     }
+    # Whether the shell text `before` ends inside a quoted string that nothing runs:
+    # not one handed to a shell (-c, eval, trap), assigned (it may be run later), or
+    # holding a command substitution.
+    function message(before,   i, c, quote, opened) {
+      quote = ""
+      for (i = 1; i <= length(before); i++) {
+        c = substr(before, i, 1)
+        if (c == "\\" && quote != "\047") i++
+        else if (quote == "" && (c == "\"" || c == "\047")) { quote = c; opened = i }
+        else if (c == quote) quote = ""
+      }
+      if (quote == "") return 0
+      if (substr(before, opened) ~ /\$\(|`/) return 0
+      return substr(before, 1, opened - 1) !~ /((^|[ \t])(-[A-Za-z]*c|eval|trap)|=)[ \t]*$/
+    }
     # A shell file: every kill on the line, at a command start or inside a quoted
     # string (sh -c "kill ..."), names a coproc it holds, a job (%N), or the script
-    # itself ($$, judged at the end, once the whole script is seen).
-    function shell_kills(file, line,   text, rest, n, word, target, var) {
-      text = line
+    # itself ($$, judged at the end, once the whole script is seen). A word after a
+    # kill in a string nothing runs is a message; anywhere else it may be a name, as
+    # `env kill name` reaches a kill program that takes one.
+    function shell_kills(file, line,   text, at, rest, n, word, target, var) {
+      text = line; at = 0
       while (match(text, /(^|[;&|({ \t"\047`])kill[ \t]+/)) {
+        at += RSTART + RLENGTH - 1
         rest = substr(text, RSTART + RLENGTH); text = rest
+        if (rest ~ /^[A-Za-z]/ && message(substr(line, 1, at))) continue
         sub(/[ \t]*[0-9]*[<>].*$/, "", rest); sub(/[ \t]*[;&|)].*$/, "", rest)
         n = split(rest, word, /[ \t]+/); target = word[n]; gsub(/["\047`]/, "", target)
         if (target ~ /^%[0-9]+$/) continue
@@ -55,11 +74,14 @@ targets() {
     # Rust: a shell kill inside a string. It passes only as `kill [-SIG] $$` in a
     # one-line string, read whole between its quotes, that does not fork (above) and
     # holds no escape but \n and \t, so $$ is the script itself. A script on several
-    # lines (a raw string) is not seen whole here, so every kill in one is refused.
+    # lines (a raw string) is not seen whole here, so every kill in one is refused. A
+    # word after kill is a message, as no shell kill takes one; pkill, killall and
+    # fuser take names.
     function rust_kills(file, line,   text, at, start, shell, before, open, body, rest, shut, literal) {
       text = line; at = 0
       while (match(text, /(^[ \t]*|["\047`;&|(][ \t]*)(kill|pkill|killall|fuser)[ \t]+/)) {
         start = at + RSTART; at += RSTART + RLENGTH - 1; text = substr(text, RSTART + RLENGTH)
+        if (substr(line, start, at - start + 1) ~ /(^|[^a-z])kill[ \t]+$/ && text ~ /^[A-Za-z]/) continue
         shell = substr(line, start); sub(/^[ \t"\047`;&|(]*/, "", shell)
         before = substr(line, 1, start); open = 0
         while (match(substr(before, open + 1), /["\047]/)) open += RSTART
@@ -120,7 +142,12 @@ for case in "pkill.rs crates/x/tests/t.rs number or by name" "parent.rs crates/x
   "pkill.sh .cargo/planted named by name" "cgroup.sh .cargo/planted cgroup.kill" \
   "bang.sh .cargo/planted does not hold" "string.sh .cargo/planted does not hold" \
   "subshell.sh .cargo/planted names the parent" "string.rs crates/x/tests/t.rs shell string" \
-  "script.rs crates/x/tests/t.rs shell string" "subshell.rs crates/x/tests/t.rs shell string"; do
+  "script.rs crates/x/tests/t.rs shell string" "subshell.rs crates/x/tests/t.rs shell string" \
+  "byname.sh .cargo/planted does not hold" "byname-script.sh .cargo/planted does not hold" \
+  "byname-assigned.sh .cargo/planted does not hold" "byname-substitution.sh .cargo/planted does not hold" \
+  "byname-eval.sh .cargo/planted does not hold" "byname-trap.sh .cargo/planted does not hold" \
+  "byname-closed.sh .cargo/planted does not hold" "quoted.sh .cargo/planted does not hold" \
+  "byname.rs crates/x/tests/t.rs shell string"; do
   read -r file as reason <<< "$case"
   found=$(plant "lints/signals/scan/$file" "$as" | targets) || exit 1
   [ "$(wc -l <<< "$found")" = 1 ] && grep -qF "$reason" <<< "$found" || { echo "lints/signals/scan/$file was not refused once for its reason ($reason): $found" >&2; exit 1; }
