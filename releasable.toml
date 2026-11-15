@@ -709,7 +709,9 @@ command = ".cargo/properties"
 # catches it or its line is gone; what is open is judged again first, and a
 # survivor a test now catches is settled. Any other exit, an unmutated tree that
 # failed included, judged nothing, so the next commit is compared with what this
-# one would have been. `base = "judged"` puts that commit in the key, so a result
+# one would have been; a base it cannot read, a git that fails (.cargo/base-diff,
+# which sees each such plant refused first), or a record it fails to write ends it
+# so, with exit 1. `base = "judged"` puts that commit in the key, so a result
 # is reused only on the same line of history. cargo-mutants builds each mutant in a
 # copy of the tree under
 # $TMPDIR, about a gigabyte per job: the watch's folder for this run, on disk and
@@ -727,13 +729,14 @@ tier = "on-commit"
 base = "judged"
 judged-exits = [2, 3]
 command = '''
-mkdir -p target
+set -o pipefail
+mkdir -p target || exit 1
 # What is open is judged again first, as a run's own logs are in mutants.out.
 if [ -s "${RELEASABLE_OPEN-}" ]; then
   # Each by its file and its description, since its line moves as the file is
   # edited, and --re alone also lets every struct field deletion through.
   pair() { sed -E 's/^([^:]*):[0-9]+:[0-9]+: (.*)$/\1\t\2/' "$@" | sort -u; }
-  pair "$RELEASABLE_OPEN" > target/mutants-open.told
+  pair "$RELEASABLE_OPEN" > target/mutants-open.told || exit 1
   args=()
   while IFS=$'\t' read -r path what; do
     args+=(-f "$path" --re "$(printf '%s' "$what" | sed -E 's/[][\.*^$+?(){}|\\]/\\&/g')\$")
@@ -743,10 +746,10 @@ if [ -s "${RELEASABLE_OPEN-}" ]; then
   case $again in
   0 | 2 | 3)
     # Settled: caught now, as told, with no mutant of the same pair missed.
-    pair mutants.out/missed.txt > target/mutants-open.missed
+    pair mutants.out/missed.txt > target/mutants-open.missed || exit 1
     cat mutants.out/caught.txt mutants.out/timeout.txt | pair |
       comm -12 - target/mutants-open.told | comm -23 - target/mutants-open.missed |
-      sed -E 's/^([^\t]*)\t(.*)$/\1:0:0: \2/' > "$RELEASABLE_SETTLED"
+      sed -E 's/^([^\t]*)\t(.*)$/\1:0:0: \2/' > "$RELEASABLE_SETTLED" || exit 1
     ;;
   *) exit "$again" ;;
   esac
@@ -756,7 +759,7 @@ if [ -z "$base" ]; then
   echo "no commit to compare with: no mutants to test"
   exit 0
 fi
-git diff "$base" HEAD -- '*.rs' > target/mutants.diff
+.cargo/base-diff "$base" HEAD -- '*.rs' > target/mutants.diff || exit 1
 if [ ! -s target/mutants.diff ]; then
   echo "no Rust lines changed since $base: no mutants to test"
   exit 0
@@ -770,8 +773,8 @@ status=0
 PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in-diff target/mutants.diff || status=$?
 case $status in
 0 | 2 | 3)
-  cat mutants.out/caught.txt mutants.out/missed.txt mutants.out/timeout.txt | wc -l > "$RELEASABLE_TRIED"
-  cp mutants.out/missed.txt "$RELEASABLE_SURVIVORS"
+  cat mutants.out/caught.txt mutants.out/missed.txt mutants.out/timeout.txt | wc -l > "$RELEASABLE_TRIED" || exit 1
+  cp mutants.out/missed.txt "$RELEASABLE_SURVIVORS" || exit 1
   ;;
 esac
 exit "$status"
