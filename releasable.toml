@@ -277,7 +277,9 @@ echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused und
 # read of lints/signals/deathsig.rs, and each expect in
 # those files sits in the function named for it. The scan and the reading of
 # functions are each seen finding a planted case first. Its cost follows the change.
-# `helpers` lists them as file:function (a project sets it to its own).
+# `helpers` lists them as file:function (a project sets it to its own). A base it
+# cannot read, or a git that fails, fails it (.cargo/base-diff, which sees each
+# such plant refused first).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
@@ -315,19 +317,17 @@ expects() {
     pending { for (; pending > 0; pending--) print FILENAME ":" (f != "" ? f : name) }
     f != "" { name = f }' "$@"
 }
-planted=$(printf '+++ b/crates/x/src/lib.rs\n+    clippy::disallowed_methods,\n+++ b/crates/x/Cargo.toml\n+style = "warn"\n' | suppressions)
+planted=$(printf '+++ b/crates/x/src/lib.rs\n+    clippy::disallowed_methods,\n+++ b/crates/x/Cargo.toml\n+style = "warn"\n' | suppressions) || exit 1
 [ "$(wc -l <<< "$planted")" = 2 ] || { echo "a planted suppression went unseen: $planted" >&2; exit 1; }
 p=$(mktemp) || exit 1
-printf 'fn first() {\n    #[expect(\n        clippy::disallowed_methods,\n        reason = "a"\n    )]\n    let _ = 1;\n}\nfn second<T>() {\n    #[expect(clippy::disallowed_methods)]\n    let _ = 2;\n}\n#[expect(clippy::disallowed_methods, reason = "c")]\n#[cfg(test)]\npub(crate) fn third() {}\n' > "$p"
-read_back=$(expects "$p"); rm -f "$p"
+printf 'fn first() {\n    #[expect(\n        clippy::disallowed_methods,\n        reason = "a"\n    )]\n    let _ = 1;\n}\nfn second<T>() {\n    #[expect(clippy::disallowed_methods)]\n    let _ = 2;\n}\n#[expect(clippy::disallowed_methods, reason = "c")]\n#[cfg(test)]\npub(crate) fn third() {}\n' > "$p" || exit 1
+read_back=$(expects "$p") || exit 1
+rm -f "$p"
 [ "$read_back" = "$(printf '%s:first\n%s:second\n%s:third' "$p" "$p" "$p")" ] || { echo "a planted expect was not placed in its function: $read_back" >&2; exit 1; }
-found=$(expects $files | sort)
+found=$(expects $files | sort) || exit 1
 [ "$found" = "$(printf '%s\n' $helpers | sort)" ] || { echo "clippy::disallowed_methods is not expected once in each named helper function and nowhere else in their files (< named, > found):" >&2; diff <(printf '%s\n' $helpers | sort) <(printf '%s\n' "$found") >&2; exit 1; }
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
-found=$({
-  git diff -U0 --no-color --no-renames "$base" -- .
-  git ls-files -z --others --exclude-standard | xargs -0 -r awk 'FNR == 1 { print "+++ b/" FILENAME } { print "+" $0 }'
-} | suppressions) || exit 1
+found=$(.cargo/base-diff --untracked "$base" -U0 --no-color --no-renames -- . | suppressions) || exit 1
 [ -z "$found" ] || { printf 'clippy::disallowed_methods is suppressed outside %s (D2, D5):\n%s\n' "$helpers" "$found" >&2; exit 1; }
 echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 '''
