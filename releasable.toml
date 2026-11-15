@@ -279,7 +279,9 @@ echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused und
 # functions are each seen finding a planted case first. Its cost follows the change.
 # `helpers` lists them as file:function (a project sets it to its own). A base it
 # cannot read, or a git that fails, fails it, its own read seen
-# refused first on a base that does not exist (.cargo/base-diff).
+# refused first on a base that does not exist (.cargo/base-diff). Each added line is
+# read under its file by .cargo/added-lines, so one starting with "++ " is judged,
+# a planted one first.
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
@@ -296,10 +298,10 @@ files=$(for helper in $helpers; do echo "${helper%%:*}"; done | sort -u)
 suppressions() {
   awk -v files="$files" '
     BEGIN { n = split(files, h, "\n"); for (i = 1; i <= n; i++) allowed[h[i]] = 1 }
-    /^\+\+\+ / { file = substr($0, 7); next }
-    !/^\+/ || (file in allowed) || file ~ /^lints\/waits\// || file == "lints/signals/deathsig.rs" { next }
-    file ~ /\.rs$/ && /clippy::(disallowed_methods|style|all)([^_a-z]|$)/ { print file ": " substr($0, 2) }
-    file ~ /(^|\/)Cargo\.toml$/ && /^\+[ \t]*(disallowed_methods|style|all)[ \t]*=/ && !/"(deny|forbid)"/ { print file ": " substr($0, 2) }'
+    { file = $0; sub(/\t.*/, "", file); line = substr($0, length(file) + 2) }
+    (file in allowed) || file ~ /^lints\/waits\// || file == "lints/signals/deathsig.rs" { next }
+    file ~ /\.rs$/ && line ~ /clippy::(disallowed_methods|style|all)([^_a-z]|$)/ { print file ": " line }
+    file ~ /(^|\/)Cargo\.toml$/ && line ~ /^[ \t]*(disallowed_methods|style|all)[ \t]*=/ && line !~ /"(deny|forbid)"/ { print file ": " line }'
 }
 # Each expect of the lint in a file, as file:function: the function it sits in, or the
 # one it stands over when it is the attribute of a function.
@@ -317,8 +319,8 @@ expects() {
     pending { for (; pending > 0; pending--) print FILENAME ":" (f != "" ? f : name) }
     f != "" { name = f }' "$@"
 }
-planted=$(printf '+++ b/crates/x/src/lib.rs\n+    clippy::disallowed_methods,\n+++ b/crates/x/Cargo.toml\n+style = "warn"\n' | suppressions) || exit 1
-[ "$(wc -l <<< "$planted")" = 2 ] || { echo "a planted suppression went unseen: $planted" >&2; exit 1; }
+planted=$(printf 'diff --git a/crates/x/src/lib.rs b/crates/x/src/lib.rs\n--- a/crates/x/src/lib.rs\n+++ b/crates/x/src/lib.rs\n+    clippy::disallowed_methods,\n+++ clippy::disallowed_methods,\ndiff --git a/crates/x/Cargo.toml b/crates/x/Cargo.toml\n--- a/crates/x/Cargo.toml\n+++ b/crates/x/Cargo.toml\n+style = "warn"\n' | .cargo/added-lines | suppressions) || exit 1
+[ "$(wc -l <<< "$planted")" = 3 ] || { echo "a planted suppression went unseen: $planted" >&2; exit 1; }
 p=$(mktemp) || exit 1
 printf 'fn first() {\n    #[expect(\n        clippy::disallowed_methods,\n        reason = "a"\n    )]\n    let _ = 1;\n}\nfn second<T>() {\n    #[expect(clippy::disallowed_methods)]\n    let _ = 2;\n}\n#[expect(clippy::disallowed_methods, reason = "c")]\n#[cfg(test)]\npub(crate) fn third() {}\n' > "$p" || exit 1
 read_back=$(expects "$p") || exit 1
@@ -332,7 +334,7 @@ base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
 # exist.
 scan() {
   local lines
-  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- .) || exit 1
+  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- . | .cargo/added-lines) || exit 1
   found=$(suppressions <<< "$lines") || exit 1
 }
 absent=$(git hash-object --stdin <<< "a base this repository does not hold")
