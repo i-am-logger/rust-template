@@ -6,15 +6,67 @@
 # changed since <base>. Its file headers name a/ and b/ whatever the git config
 # says (diff.noprefix, diff.mnemonicPrefix), a name that is not ASCII unquoted, and
 # .cargo/added-lines, the one reading of them, reads an untracked file's as it
-# reads git's own. It refuses a <base> that is not a commit this repository holds, or the empty tree a
+# reads git's own: no untracked file is dropped or read under another name. It
+# refuses a <base> that is not a commit this repository holds, or the empty tree a
 # first commit is compared with, and fails with git's status when a read fails, so
 # a check that judges its output never passes on a base it did not read. It first
 # sees each plant refused for its reason, through the same reading of its
 # arguments: a base that does not exist, one git diff would take as an option,
-# and git failing at each read. It makes no scratch.
+# and git failing at each read; and untracked names a reading could lose, in a
+# scratch folder it removes when it ends.
 set -euo pipefail
 
 empty=$(git hash-object -t tree /dev/null)
+
+# awk's header(name): the header git gives a new file, its name as git writes it
+# with core.quotePath=false: quoted, with C escapes, when it holds a control
+# character, a quote or a backslash, so a name holding a newline cannot split it.
+header='
+  BEGIN {
+    for (i = 1; i < 32; i++) esc[sprintf("%c", i)] = sprintf("\\%03o", i)
+    esc["\177"] = "\\177"; esc["\a"] = "\\a"; esc["\b"] = "\\b"; esc["\t"] = "\\t"; esc["\n"] = "\\n"
+    esc["\v"] = "\\v"; esc["\f"] = "\\f"; esc["\r"] = "\\r"; esc["\""] = "\\\""; esc["\\"] = "\\\\"
+  }
+  function quoted(s,   out, i, c) {
+    if (s !~ /[\001-\037"\\\177]/) return s
+    for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); out = out (c in esc ? esc[c] : c) }
+    return "\"" out "\""
+  }
+  function header(name,   b) {
+    b = quoted("b/" name)
+    print "diff --git " quoted("a/" name) " " b; print "--- /dev/null"; print "+++ " b
+  }'
+
+# Each entry named on stdin, NUL-delimited and relative to the current folder, as
+# git would add it: a file whole as added lines, a link as the one line of its
+# target, a repository inside this one as its commit, each under header(). awk is
+# handed a file as ./<name> and any other name through its environment, so no name
+# is read as an assignment. A repository with no commit, which git cannot add, and
+# anything else fails it, so no entry is dropped.
+whole() {
+  local name line files=()
+  while IFS= read -r -d '' name; do
+    if [ -L "$name" ]; then
+      line=$(readlink -- "$name") || return
+    elif [ -d "$name" ]; then
+      line=$(git -C "$name" rev-parse --verify --quiet HEAD) || {
+        echo "base-diff: $name is a repository with no commit inside this one, which git cannot add" >&2
+        return 1
+      }
+      line="Subproject commit $line"
+      name=${name%/}
+    elif [ -f "$name" ]; then
+      files+=("./$name")
+      continue
+    else
+      echo "base-diff: $name is not a file, a link or a repository" >&2
+      return 1
+    fi
+    NAME=$name LINE=$line LC_ALL=C awk "$header"' BEGIN { header(ENVIRON["NAME"]); print "+" ENVIRON["LINE"] }' || return
+  done
+  [ "${#files[@]}" = 0 ] || printf '%s\0' "${files[@]}" |
+    xargs -0 env LC_ALL=C awk "$header"' FNR == 1 { header(substr(FILENAME, 3)) } { print "+" $0 }'
+}
 
 since() {
   local with=tracked kind=commit base
@@ -34,8 +86,7 @@ since() {
     return 1
   }
   if [ "$with" = untracked ]; then
-    git ls-files -z --others --exclude-standard |
-      xargs -0 -r awk 'FNR == 1 { print "diff --git a/" FILENAME " b/" FILENAME; print "--- /dev/null"; print "+++ b/" FILENAME } { print "+" $0 }' || return
+    git ls-files -z --others --exclude-standard | whole || return
   fi
   git -c core.quotePath=false diff --src-prefix=a/ --dst-prefix=b/ "$base" "$@"
 }
@@ -61,5 +112,61 @@ refused "git diff failing" 129 "usage: git diff" --untracked "$empty" --no-such-
   export GIT_INDEX_FILE
   refused "git ls-files failing" 128 "index file" --untracked "$empty" "$empty" -- .
 )
+# Untracked entries a reading could lose, in a scratch folder it removes when it
+# ends: files named like an awk assignment, starting with a space or a dash, or
+# holding a backslash, a quote, a space, a control character or a byte that is not
+# ASCII, beside the names they could be mistaken for, several in one call; links to
+# a file, a folder and nothing; a file in a folder. Added to a scratch repository
+# with git add -N, each reads as git's own diff reads it, file by file. A name git
+# quotes is refused by .cargo/added-lines, so a check fails closed. A repository
+# inside this one reads as its commit; one with no commit, and a pipe, fail.
+plants=
+trap '[ -z "$plants" ] || rm -rf "$plants"' EXIT
+plants=$(mktemp -d)
+reader=$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/added-lines
+in_plants() {
+  local at=$1
+  shift
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$plants/$at" "$@"
+}
+fail() {
+  echo "base-diff: $1" >&2
+  exit 1
+}
+# A diff's files, one a line, in name order: each header line with the lines it adds.
+by_file() {
+  LC_ALL=C grep -a -E '^(diff --git |\+)' | LC_ALL=C sed 's/\t$//' |
+    LC_ALL=C awk '/^diff --git / { if (b != "") print b; b = $0; next } { b = b "\034" $0 } END { if (b != "") print b }' |
+    LC_ALL=C sort
+}
+mkdir "$plants/sub" "$plants/repos"
+i=0
+for name in 'k=v.sh' 'FS=x' ' lead.sh' 'lead.sh' '-dash' 'x\y.sh' 'xy.sh' 'q"x' 'sp ace' \
+  $'a\nb.sh' $'t\tu.sh' $'s\001x' $'b\ax' $'e\b\v\f\rx' $'d\177e' $'h\377i' $'c\001\377d' 'sub/in.sh'; do
+  i=$((i + 1))
+  printf 'line %s\n' "$i" > "$plants/$name"
+done
+ln -s k=v.sh "$plants/link" && ln -s sub "$plants/dlink" && ln -s nowhere "$plants/dangling" || exit 1
+in_plants . init -q && in_plants . add -N -- ':!repos' || exit 1
+git_reads=$(in_plants . -c core.quotePath=false diff --src-prefix=a/ --dst-prefix=b/ --no-color --no-ext-diff | by_file) || exit 1
+[ "$(wc -l <<< "$git_reads")" = 21 ] || fail "git read $(wc -l <<< "$git_reads") of the 21 planted entries"
+read_back=$(cd "$plants" && in_plants . diff --name-only -z | whole | by_file) ||
+  fail "the planted entries could not be read"
+[ "$read_back" = "$git_reads" ] || {
+  echo "base-diff: untracked entries were not read as git reads them (< git, > base-diff):" >&2
+  diff <(tr '\034' '\n' <<< "$git_reads") <(tr '\034' '\n' <<< "$read_back") >&2
+  exit 1
+}
+err=$(cd "$plants" && printf 'a\nb.sh\0' | whole | "$reader" 2>&1 > /dev/null) && err=
+grep -qF "other than as b/<path>" <<< "$err" || fail "the lines of an untracked name holding a newline were not refused for its quoted name: $err"
+in_plants repos init -q held && in_plants repos/held -c user.name=base-diff -c user.email=base-diff@localhost -c commit.gpgSign=false commit -q --allow-empty -m planted || exit 1
+read_back=$(cd "$plants/repos" && printf 'held/\0' | whole) || exit 1
+[ "$read_back" = $'diff --git a/held b/held\n--- /dev/null\n+++ b/held\n+Subproject commit '"$(in_plants repos/held rev-parse HEAD)" ] ||
+  fail "a repository inside this one was not read as its commit: $read_back"
+in_plants repos init -q empty && mkfifo "$plants/repos/pipe" || exit 1
+for case in "empty/:with no commit" "pipe:not a file, a link or a repository"; do
+  err=$( (cd "$plants/repos" && printf '%s\0' "${case%%:*}" | whole) 2>&1 > /dev/null) && fail "${case%%:*} was read"
+  grep -qF "${case#*:}" <<< "$err" || fail "${case%%:*} was not refused for its reason (${case#*:}): $err"
+done
 
 since "$@"
