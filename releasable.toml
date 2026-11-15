@@ -385,7 +385,8 @@ command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /
 # the change. A diff cannot see a --collect on another line of the same command, so
 # the flag goes on the line that names systemd-run. A base it cannot read, or a git
 # that fails, fails it, its own read seen refused first on a base that does not
-# exist (.cargo/base-diff).
+# exist (.cargo/base-diff). Each added line is read under its file by
+# .cargo/added-lines, so one starting with "++ " is judged.
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
