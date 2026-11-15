@@ -3,7 +3,9 @@
 #
 # Refuses each line added since <base> that aims a signal at what the run does not
 # hold (D5), after it has seen every planted case in lints/signals/scan/ refused for
-# its reason and each twin pass. This file is the scan, so it is not scanned.
+# its reason and each twin pass. This file is the scan, so it is not scanned. It
+# reads the lines through .cargo/base-diff, so a <base> it cannot read, or a git
+# that fails, fails it.
 set -euo pipefail
 
 targets() {
@@ -158,9 +160,6 @@ for twin in "held.sh .cargo/planted" "itself.sh .cargo/planted" "held.rs crates/
   [ -z "$found" ] || { echo "the twin lints/signals/scan/$file was refused: $found" >&2; exit 1; }
 done
 base=$1
-found=$({
-  git diff -U0 --no-color --no-renames "$base" -- .
-  git ls-files -z --others --exclude-standard | xargs -0 -r awk 'FNR == 1 { print "+++ b/" FILENAME } { print "+" $0 }'
-} | targets) || exit 1
+found=$(.cargo/base-diff --untracked "$base" -U0 --no-color --no-renames -- . | targets) || exit 1
 [ -z "$found" ] || { printf 'a signal aimed at what the run does not hold (D5):\n%s\n' "$found" >&2; exit 1; }
 echo "every planted target refused for its reason, each twin passed, and no added line aims a signal at what the run does not hold"

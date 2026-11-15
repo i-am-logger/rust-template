@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# usage: base-diff [--untracked] <base> [<git diff argument>...]
+#
+# `git diff <base> <argument>...`, after each untracked file whole as added lines
+# with --untracked: what a check judges as changed since <base>. It refuses a
+# <base> that is not a commit this repository holds, or the empty tree a first
+# commit is compared with, and fails with git's status when a read fails, so a
+# check that judges its output never passes on a base it did not read. It first
+# sees each plant refused for its reason: a base that does not exist, one git diff
+# would take as an option, and git failing at each read. It makes no scratch.
+set -euo pipefail
+
+empty=$(git hash-object -t tree /dev/null)
+
+# `with` is untracked or tracked.
+since() {
+  local with=$1 base=$2 kind=commit
+  shift 2
+  [ "$base" != "$empty" ] || kind=tree
+  git rev-parse --verify --quiet "$base^{$kind}" > /dev/null || {
+    echo "base-diff: $base is not a $kind this repository holds" >&2
+    return 1
+  }
+  if [ "$with" = untracked ]; then
+    git ls-files -z --others --exclude-standard | xargs -0 -r awk 'FNR == 1 { print "+++ b/" FILENAME } { print "+" $0 }' || return
+  fi
+  git diff "$base" "$@"
+}
+
+refused() {
+  local what=$1 code=$2 reason=$3 got=0 err
+  shift 3
+  err=$(since "$@" 2>&1 > /dev/null) || got=$?
+  [ "$got" = "$code" ] && grep -qF -- "$reason" <<< "$err" || {
+    echo "base-diff: $what was not refused for its reason ($reason, exit $code): exit $got: $err" >&2
+    exit 1
+  }
+}
+absent=$(git hash-object --stdin <<< "a base this repository does not hold")
+refused "a base that does not exist" 1 "is not a commit this repository holds" untracked "$absent" -- .
+refused "a base git diff would take as an option" 1 "is not a commit this repository holds" tracked --cached -- .
+# git failing on a base it holds: git diff on an option it does not know, and
+# git ls-files on an index that cannot be read (a directory), where the diff of
+# the empty tree with itself, which reads no index, would pass.
+refused "git diff failing" 129 "usage: git diff" untracked "$empty" --no-such-option -- .
+(
+  GIT_INDEX_FILE=$(git rev-parse --absolute-git-dir)
+  export GIT_INDEX_FILE
+  refused "git ls-files failing" 128 "index file" untracked "$empty" "$empty" -- .
+)
+
+with=tracked
+if [ "${1-}" = --untracked ]; then
+  with=untracked
+  shift
+fi
+[ $# -ge 1 ] || {
+  echo "usage: base-diff [--untracked] <base> [<git diff argument>...]" >&2
+  exit 2
+}
+since "$with" "$@"

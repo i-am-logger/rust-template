@@ -350,7 +350,9 @@ echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 # .cargo/contain-proof holds one alive on a pipe, not by this scan. A word after a
 # kill is a message only in a string nothing runs: not one handed to a shell by -c,
 # eval or trap, assigned, or holding a command substitution. A string run another way
-# is not told from a message, so such a string names no kill by name.
+# is not told from a message, so such a string names no kill by name. A base it
+# cannot read, or a git that fails, fails it (.cargo/base-diff, which sees each
+# such plant refused first).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
