@@ -278,8 +278,8 @@ echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused und
 # those files sits in the function named for it. The scan and the reading of
 # functions are each seen finding a planted case first. Its cost follows the change.
 # `helpers` lists them as file:function (a project sets it to its own). A base it
-# cannot read, or a git that fails, fails it (.cargo/base-diff, which sees each
-# such plant refused first).
+# cannot read, or a git that fails, fails it, its own read seen
+# refused first on a base that does not exist (.cargo/base-diff).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
@@ -327,7 +327,18 @@ rm -f "$p"
 found=$(expects $files | sort) || exit 1
 [ "$found" = "$(printf '%s\n' $helpers | sort)" ] || { echo "clippy::disallowed_methods is not expected once in each named helper function and nowhere else in their files (< named, > found):" >&2; diff <(printf '%s\n' $helpers | sort) <(printf '%s\n' "$found") >&2; exit 1; }
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
-found=$(.cargo/base-diff --untracked "$base" -U0 --no-color --no-renames -- . | suppressions) || exit 1
+# What suppressions finds in the lines added since $1, into found; a base the scan
+# cannot read, or a git that fails, ends it. Seen first on a base that does not
+# exist.
+scan() {
+  local lines
+  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- .) || exit 1
+  found=$(suppressions <<< "$lines") || exit 1
+}
+absent=$(git hash-object --stdin <<< "a base this repository does not hold")
+err=$( (scan "$absent"; echo "went on past a base it did not read" >&2; exit 0) 2>&1 > /dev/null) && { echo "a base this repository does not hold was scanned" >&2; exit 1; }
+grep -qF "is not a commit this repository holds" <<< "$err" || { echo "a base this repository does not hold was not refused for its reason: $err" >&2; exit 1; }
+scan "$base"
 [ -z "$found" ] || { printf 'clippy::disallowed_methods is suppressed outside %s (D2, D5):\n%s\n' "$helpers" "$found" >&2; exit 1; }
 echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 '''
@@ -351,8 +362,8 @@ echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 # kill is a message only in a string nothing runs: not one handed to a shell by -c,
 # eval or trap, assigned, or holding a command substitution. A string run another way
 # is not told from a message, so such a string names no kill by name. A base it
-# cannot read, or a git that fails, fails it (.cargo/base-diff, which sees each
-# such plant refused first).
+# cannot read, or a git that fails, fails it, its own read seen
+# refused first on a base that does not exist (.cargo/base-diff).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
@@ -372,7 +383,8 @@ command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /
 # (.cargo/units-collected, the scan, which is not scanned itself). Its cost follows
 # the change. A diff cannot see a --collect on another line of the same command, so
 # the flag goes on the line that names systemd-run. A base it cannot read, or a git
-# that fails, fails it (.cargo/base-diff, which sees each such plant refused first).
+# that fails, fails it, its own read seen refused first on a base that does not
+# exist (.cargo/base-diff).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
@@ -658,8 +670,8 @@ if HOME=$home .cargo/new-project other-tool 2> /dev/null; then echo "a second ru
 # A line naming the template's crates, added since the last commit that passed, is
 # in a file the `new-project` check reads, as the watch keys it; otherwise a rename
 # could break with that check never run. Its cost follows the change. A base it
-# cannot read, or a git that fails, fails it (.cargo/base-diff, which sees each
-# such plant refused first).
+# cannot read, or a git that fails, fails it, its own read seen
+# refused first on a base that does not exist (.cargo/base-diff).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
@@ -676,8 +688,26 @@ names='my-project|my_project|MY_PROJECT'
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
 inputs=$("${RELEASABLE:-releasable}" watch key new-project | tail -n +2 | cut -f1) || exit 1
 [ -n "$inputs" ] || { echo "the new-project check reads no files" >&2; exit 1; }
-named=$(.cargo/base-diff --untracked "$base" -U0 --no-color --no-renames -- . |
-  awk -v names="$names" '/^\+\+\+ /{file=substr($0, 7)} /^\+/ && !/^\+\+\+ / && $0 ~ names {print file}' | sort -u) || exit 1
+# Each file a diff on stdin adds a line naming the template's crates to. A header
+# is a line between `diff --git` and its `+++` line, so an added line that starts
+# with "++ " is judged, not taken for one; seen first on such a line.
+named_in() {
+  awk -v names="$names" '/^diff --git /{head = 1; next} head && /^\+\+\+ /{file = substr($0, 7); head = 0; next} head {next} /^\+/ && $0 ~ names {print file}'
+}
+planted=$(printf 'diff --git a/n.md b/n.md\n--- /dev/null\n+++ b/n.md\n+++ my_project is the binary crate\n' | named_in) || exit 1
+[ "$planted" = n.md ] || { echo "an added line that starts with ++ and names the crates went unseen: $planted" >&2; exit 1; }
+# The files named in the lines added since $1, into named; a base the check cannot
+# read, or a git that fails, ends it. Seen first on a base that does not exist.
+scan() {
+  local lines
+  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- .) || exit 1
+  named=$(named_in <<< "$lines") || exit 1
+  named=$(sort -u <<< "$named") || exit 1
+}
+absent=$(git hash-object --stdin <<< "a base this repository does not hold")
+err=$( (scan "$absent"; echo "went on past a base it did not read" >&2; exit 0) 2>&1 > /dev/null) && { echo "a base this repository does not hold was read" >&2; exit 1; }
+grep -qF "is not a commit this repository holds" <<< "$err" || { echo "a base this repository does not hold was not refused for its reason: $err" >&2; exit 1; }
+scan "$base"
 missing=$(comm -23 <(printf '%s\n' "$named" | sed '/^$/d') <(printf '%s\n' "$inputs" | sort -u)) || exit 1
 [ -z "$missing" ] || { printf 'names the template'"'"'s crates, and the new-project check does not read it (add it to its paths):\n%s\n' "$missing" >&2; exit 1; }
 echo "$(printf '%s\n' "$named" | sed '/^$/d' | wc -l) changed files name the template's crates, each read by new-project"
@@ -709,10 +739,11 @@ command = ".cargo/properties"
 # catches it or its line is gone; what is open is judged again first, and a
 # survivor a test now catches is settled. Any other exit, an unmutated tree that
 # failed included, judged nothing, so the next commit is compared with what this
-# one would have been; a base it cannot read, a git that fails (.cargo/base-diff,
-# which sees each such plant refused first), or a record it fails to write ends it
-# so, with exit 1. `base = "judged"` puts that commit in the key, so a result
-# is reused only on the same line of history. cargo-mutants builds each mutant in a
+# one would have been; a base it cannot read, a git that fails
+# (.cargo/base-diff), its own read seen refused first on a base that does not
+# exist, or a record it fails to write ends it so, with exit 1. `base = "judged"`
+# puts that commit in the key, so a result is reused only on the same line of
+# history. cargo-mutants builds each mutant in a
 # copy of the tree under
 # $TMPDIR, about a gigabyte per job: the watch's folder for this run, on disk and
 # removed when the run ends, however it ends. Each mutant runs the whole workspace's tests in
@@ -759,7 +790,14 @@ if [ -z "$base" ]; then
   echo "no commit to compare with: no mutants to test"
   exit 0
 fi
-.cargo/base-diff "$base" HEAD -- '*.rs' > target/mutants.diff || exit 1
+# The Rust lines changed since $1, into target/mutants.diff; a base it cannot
+# read, or a git that fails, ends the check, judging nothing. Seen first on a
+# base that does not exist.
+rust_diff() { .cargo/base-diff "$1" HEAD -- '*.rs' > target/mutants.diff || exit 1; }
+absent=$(git hash-object --stdin <<< "a base this repository does not hold")
+err=$( (rust_diff "$absent"; echo "went on past a base it did not read" >&2; exit 0) 2>&1 > /dev/null) && { echo "a base this repository does not hold was read" >&2; exit 1; }
+grep -qF "is not a commit this repository holds" <<< "$err" || { echo "a base this repository does not hold was not refused for its reason: $err" >&2; exit 1; }
+rust_diff "$base"
 if [ ! -s target/mutants.diff ]; then
   echo "no Rust lines changed since $base: no mutants to test"
   exit 0

@@ -159,7 +159,17 @@ for twin in "held.sh .cargo/planted" "itself.sh .cargo/planted" "held.rs crates/
   found=$(plant "lints/signals/scan/$file" "$as" | targets) || exit 1
   [ -z "$found" ] || { echo "the twin lints/signals/scan/$file was refused: $found" >&2; exit 1; }
 done
-base=$1
-found=$(.cargo/base-diff --untracked "$base" -U0 --no-color --no-renames -- . | targets) || exit 1
+# What targets finds in the lines added since $1, into found; a base the scan
+# cannot read, or a git that fails, ends it. Seen first on a base that does not
+# exist.
+scan() {
+  local lines
+  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- .) || exit 1
+  found=$(targets <<< "$lines") || exit 1
+}
+absent=$(git hash-object --stdin <<< "a base this repository does not hold")
+err=$( (scan "$absent"; echo "went on past a base it did not read" >&2; exit 0) 2>&1 > /dev/null) && { echo "a base this repository does not hold was scanned" >&2; exit 1; }
+grep -qF "is not a commit this repository holds" <<< "$err" || { echo "a base this repository does not hold was not refused for its reason: $err" >&2; exit 1; }
+scan "$1"
 [ -z "$found" ] || { printf 'a signal aimed at what the run does not hold (D5):\n%s\n' "$found" >&2; exit 1; }
 echo "every planted target refused for its reason, each twin passed, and no added line aims a signal at what the run does not hold"
