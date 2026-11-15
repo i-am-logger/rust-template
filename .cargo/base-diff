@@ -42,7 +42,8 @@ header='
 # target, a repository inside this one as its commit, each under header(). awk is
 # handed a file as ./<name> and any other name through its environment, so no name
 # is read as an assignment. A repository with no commit, which git cannot add, and
-# anything else fails it, so no entry is dropped.
+# anything else fails it, so no entry is dropped. LC_ALL=C keeps awk to bytes: gawk
+# 5.4 passes a byte that is not UTF-8 through either way, but warns without it.
 whole() {
   local name line files=()
   while IFS= read -r -d '' name; do
@@ -112,6 +113,53 @@ refused "git diff failing" 129 "usage: git diff" --untracked "$empty" --no-such-
   export GIT_INDEX_FILE
   refused "git ls-files failing" 128 "index file" --untracked "$empty" "$empty" -- .
 )
+# The plants' scratch folder is on disk, in the git common dir, never in a temporary
+# folder held in memory, and its name records its maker: the boot, the process
+# number and the process's start time. Each run first removes every such folder
+# whose maker has ended, by name and /proc alone, opening no file inside it; so a
+# run killed before its exit trap leaves its folder only until the next run. Seen
+# first: folders left by a maker that has ended, one in this boot and one in
+# another, are removed, and this run's own folder is kept.
+common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
+boot=$(head -c 8 /proc/sys/kernel/random/boot_id)
+# The start time of process $1 since boot, from /proc; nothing when it has ended.
+started() {
+  local stat fields
+  stat=$(cat "/proc/$1/stat" 2> /dev/null) || return 0
+  read -r -a fields <<< "${stat##*) }"
+  echo "${fields[19]}"
+}
+self=$(started $$)
+[ -n "$self" ] && [ -n "$boot" ] || {
+  echo "base-diff: no start time for this process in /proc" >&2
+  exit 1
+}
+sweep() {
+  local folder at pid start
+  for folder in "$common"/base-diff-plants.*; do
+    IFS=. read -r _ at pid start _ <<< "${folder##*/}"
+    [[ $at =~ ^[0-9a-f]{8}$ && $pid =~ ^[0-9]+$ && $start =~ ^[0-9]+$ ]] || continue
+    [ "$at" = "$boot" ] && [ "$(started "$pid")" = "$start" ] && continue
+    rm -rf -- "$folder"
+  done
+}
+fail() {
+  echo "base-diff: $1" >&2
+  exit 1
+}
+other=00000000
+[ "$boot" != "$other" ] || other=ffffffff
+plants=
+trap '[ -z "$plants" ] || rm -rf "$plants"' EXIT
+mkdir -p "$common/base-diff-plants.$boot.$$.0.left/sub" "$common/base-diff-plants.$other.$$.$self.left" || exit 1
+sweep
+plants=$(mktemp -d -p "$common" "base-diff-plants.$boot.$$.$self.XXXXXX")
+for left in "$boot.$$.0" "$other.$$.$self"; do
+  [ ! -e "$common/base-diff-plants.$left.left" ] || fail "a plant folder its maker left ($left) was not removed"
+done
+sweep
+[ -d "$plants" ] || fail "this run's own plant folder was removed"
+
 # Untracked entries a reading could lose, in a scratch folder it removes when it
 # ends: files named like an awk assignment, starting with a space or a dash, or
 # holding a backslash, a quote, a space, a control character or a byte that is not
@@ -120,18 +168,11 @@ refused "git diff failing" 129 "usage: git diff" --untracked "$empty" --no-such-
 # with git add -N, each reads as git's own diff reads it, file by file. A name git
 # quotes is refused by .cargo/added-lines, so a check fails closed. A repository
 # inside this one reads as its commit; one with no commit, and a pipe, fail.
-plants=
-trap '[ -z "$plants" ] || rm -rf "$plants"' EXIT
-plants=$(mktemp -d)
 reader=$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/added-lines
 in_plants() {
   local at=$1
   shift
   env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$plants/$at" "$@"
-}
-fail() {
-  echo "base-diff: $1" >&2
-  exit 1
 }
 # A diff's files, one a line, in name order: each header line with the lines it adds.
 by_file() {
@@ -167,6 +208,16 @@ in_plants repos init -q empty && mkfifo "$plants/repos/pipe" || exit 1
 for case in "empty/:with no commit" "pipe:not a file, a link or a repository"; do
   err=$( (cd "$plants/repos" && printf '%s\0' "${case%%:*}" | whole) 2>&1 > /dev/null) && fail "${case%%:*} was read"
   grep -qF "${case#*:}" <<< "$err" || fail "${case%%:*} was not refused for its reason (${case#*:}): $err"
+done
+# An awk that cannot start fails the reading of a link and of a file: run with the
+# programs whole() needs but awk.
+mkdir "$plants/bin" || exit 1
+for program in readlink xargs env; do
+  ln -s "$(command -v "$program")" "$plants/bin/$program" || exit 1
+done
+for entry in link k=v.sh; do
+  err=$( (cd "$plants" && printf '%s\0' "$entry" | PATH=$plants/bin whole) 2>&1 > /dev/null) && fail "$entry was read with no awk"
+  grep -qF "awk" <<< "$err" || fail "$entry was not refused for want of awk: $err"
 done
 
 since "$@"
