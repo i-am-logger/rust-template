@@ -657,7 +657,9 @@ if HOME=$home .cargo/new-project other-tool 2> /dev/null; then echo "a second ru
 
 # A line naming the template's crates, added since the last commit that passed, is
 # in a file the `new-project` check reads, as the watch keys it; otherwise a rename
-# could break with that check never run. Its cost follows the change.
+# could break with that check never run. Its cost follows the change. A base it
+# cannot read, or a git that fails, fails it (.cargo/base-diff, which sees each
+# such plant refused first).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
@@ -674,11 +676,9 @@ names='my-project|my_project|MY_PROJECT'
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
 inputs=$("${RELEASABLE:-releasable}" watch key new-project | tail -n +2 | cut -f1) || exit 1
 [ -n "$inputs" ] || { echo "the new-project check reads no files" >&2; exit 1; }
-named=$({
-  git diff -U0 --no-color --no-renames "$base" -- . | awk -v names="$names" '/^\+\+\+ /{file=substr($0, 7)} /^\+/ && !/^\+\+\+ / && $0 ~ names {print file}'
-  git ls-files -z --others --exclude-standard | xargs -0 -r awk -v names="$names" '$0 ~ names { print FILENAME; nextfile }'
-} | sort -u) || exit 1
-missing=$(comm -23 <(printf '%s\n' "$named" | sed '/^$/d') <(printf '%s\n' "$inputs" | sort -u))
+named=$(.cargo/base-diff --untracked "$base" -U0 --no-color --no-renames -- . |
+  awk -v names="$names" '/^\+\+\+ /{file=substr($0, 7)} /^\+/ && !/^\+\+\+ / && $0 ~ names {print file}' | sort -u) || exit 1
+missing=$(comm -23 <(printf '%s\n' "$named" | sed '/^$/d') <(printf '%s\n' "$inputs" | sort -u)) || exit 1
 [ -z "$missing" ] || { printf 'names the template'"'"'s crates, and the new-project check does not read it (add it to its paths):\n%s\n' "$missing" >&2; exit 1; }
 echo "$(printf '%s\n' "$named" | sed '/^$/d' | wc -l) changed files name the template's crates, each read by new-project"
 '''
