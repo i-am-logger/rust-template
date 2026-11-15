@@ -371,7 +371,8 @@ command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /
 # degraded. Each plant in lints/units/ is refused and each twin passes first
 # (.cargo/units-collected, the scan, which is not scanned itself). Its cost follows
 # the change. A diff cannot see a --collect on another line of the same command, so
-# the flag goes on the line that names systemd-run.
+# the flag goes on the line that names systemd-run. A base it cannot read, or a git
+# that fails, fails it (.cargo/base-diff, which sees each such plant refused first).
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first
