@@ -363,7 +363,8 @@ echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 # eval or trap, assigned, or holding a command substitution. A string run another way
 # is not told from a message, so such a string names no kill by name. A base it
 # cannot read, or a git that fails, fails it, its own read seen
-# refused first on a base that does not exist (.cargo/base-diff).
+# refused first on a base that does not exist (.cargo/base-diff). Each added line is
+# read under its file by .cargo/added-lines, so one starting with "++ " is judged.
 # A first commit, with nothing before it, is compared with the empty tree: what it
 # brings is all its change, and a scan of it costs no more than that. mutants-diff,
 # far costlier per line, tests nothing there; this scan does not leave a first

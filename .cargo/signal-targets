@@ -5,7 +5,8 @@
 # hold (D5), after it has seen every planted case in lints/signals/scan/ refused for
 # its reason and each twin pass. This file is the scan, so it is not scanned. It
 # reads the lines through .cargo/base-diff, so a <base> it cannot read, or a git
-# that fails, fails it.
+# that fails, fails it, and each line's file through .cargo/added-lines, so an
+# added line that starts with "++ " is judged (lints/signals/scan/plus.sh).
 set -euo pipefail
 
 targets() {
@@ -97,10 +98,8 @@ targets() {
         return
       }
     }
-    /^\+\+\+ / { file = substr($0, 7); files[file] = 1; next }
-    !/^\+/ { next }
     {
-      line = substr($0, 2)
+      file = $0; sub(/\t.*/, "", file); line = substr($0, length(file) + 2)
       if (file ~ /^lints\/signals\// || file == ".cargo/signal-targets") next
       if (match(line, /(^|[^A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*=\$\{?[A-Za-z_][A-Za-z0-9_]*_PID/)) {
         name = substr(line, RSTART, RLENGTH); sub(/^[^A-Za-z_]/, "", name)
@@ -138,7 +137,9 @@ targets() {
       }
     }'
 }
-plant() { awk -v as="$2" 'FNR == 1 { print "+++ b/" as } { print "+" $0 }' "$1"; }
+plant() {
+  awk -v as="$2" 'FNR == 1 { print "diff --git a/" as " b/" as; print "--- /dev/null"; print "+++ b/" as } { print "+" $0 }' "$1" | .cargo/added-lines
+}
 for case in "pkill.rs crates/x/tests/t.rs number or by name" "parent.rs crates/x/tests/t.rs parent signalled" \
   "systemctl.rs crates/x/tests/t.rs stopped by its name" "pidfile.sh .cargo/planted does not hold" \
   "pkill.sh .cargo/planted named by name" "cgroup.sh .cargo/planted cgroup.kill" \
@@ -149,7 +150,7 @@ for case in "pkill.rs crates/x/tests/t.rs number or by name" "parent.rs crates/x
   "byname-assigned.sh .cargo/planted does not hold" "byname-substitution.sh .cargo/planted does not hold" \
   "byname-eval.sh .cargo/planted does not hold" "byname-trap.sh .cargo/planted does not hold" \
   "byname-closed.sh .cargo/planted does not hold" "quoted.sh .cargo/planted does not hold" \
-  "byname.rs crates/x/tests/t.rs shell string"; do
+  "byname.rs crates/x/tests/t.rs shell string" "plus.sh .cargo/planted named by name"; do
   read -r file as reason <<< "$case"
   found=$(plant "lints/signals/scan/$file" "$as" | targets) || exit 1
   [ "$(wc -l <<< "$found")" = 1 ] && grep -qF "$reason" <<< "$found" || { echo "lints/signals/scan/$file was not refused once for its reason ($reason): $found" >&2; exit 1; }
@@ -164,7 +165,7 @@ done
 # exist.
 scan() {
   local lines
-  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- .) || exit 1
+  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- . | .cargo/added-lines) || exit 1
   found=$(targets <<< "$lines") || exit 1
 }
 absent=$(git hash-object --stdin <<< "a base this repository does not hold")

@@ -3,9 +3,10 @@
 #
 # `git diff <base> <argument>...`, after each untracked file whole as added lines
 # under the header git gives a new file with --untracked: what a check judges as
-# changed since <base>. A header line is one between a `diff --git` line and its
-# `+++` line, so an added line that starts with "++ " is not taken for one. It
-# refuses a <base> that is not a commit this repository holds, or the empty tree a
+# changed since <base>. Its file headers name a/ and b/ whatever the git config
+# says (diff.noprefix, diff.mnemonicPrefix), a name that is not ASCII unquoted, and
+# .cargo/added-lines, the one reading of them, reads an untracked file's as it
+# reads git's own. It refuses a <base> that is not a commit this repository holds, or the empty tree a
 # first commit is compared with, and fails with git's status when a read fails, so
 # a check that judges its output never passes on a base it did not read. It first
 # sees each plant refused for its reason, through the same reading of its
@@ -36,7 +37,7 @@ since() {
     git ls-files -z --others --exclude-standard |
       xargs -0 -r awk 'FNR == 1 { print "diff --git a/" FILENAME " b/" FILENAME; print "--- /dev/null"; print "+++ b/" FILENAME } { print "+" $0 }' || return
   fi
-  git diff "$base" "$@"
+  git -c core.quotePath=false diff --src-prefix=a/ --dst-prefix=b/ "$base" "$@"
 }
 
 refused() {

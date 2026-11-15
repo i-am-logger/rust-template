@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# usage: added-lines < <git diff>
+#
+# Each line the git diff on stdin adds, as `<path><tab><line>`: the file it is added
+# to and the line without its leading +. This is the one reading of a diff's file
+# headers every check that judges added lines goes through: a header line is one
+# between a `diff --git` line and its `+++` line, so an added line that starts with
+# "++ " (it shows as "+++ ...") is read as an added line, never taken for a header.
+# The file is the one its `+++ b/` line names, less the tab git puts after a name
+# holding a space. A header naming its file any other way (a quoted name, a prefix
+# other than b/), a name holding a tab, or an added line under no file (before any
+# header, or after a deleted file's) fails it, so a check never judges a line under
+# the wrong file or none. It first sees each plant refused for its reason, and an
+# added line starting with "++ " read under its file. It makes no scratch.
+set -euo pipefail
+
+added() {
+  awk '
+    /^diff --git / { head = 1; file = ""; next }
+    head && /^\+\+\+ / {
+      head = 0
+      if ($0 == "+++ /dev/null") next
+      if ($0 !~ /^\+\+\+ b\//) { print "added-lines: a header that names its file other than as b/<path>: " $0 > "/dev/stderr"; exit 2 }
+      file = substr($0, 7)
+      if (file ~ / /) sub(/\t$/, "", file)
+      if (file ~ /\t/) { print "added-lines: a file name that holds a tab: " $0 > "/dev/stderr"; exit 2 }
+      next
+    }
+    head || !/^\+/ { next }
+    file == "" { print "added-lines: an added line under no file: " $0 > "/dev/stderr"; exit 2 }
+    { print file "\t" substr($0, 2) }'
+}
+
+refused() {
+  local what=$1 reason=$2 got=0 err
+  err=$(added <<< "$3" 2>&1 > /dev/null) || got=$?
+  [ "$got" != 0 ] && grep -qF -- "$reason" <<< "$err" || {
+    echo "added-lines: $what was not refused for its reason ($reason): exit $got: $err" >&2
+    exit 1
+  }
+}
+refused "a quoted name" "other than as b/<path>" $'diff --git "a/x\\ty" "b/x\\ty"\n--- /dev/null\n+++ "b/x\\ty"\n+z'
+refused "a name that holds a tab" "holds a tab" $'diff --git a/x b/x\n--- /dev/null\n+++ b/x\ty\n+z'
+refused "an added line before any header" "under no file" $'+z'
+refused "an added line after a deleted file's header" "under no file" $'diff --git a/w b/w\n--- /dev/null\n+++ b/w\n+q\ndiff --git a/x b/x\n--- a/x\n+++ /dev/null\n+z'
+read_back=$(added <<< $'diff --git a/x y b/x y\n--- a/x y\n+++ b/x y\t\n@@ -1 +1,2 @@\n-z\n+++ z\n z')
+[ "$read_back" = $'x y\t++ z' ] || {
+  echo "added-lines: an added line starting with \"++ \" was not read under its file: $read_back" >&2
+  exit 1
+}
+
+added
