@@ -692,19 +692,19 @@ names='my-project|my_project|MY_PROJECT'
 base=${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}
 inputs=$("${RELEASABLE:-releasable}" watch key new-project | tail -n +2 | cut -f1) || exit 1
 [ -n "$inputs" ] || { echo "the new-project check reads no files" >&2; exit 1; }
-# Each file a diff on stdin adds a line naming the template's crates to. A header
-# is a line between `diff --git` and its `+++` line, so an added line that starts
-# with "++ " is judged, not taken for one; seen first on such a line.
+# Each file whose added lines, as .cargo/added-lines reads them, name the
+# template's crates. An added line that starts with "++ " is judged, not taken for
+# a header; seen first on such a line.
 named_in() {
-  awk -v names="$names" '/^diff --git /{head = 1; next} head && /^\+\+\+ /{file = substr($0, 7); head = 0; next} head {next} /^\+/ && $0 ~ names {print file}'
+  awk -v names="$names" '{ file = $0; sub(/\t.*/, "", file) } substr($0, length(file) + 2) ~ names { print file }'
 }
-planted=$(printf 'diff --git a/n.md b/n.md\n--- /dev/null\n+++ b/n.md\n+++ my_project is the binary crate\n' | named_in) || exit 1
+planted=$(printf 'diff --git a/n.md b/n.md\n--- /dev/null\n+++ b/n.md\n+++ my_project is the binary crate\n' | .cargo/added-lines | named_in) || exit 1
 [ "$planted" = n.md ] || { echo "an added line that starts with ++ and names the crates went unseen: $planted" >&2; exit 1; }
 # The files named in the lines added since $1, into named; a base the check cannot
 # read, or a git that fails, ends it. Seen first on a base that does not exist.
 scan() {
   local lines
-  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- .) || exit 1
+  lines=$(.cargo/base-diff --untracked "$1" -U0 --no-color --no-renames -- . | .cargo/added-lines) || exit 1
   named=$(named_in <<< "$lines") || exit 1
   named=$(sort -u <<< "$named") || exit 1
 }
