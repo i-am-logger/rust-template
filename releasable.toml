@@ -891,7 +891,7 @@ planted leak "${scope/ --collect/} -- \"\$@\"" &&
   planted escape "${run%\"\$@\"}systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\"" &&
   planted child "${run%\"\$@\"}sh -c 'case \"\$*\" in *\"sleep 5 &\"*) exec systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\" ;; esac; exec \"\$@\"' runner \"\$@\"" &&
   planted detached "setsid bash -c '\"\$@\"' detached ${run#exec } <&0 & wait \"\$!\"" &&
-  planted outside "sleep 4; exec env -u RELEASABLE_RUN_SLICE ${run#exec }" &&
+  planted outside "sleep 4; ${scope/ --slice-inherit/} -- \"\$@\"" &&
   planted unbound "${run/--memory-max \"\$bound\" /}" || { echo "a planted runner was not made" >&2; exit 1; }
 # A runner of each kind contain-test itself can get wrong: a copy without one of
 # its lines, beside bound-test.
