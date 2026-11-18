@@ -921,13 +921,15 @@ refused "a jobserver address inherited" "$c/jobserver/.cargo/contain-test" .conf
 refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
 # Scratch only in the run's own folder (D7, .cargo/run-scratch): TMPDIR is the folder
 # RELEASABLE_RUN_TMP names, and it exists. A folder made inside the check's own,
-# under a workspace of its own, stands in for the run's folder inside a workspace.
+# under a workspace of its own, stands in for the run's folder inside a workspace,
+# with the cache folder there too: each test's own run takes its folder under
+# $XDG_CACHE_HOME/releasable/tmp, so that is where a test's cargo project is made.
 mkdir -p "$c/other" "$c/ws/run" && printf '[workspace]\n' > "$c/ws/Cargo.toml" || exit 1
 (TMPDIR=/tmp; export TMPDIR; refused "a TMPDIR under /tmp" .cargo/contain-test .config/nextest.toml "TMPDIR is '/tmp', which is not this run's folder") || exit 1
 (unset RELEASABLE_RUN_TMP; refused "no run folder named" .cargo/contain-test .config/nextest.toml "RELEASABLE_RUN_TMP names no folder") || exit 1
 (RELEASABLE_RUN_TMP="$c/other"; export RELEASABLE_RUN_TMP; refused "another folder named" .cargo/contain-test .config/nextest.toml "which is not this run's folder $c/other") || exit 1
 (TMPDIR="$c/gone"; RELEASABLE_RUN_TMP="$c/gone"; export TMPDIR RELEASABLE_RUN_TMP; refused "a run folder that is gone" .cargo/contain-test .config/nextest.toml "which does not exist") || exit 1
-(TMPDIR="$c/ws/run"; RELEASABLE_RUN_TMP="$c/ws/run"; export TMPDIR RELEASABLE_RUN_TMP; refused "a run folder in a workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
+(TMPDIR="$c/ws/run"; RELEASABLE_RUN_TMP="$c/ws/run"; XDG_CACHE_HOME="$c/ws/cache"; export TMPDIR RELEASABLE_RUN_TMP XDG_CACHE_HOME; refused "a run folder in a workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
 # A test's runner takes a folder inside the run's and no other; with --all it starts
 # a run's work, and takes the run's folder itself; so does the mutation wrapper.
 mkdir -p "$RELEASABLE_RUN_TMP/one-test" || exit 1
