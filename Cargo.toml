@@ -51,6 +51,8 @@ trybuild = "1.0"
 # Counts allocations in tests through a safe global allocator, so the
 # zero-allocation and no-growth tests need no `unsafe impl GlobalAlloc`.
 dhat = "0.3"
+# Reads releasable.toml in the check-list test.
+toml = "1.1"
 
 # Lints live here, once, for every crate that sets `[lints] workspace = true`
 # -- which every crate must (`accountable check arch`). Manifest-level, so they hold

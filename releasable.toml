@@ -289,7 +289,6 @@ echo "$(wc -l <<< "$banned") signals by ancestry, pid file or number refused und
 [[watch.check]]
 name = "ban-suppressions"
 on = "tree"
-tier = "on-commit"
 base = "passed"
 command = '''
 set -o pipefail
@@ -374,7 +373,6 @@ echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 [[watch.check]]
 name = "signal-targets"
 on = "tree"
-tier = "on-commit"
 base = "passed"
 command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}"'
 
@@ -396,7 +394,6 @@ command = '.cargo/signal-targets "${RELEASABLE_BASE:-$(git hash-object -t tree /
 [[watch.check]]
 name = "units-collected"
 on = "tree"
-tier = "on-commit"
 base = "passed"
 command = '.cargo/units-collected "${RELEASABLE_BASE:-$(git hash-object -t tree /dev/null)}"'
 

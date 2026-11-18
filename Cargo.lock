@@ -405,6 +405,7 @@ dependencies = [
  "my-project-core",
  "rustix",
  "thiserror",
+ "toml",
 ]
 
 [[package]]
