@@ -598,7 +598,10 @@ done
 # byte for byte, linked from CONTRIBUTING.md, with a LICENSE. Then what a
 # rename can break, the project's event-waits check among it; on a release commit
 # the copy holds those releases. The
-# copy reads no global or system git config, so nothing there can sign. In a project
+# copy reads no global or system git config, so nothing there can sign. The steps
+# that run under that home keep a tool's cache (treefmt's) in a folder of their own,
+# $XDG_CACHE_HOME, since the dev shell the check runs in names none, so the home
+# holds only what new-project writes and must stay empty. In a project
 # already made, no such crate is here and this passes. It reads what new-project
 # reads or rewrites: its paths and every file naming the template's crates, which
 # `new-project-inputs` holds to them. It runs in 8 to 17 s here, by load, only when one of
@@ -614,7 +617,8 @@ bare=$(mktemp -d) || exit 1
 home=$(mktemp -d) || exit 1
 machine=$(mktemp -d) || exit 1
 plants=$(mktemp -d) || exit 1
-trap 'rm -rf "$work" "$bare" "$home" "$machine" "$plants"' EXIT
+cache=$(mktemp -d) || exit 1
+trap 'rm -rf "$work" "$bare" "$home" "$machine" "$plants" "$cache"' EXIT
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 for copy in "$work" "$bare"; do
   git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done | tar -c --null -T - | tar -x -C "$copy" || exit 1
@@ -624,14 +628,14 @@ ssh-keygen -q -t ed25519 -N '' -C machine -f "$machine/key" || exit 1
 mkdir -p "$machine/releasable" && printf 'format = "ssh"\nkey = "%s"\n\n[[repository]]\ngit-common-dir = "/elsewhere/.git"\nsocket = "/elsewhere.sock"\n' "$machine/key.pub" > "$machine/releasable/signing.toml" || exit 1
 cd "$bare" || exit 1
 git init -q -b development && git add -A || exit 1
-XDG_CONFIG_DIRS=$machine/none HOME=$home .cargo/new-project some-tool > /dev/null || { echo "a machine that declares no signer was refused" >&2; exit 1; }
+XDG_CONFIG_DIRS=$machine/none XDG_CACHE_HOME=$cache HOME=$home .cargo/new-project some-tool > /dev/null || { echo "a machine that declares no signer was refused" >&2; exit 1; }
 [ -f .releasable/allowed_signers ] && [ ! -s .releasable/allowed_signers ] || { echo "a machine with no signer listed one" >&2; exit 1; }
 git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
-HOME=$home releasable check > /dev/null || exit 1
+XDG_CACHE_HOME=$cache HOME=$home releasable check > /dev/null || exit 1
 cd "$work" || exit 1
 git init -q -b development && git add -A || exit 1
-XDG_CONFIG_DIRS=$machine/none:$machine HOME=$home .cargo/new-project some-tool || exit 1
-[ -z "$(ls -A "$home")" ] || { echo "a key was made in the home" >&2; exit 1; }
+XDG_CONFIG_DIRS=$machine/none:$machine XDG_CACHE_HOME=$cache HOME=$home .cargo/new-project some-tool || exit 1
+[ -z "$(ls -A "$home")" ] || { echo "new-project wrote in the home:" >&2; (cd "$home" && find . -mindepth 1) >&2; exit 1; }
 read -r type blob _ < "$machine/key.pub" || exit 1
 [ "$(cat .releasable/allowed_signers)" = "pre-release@releasable $type $blob" ] || { echo "allowed_signers does not list only the machine's key" >&2; exit 1; }
 policy=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/p' releasable.toml) && grep -qx 'signer = "machine"' <<< "$policy" && ! grep -q -E '^(key|program) = ' <<< "$policy" || { echo "the policy does not name the machine's signer alone" >&2; exit 1; }
