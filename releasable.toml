@@ -596,7 +596,8 @@ done
 # leaves the policy naming the machine's signer and no path, and leaves none of the
 # template's releases and the version at 0.1.0, and the contribution certificate
 # byte for byte, linked from CONTRIBUTING.md, with a LICENSE. Then what a
-# rename can break, the project's event-waits check among it; on a release commit
+# rename can break, the project's event-waits check among it, judged at the copy's
+# commit in the dev shell that commit's tree gives; on a release commit
 # the copy holds those releases. The
 # copy reads no global or system git config, so nothing there can sign. The steps
 # that run under that home keep a tool's cache (treefmt's) in a folder of their own,
@@ -641,7 +642,8 @@ read -r type blob _ < "$machine/key.pub" || exit 1
 policy=$(sed -n '/^\[signing\.pre-release\]$/,/^\[/p' releasable.toml) && grep -qx 'signer = "machine"' <<< "$policy" && ! grep -q -E '^(key|program) = ' <<< "$policy" || { echo "the policy does not name the machine's signer alone" >&2; exit 1; }
 git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
 HOME=$home releasable check > /dev/null || exit 1
-HOME=$home "${RELEASABLE:-releasable}" watch pass event-waits > /dev/null || { echo "the project's event-waits check is red" >&2; exit 1; }
+made=$(git rev-parse HEAD) || exit 1
+HOME=$home "${RELEASABLE:-releasable}" watch pass --on "$made" event-waits > /dev/null || { echo "the project's event-waits check is red" >&2; exit 1; }
 .cargo/bound-test true || { echo "the project's tests have no memory bound" >&2; exit 1; }
 if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-project'; then echo "the old name is still here" >&2; exit 1; fi
 [ -d crates/some-tool-domain ] || { echo "the crates did not move" >&2; exit 1; }
