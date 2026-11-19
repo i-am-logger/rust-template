@@ -75,6 +75,30 @@ fn uncontained(script: &str) -> Vec<String> {
     found
 }
 
+/// Each path a check names in `paths` that names nothing in the repository: releasable
+/// refuses the whole check list for one, and the watch then judges no commit.
+#[test]
+fn every_path_a_check_reads_is_in_the_repository() {
+    let mut missing = Vec::new();
+    for check in checks().expect("the check list") {
+        let name = check
+            .get("name")
+            .and_then(toml::Value::as_str)
+            .unwrap_or("?");
+        let paths = check.get("paths").and_then(toml::Value::as_array);
+        for path in paths.into_iter().flatten().filter_map(toml::Value::as_str) {
+            if !root().join(path).exists() {
+                missing.push(format!("{name}: {path}"));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "a check reads a path that matches no file:\n{}",
+        missing.join("\n")
+    );
+}
+
 #[test]
 fn every_test_run_and_mutation_run_goes_through_the_runners_accountable_ships() {
     let mut found = Vec::new();

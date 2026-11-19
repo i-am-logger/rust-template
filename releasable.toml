@@ -830,14 +830,15 @@ exit "$status"
 # seen failing for each reason on a plant: `accountable contain`, from the runners
 # accountable ships and writes into the run's folder, which go when the run ends.
 # What the project declares is read here: its memory bound per test (budgets.toml),
-# its nextest profiles, .cargo/mutants.toml, and [contain] in accountable.toml,
-# which it leaves out, so the tests in a fresh copy run as `cargo watch-tests
-# --fresh`. It runs inside a run, as the watch's checks do, and refuses to run
-# outside one (RELEASABLE_RUN_SLICE).
+# its nextest profiles and .cargo/mutants.toml. It declares no [contain] in an
+# accountable.toml, so the tests in a fresh copy run as `cargo watch-tests --fresh`;
+# a project that declares one adds accountable.toml to `paths`. It runs inside a
+# run, as the watch's checks do, and refuses to run outside one
+# (RELEASABLE_RUN_SLICE).
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".config/nextest.toml", ".cargo/mutants.toml", "budgets.toml", "accountable.toml"]
+paths = [".config/nextest.toml", ".cargo/mutants.toml", "budgets.toml"]
 command = "accountable contain"
 
 # The gates' own gate: one violation planted per gate in a scratch copy
