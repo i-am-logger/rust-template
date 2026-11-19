@@ -439,4 +439,16 @@ moved with release over that history at no extra compile variant:
 So the one program sees each event kind. It sees only what its input reaches, and a
 count is not time: cache and branch behaviour do not show in it, and it is the host's
 target, not the `no_std` ones. The same tree in another folder, with the dev shell's own
-valgrind, gave 4,351,655, 0.006% off. Instructions are not yet held by a check.
+valgrind, gave 4,351,655, 0.006% off. ~~Instructions are not yet held by a check.~~ The
+`instructions` check holds them now: budgets.toml [instructions] gives each crate's
+count, and `accountable check instructions` fails one that moves more than 1% from it.
+
+| Commit | Instructions | Against 4,351,928 (a1f35b4) |
+|---|---|---|
+| b7f5960, `accountable measure instructions` (v0.40.4-beta) | 4,279,962 | -1.65% |
+
+No core or domain source changed between a1f35b4 and b7f5960, only their
+`clippy.toml` files, and the toolchain's pins (rust-overlay, nixpkgs) are the same.
+What moved is `Cargo.lock`, which gained 31 lines, and the measuring tool:
+`accountable measure instructions` against valgrind run by hand. The fall is not
+traced to either.

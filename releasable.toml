@@ -123,6 +123,16 @@ on = "workspace"
 paths = ["budgets.toml", "clippy.toml", "layers.toml"]
 command = "accountable check clippy"
 
+# Each crate's bench `instructions`, built in `qa`, its instructions counted under
+# cachegrind and held to its entry in budgets.toml [instructions]. It reads the
+# workspace's crates, budgets.toml for the entries and layers.toml for the crates
+# holding `machine`; the dev shell's files, among the global paths, pin valgrind.
+[[watch.check]]
+name = "instructions"
+on = "workspace"
+paths = ["budgets.toml", "layers.toml"]
+command = "accountable check instructions"
+
 # Each lint Cargo.toml's [workspace.lints] names catches a fault: its plant in
 # lints/plants fires it as an error under that table and the core crate's clippy.toml
 # (.cargo/lint-plants), and a lint with no plant is red unless lints/EXCLUDED.md lists

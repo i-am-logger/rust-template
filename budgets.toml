@@ -26,6 +26,13 @@ claude_md_bytes = 2033
 [tests]
 memory-max = "1G"
 
+# Per crate, the instructions its bench `instructions` executes, built in `qa` and
+# counted under cachegrind (`accountable measure instructions`, MEASUREMENTS.md).
+# `accountable check instructions` fails a count that moved more than 1% from its
+# entry: a rise, and a fall the entry was not lowered to.
+[instructions]
+"my-project-core" = 4279962
+
 # The one module that waits with a deadline (D2): std's timed waits and polls are
 # banned in every clippy.toml, and only these files may expect
 # `clippy::disallowed_methods`, each wait there a backstop to the event it waits on.
