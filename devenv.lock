@@ -7,12 +7,12 @@
         ]
       },
       "locked": {
-        "ref": "refs/tags/v0.40.4-beta",
+        "ref": "refs/tags/v0.40.5-beta",
         "type": "git",
         "url": "file:///home/logger/Code/logger/rust-pillars"
       },
       "original": {
-        "ref": "refs/tags/v0.40.4-beta",
+        "ref": "refs/tags/v0.40.5-beta",
         "type": "git",
         "url": "file:///home/logger/Code/logger/rust-pillars"
       }
