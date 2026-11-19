@@ -19,12 +19,24 @@ names = ["get", "of", "from_host", "threshold_ms"]
 claude_md_bytes = 2033
 
 # The memory each test process may use, its whole tree, with no swap (D4): a
-# size systemd takes. .cargo/bound-test holds every test run to it, and every
-# tool that starts this project's tests reads it here. About ten times the
-# largest per-test peak measured (MEASUREMENTS.md); raise it only in a commit
-# of its own that says why.
+# size systemd takes. The runners `accountable contain` ships hold every test run
+# to it, and every tool that starts this project's tests reads it here. About ten
+# times the largest per-test peak measured (MEASUREMENTS.md); raise it only in a
+# commit of its own that says why.
 [tests]
 memory-max = "1G"
+
+# The one module that waits with a deadline (D2): std's timed waits and polls are
+# banned in every clippy.toml, and only these files may expect
+# `clippy::disallowed_methods`, each wait there a backstop to the event it waits on.
+[waits]
+modules = ["crates/my-project/tests/support/wait.rs"]
+
+# The one module that signals a process (D5), and lints/signals/deathsig.rs, the
+# plant that shows the one read of a parent D5 allows, after PR_SET_PDEATHSIG, with
+# the lint expected over that read alone.
+[signals]
+modules = ["crates/my-project/tests/support/signal.rs", "lints/signals/deathsig.rs"]
 
 [crates.my-project-domain]
 # A crate-root `#![expect]`: rustc takes non_ascii_idents only there, and zerocopy's

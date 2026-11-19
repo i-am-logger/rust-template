@@ -120,7 +120,7 @@ command = "accountable check sources"
 [[watch.check]]
 name = "clippy"
 on = "workspace"
-paths = ["budgets.toml"]
+paths = ["budgets.toml", "clippy.toml", "layers.toml"]
 command = "accountable check clippy"
 
 # Each lint Cargo.toml's [workspace.lints] names catches a fault: its plant in
@@ -168,7 +168,7 @@ echo "every lint the table names fires on its plant, or is listed as denied with
 [[watch.check]]
 name = "event-waits"
 on = "inputs"
-paths = ["clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "crates/my-project/tests/support/wait.rs", "lints/waits/"]
+paths = ["budgets.toml", "clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "crates/my-project/tests/support/wait.rs", "lints/waits/"]
 command = '''
 helper=crates/my-project/tests/support/wait.rs
 c=$(mktemp -d) || exit 1
@@ -176,7 +176,7 @@ trap 'rm -rf "$c"' EXIT
 mkdir -p "$c/waits/src" "$c/waits/tests" || exit 1
 printf '[package]\nname = "waits"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n' > "$c/waits/Cargo.toml"
 : > "$c/waits/src/lib.rs"
-mkdir -p "$c/waits/tests/support" && cp lints/waits/timer.rs lints/waits/event.rs lints/waits/deadline.rs "$c/waits/tests/" && cp "$helper" "$c/waits/tests/support/wait.rs" || exit 1
+mkdir -p "$c/waits/tests/support" && cp lints/waits/timer.rs lints/waits/event.rs lints/waits/deadline.rs "$c/waits/tests/" && cp "$helper" "$c/waits/tests/support/wait.rs" && cp budgets.toml "$c/waits/" || exit 1
 banned=$(grep -n '// banned$' lints/waits/timer.rs | cut -d: -f1 | sed 's#^#tests/timer.rs:#')
 [ -n "$banned" ] || { echo "lints/waits/timer.rs marks no line banned" >&2; exit 1; }
 refused() {
@@ -193,9 +193,9 @@ fired=$(refused "$c/without.toml") || exit 1
 line=$(grep -n 'recv_timeout' lints/waits/timer.rs | cut -d: -f1)
 [ -n "$line" ] && ! grep -qx "tests/timer.rs:$line" <<< "$fired" && [ "$(wc -l <<< "$fired")" = "$(($(wc -l <<< "$banned") - 1))" ] || { echo "a clippy.toml without the recv_timeout ban still refused it" >&2; exit 1; }
 cp clippy.toml "$c/waits/clippy.toml" || exit 1
-if (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test event) > "$c/twin" 2>&1; then echo "the twin passed: its reply cannot come" >&2; exit 1; fi
+if (cd "$c/waits" && CARGO_TARGET_DIR="$c/target" accountable contain test -- cargo test --offline --quiet --test event) > "$c/twin" 2>&1; then echo "the twin passed: its reply cannot come" >&2; exit 1; fi
 grep -q 'the_reply_arrives' "$c/twin" || { echo "the twin did not fail on its test:" >&2; cat "$c/twin" >&2; exit 1; }
-(cd "$c/waits" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test deadline) > "$c/deadline" 2>&1 || { echo "the wait through event_within did not end at once on its closed sender:" >&2; cat "$c/deadline" >&2; exit 1; }
+(cd "$c/waits" && CARGO_TARGET_DIR="$c/target" accountable contain test -- cargo test --offline --quiet --test deadline) > "$c/deadline" 2>&1 || { echo "the wait through event_within did not end at once on its closed sender:" >&2; cat "$c/deadline" >&2; exit 1; }
 # The helper with each expect of the lint taken out, one line or several, and in
 # "$c/after" the line of the stripped copy each one stood over.
 awk -v after="$c/after" '
@@ -227,7 +227,7 @@ echo "$(wc -l <<< "$banned") timed waits and polls refused under each clippy.tom
 [[watch.check]]
 name = "signal-holds"
 on = "inputs"
-paths = ["Cargo.lock", "clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "crates/my-project/tests/support/signal.rs", "crates/my-project/tests/signal.rs", "lints/signals/"]
+paths = ["Cargo.lock", "budgets.toml", "clippy.toml", "crates/my-project-core/clippy.toml", "crates/my-project-domain/clippy.toml", "crates/my-project/tests/support/signal.rs", "crates/my-project/tests/signal.rs", "lints/signals/"]
 command = '''
 helper=crates/my-project/tests/support/signal.rs
 helper_tests=crates/my-project/tests/signal.rs
@@ -236,7 +236,7 @@ trap 'rm -rf "$c"' EXIT
 mkdir -p "$c/signals/src" "$c/signals/tests/support" || exit 1
 printf '[package]\nname = "signals"\nversion = "0.1.0"\nedition = "2024"\npublish = false\n\n[dependencies]\nrustix = { version = "1.1", default-features = false, features = ["std", "process"] }\n' > "$c/signals/Cargo.toml"
 : > "$c/signals/src/lib.rs"
-cp Cargo.lock "$c/signals/" && cp lints/signals/ancestry.rs lints/signals/pidfile.rs lints/signals/deathsig.rs lints/signals/held.rs "$c/signals/tests/" && cp "$helper_tests" "$c/signals/tests/signal.rs" && cp "$helper" "$c/signals/tests/support/signal.rs" || exit 1
+cp Cargo.lock "$c/signals/" && cp lints/signals/ancestry.rs lints/signals/pidfile.rs lints/signals/deathsig.rs lints/signals/held.rs "$c/signals/tests/" && cp "$helper_tests" "$c/signals/tests/signal.rs" && cp "$helper" "$c/signals/tests/support/signal.rs" && cp budgets.toml "$c/signals/" || exit 1
 banned=$(for f in ancestry pidfile deathsig; do grep -n '// banned$' "lints/signals/$f.rs" | cut -d: -f1 | sed "s#^#tests/$f.rs:#"; done | sort -u)
 [ "$(wc -l <<< "$banned")" -ge 2 ] || { echo "lints/signals marks too few lines banned" >&2; exit 1; }
 refused() {
@@ -254,7 +254,7 @@ spared=$(for f in ancestry pidfile deathsig; do grep -n 'kill_process(.*// banne
 fired=$(refused "$c/without.toml") || exit 1
 [ "$fired" = "$(comm -23 <(printf '%s\n' "$banned") <(printf '%s\n' "$spared"))" ] || { echo "a clippy.toml without the kill_process ban still refused it, or refused something else:" >&2; printf '%s\n' "$fired" >&2; exit 1; }
 cp clippy.toml "$c/signals/clippy.toml" || exit 1
-(cd "$c/signals" && CARGO_TARGET_DIR="$c/target" "$OLDPWD/.cargo/contain-test" --all cargo test --offline --quiet --test held --test signal) > "$c/twins" 2>&1 || { echo "the twins did not pass:" >&2; cat "$c/twins" >&2; exit 1; }
+(cd "$c/signals" && CARGO_TARGET_DIR="$c/target" accountable contain test -- cargo test --offline --quiet --test held --test signal) > "$c/twins" 2>&1 || { echo "the twins did not pass:" >&2; cat "$c/twins" >&2; exit 1; }
 # The helper with each expect of the lint taken out, one line or several, and in
 # "$c/after" the line of the stripped copy each one stood over.
 awk -v after="$c/after" '
@@ -359,7 +359,7 @@ echo "clippy::disallowed_methods is suppressed only in $helpers, once in each"
 # follows the change. A diff cannot see a systemctl whose verb is on another line,
 # nor a script in a raw string whole (so any kill in one is refused), nor what a
 # variable holds when the kill runs: a coproc is held by construction, as
-# .cargo/contain-proof holds one alive on a pipe, not by this scan. A word after a
+# the containment proof (`accountable contain`) holds one alive on a pipe, not by this scan. A word after a
 # kill is a message only in a string nothing runs: not one handed to a shell by -c,
 # eval or trap, assigned, or holding a command substitution. A string run another way
 # is not told from a message, so such a string names no kill by name. A base it
@@ -465,13 +465,13 @@ command = "accountable check snippets"
 [[watch.check]]
 name = "unit"
 on = "tests"
-command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contain-test --all cargo nextest run --workspace --all-features --cargo-profile qa --no-fail-fast --cargo-quiet"
+command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 accountable contain test -- cargo nextest run --workspace --all-features --cargo-profile qa --no-fail-fast --cargo-quiet"
 
 # nextest does not run doctests.
 [[watch.check]]
 name = "doctests"
 on = "workspace"
-command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contain-test --all cargo test --workspace --all-features --doc --profile qa --quiet"
+command = "PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 accountable contain test -- cargo test --workspace --all-features --doc --profile qa --quiet"
 
 [[watch.check]]
 name = "doc"
@@ -641,7 +641,7 @@ git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-
 HOME=$home releasable check > /dev/null || exit 1
 made=$(git rev-parse HEAD) || exit 1
 HOME=$home "${RELEASABLE:-releasable}" watch pass --on "$made" event-waits > /dev/null || { echo "the project's event-waits check is red" >&2; exit 1; }
-.cargo/bound-test true || { echo "the project's tests have no memory bound" >&2; exit 1; }
+accountable contain test -- true || { echo "the project's tests have no memory bound" >&2; exit 1; }
 if git grep -n -I -E 'my-project|my_project|MY_PROJECT' -- . ':!.cargo/new-project'; then echo "the old name is still here" >&2; exit 1; fi
 [ -d crates/some-tool-domain ] || { echo "the crates did not move" >&2; exit 1; }
 [ "$(grep -A1 -E '^name = "some-tool(-domain|-core)?"$' Cargo.lock | grep '^version = ' | sort -u)" = 'version = "0.1.0"' ] || { echo "the version is not 0.1.0" >&2; exit 1; }
@@ -755,7 +755,8 @@ command = ".cargo/properties"
 # $TMPDIR, about a gigabyte per job: the watch's folder for this run, on disk and
 # removed when the run ends, however it ends. Each mutant runs the whole workspace's tests in
 # that copy while the baseline runs only those of the mutated crates, so
-# .cargo/contained-mutants runs them all in such a copy first (fresh-tests): a
+# `accountable contain mutants` runs them all in such a copy first (`cargo watch-tests
+# --fresh`): a
 # test that fails there for a reason outside the code would otherwise count as
 # catching every mutant. A diff with no mutant in it stops before any of that,
 # since nothing would be tested; a config cargo-mutants cannot read is red. It
@@ -780,7 +781,7 @@ if [ -s "${RELEASABLE_OPEN-}" ]; then
     args+=(-f "$path" --re "$(printf '%s' "$what" | sed -E 's/[][\.*^$+?(){}|\\]/\\&/g')\$")
   done < target/mutants-open.told
   again=0
-  PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace "${args[@]}" || again=$?
+  PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 accountable contain mutants --workspace "${args[@]}" || again=$?
   case $again in
   0 | 2 | 3)
     # Settled: caught now, as told, with no mutant of the same pair missed.
@@ -815,7 +816,7 @@ if [ -z "$mutants" ]; then
   exit 0
 fi
 status=0
-PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 .cargo/contained-mutants --workspace --in-diff target/mutants.diff || status=$?
+PROPTEST_CASES=256 PROPTEST_RNG_SEED=1 accountable contain mutants --workspace --in-diff target/mutants.diff || status=$?
 case $status in
 0 | 2 | 3)
   cat mutants.out/caught.txt mutants.out/missed.txt mutants.out/timeout.txt | wc -l > "$RELEASABLE_TRIED" || exit 1
@@ -825,309 +826,19 @@ esac
 exit "$status"
 '''
 
-# What a test run relies on (.cargo/contain-proof) holds, and the proof is seen
-# failing for each reason, on a runner whose run is planted wrong: a unit left
-# loaded when it ends, no signal scope (a test signals the process that started its
-# runner), a test that runs outside the run, a background child that runs outside
-# it and outlives its test, a run in a
-# session of its own that nextest's kills do not reach, a test that runs outside the
-# run that started it, though it starts late, as a run waiting for the machine's
-# admission does (the proof asks where a test runs first, before any check that
-# reads a test's output against a deadline), no memory bound, a doctest bundle
-# handed an inherited path,
-# examples of one bundle sharing a process (D6), and a jobserver address handed to
-# a test that holds none of its descriptors; and on a nextest profile whose
-# kill does not go straight to SIGKILL; and on a TMPDIR that is not the folder of
-# the run (under /tmp, no folder named, another folder, a folder gone, or one inside
-# a workspace, where a test's cargo project is refused), at each of the runners. It
-# runs inside a run, as the watch's checks do,
-# and refuses to run outside one (RELEASABLE_RUN_SLICE).
-# A catch by timeout is run once more (.cargo/recheck-timeouts), seen failing both ways
-# on logs written here, and a run with one that does not hold judges nothing, a run
-# that also missed a mutant included. A mutant no test can reach is tested in
-# every run and must be missed (.cargo/contained-mutants): caught, missed beside
-# a survivor, and missed alone, with cargo-mutants replaced. The flags of
-# .cargo/mutant-rustflags let a workspace-denied lint through and still refuse a
-# const fn that never ends, and .cargo/contained-mutants hands cargo-mutants those
-# flags, and no shared target folder once there is more than one job.
+# What a test run and a mutation run rely on holds, and each program of them is
+# seen failing for each reason on a plant: `accountable contain`, from the runners
+# accountable ships and writes into the run's folder, which go when the run ends.
+# What the project declares is read here: its memory bound per test (budgets.toml),
+# its nextest profiles, .cargo/mutants.toml, and [contain] in accountable.toml,
+# which it leaves out, so the tests in a fresh copy run as `cargo watch-tests
+# --fresh`. It runs inside a run, as the watch's checks do, and refuses to run
+# outside one (RELEASABLE_RUN_SLICE).
 [[watch.check]]
 name = "containment"
 on = "inputs"
-paths = [".cargo/bound-test", ".cargo/contain-test", ".cargo/contain-proof", "lints/signals/outside.sh", ".cargo/contained-mutants", ".cargo/run-scratch", ".cargo/mutant-rustflags", ".cargo/recheck-timeouts", ".config/nextest.toml", "budgets.toml", "lints/memory/"]
-command = '''
-mkdir -p target
-c=$(mktemp -d) || exit 1
-trap 'rm -rf "$c"' EXIT
-mkdir "$c/bin"
-.cargo/contain-proof .cargo/contain-test .config/nextest.toml > /dev/null || exit 1
-refused() {
-  if .cargo/contain-proof "$2" "$3" > /dev/null 2> "$c/err"; then
-    echo "$1: the proof passed" >&2
-    return 1
-  fi
-  grep -q "$4" "$c/err" || {
-    echo "$1: refused for another reason:" >&2
-    cat "$c/err" >&2
-    return 1
-  }
-}
-sed 's/grace-period = "0s"/grace-period = "10s"/' .config/nextest.toml > "$c/grace.toml"
-! cmp -s .config/nextest.toml "$c/grace.toml" || { echo "grace: nothing planted" >&2; exit 1; }
-# A runner of each planted kind: .cargo/contain-test beside a bound-test whose
-# last line, the run it starts, is replaced.
-run='exec releasable run --memory-max "$bound" --label "test ${1##*/}" -- "$@"'
-planted() {
-  mkdir -p "$c/$1/.cargo" && cp budgets.toml "$c/$1/" && cp .cargo/contain-test .cargo/run-scratch "$c/$1/.cargo/" || return 1
-  while IFS= read -r line; do
-    if [ "$line" = "$run" ]; then printf '%s\n' "$2"; else printf '%s\n' "$line"; fi
-  done < .cargo/bound-test > "$c/$1/.cargo/bound-test" || return 1
-  ! cmp -s .cargo/bound-test "$c/$1/.cargo/bound-test" || { echo "$1: nothing planted" >&2; return 1; }
-  chmod +x "$c/$1/.cargo/bound-test"
-}
-scope='exec systemd-run --user --scope --quiet --collect --slice-inherit --expand-environment=no -p MemoryMax="$bound" -p MemorySwapMax=0'
-planted leak "${scope/ --collect/} -- \"\$@\"" &&
-  planted unscoped "$scope -- \"\$@\"" &&
-  planted escape "${run%\"\$@\"}systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\"" &&
-  planted child "${run%\"\$@\"}sh -c 'case \"\$*\" in *\"sleep 5 &\"*) exec systemd-run --user --scope --quiet --collect --expand-environment=no \"\$@\" ;; esac; exec \"\$@\"' runner \"\$@\"" &&
-  planted detached "setsid bash -c '\"\$@\"' detached ${run#exec } <&0 & wait \"\$!\"" &&
-  planted outside "sleep 4; ${scope/ --slice-inherit/} -- \"\$@\"" &&
-  planted unbound "${run/--memory-max \"\$bound\" /}" || { echo "a planted runner was not made" >&2; exit 1; }
-# A runner of each kind contain-test itself can get wrong: a copy without one of
-# its lines, beside bound-test.
-dropped() {
-  mkdir -p "$c/$1/.cargo" && cp budgets.toml "$c/$1/" && cp .cargo/bound-test .cargo/run-scratch "$c/$1/.cargo/" || return 1
-  while IFS= read -r line; do
-    [ "$line" = "$2" ] || printf '%s\n' "$line"
-  done < .cargo/contain-test > "$c/$1/.cargo/contain-test" || return 1
-  ! cmp -s .cargo/contain-test "$c/$1/.cargo/contain-test" || { echo "$1: nothing planted" >&2; return 1; }
-  chmod +x "$c/$1/.cargo/contain-test"
-}
-dropped inherited 'unset RUSTDOC_DOCTEST_BIN_PATH' &&
-  dropped threads '  export RUSTDOC_DOCTEST_BIN_PATH' &&
-  dropped jobserver 'unset CARGO_MAKEFLAGS MAKEFLAGS MFLAGS' || { echo "a planted runner was not made" >&2; exit 1; }
-refused "a unit left behind" "$c/leak/.cargo/contain-test" .config/nextest.toml "would leave its unit failed" || exit 1
-refused "no signal scope" "$c/unscoped/.cargo/contain-test" .config/nextest.toml "signalled the process that started its runner" || exit 1
-refused "a run outside the caller's, started late" "$c/outside/.cargo/contain-test" .config/nextest.toml "ran outside the run that started it" || exit 1
-refused "a test outside the run" "$c/escape/.cargo/contain-test" .config/nextest.toml "ran outside the run that started it" || exit 1
-refused "a child outside the run" "$c/child/.cargo/contain-test" .config/nextest.toml "outlived its test" || exit 1
-refused "a run out of nextest's reach" "$c/detached/.cargo/contain-test" .config/nextest.toml "left the test, or its child in a session of its own, running" || exit 1
-refused "no memory bound" "$c/unbound/.cargo/contain-test" .config/nextest.toml "the runner bounds no memory" || exit 1
-refused "a doctest path inherited" "$c/inherited/.cargo/contain-test" .config/nextest.toml "handed a doctest bundle's path it inherited" || exit 1
-refused "doctests as threads" "$c/threads/.cargo/contain-test" .config/nextest.toml "ran its examples as threads of one process" || exit 1
-refused "a jobserver address inherited" "$c/jobserver/.cargo/contain-test" .config/nextest.toml "jobserver address whose descriptors it does not hold" || exit 1
-refused "a grace period" .cargo/contain-test "$c/grace.toml" "grace-period" || exit 1
-# Scratch only in the run's own folder (D7, .cargo/run-scratch): TMPDIR is the folder
-# RELEASABLE_RUN_TMP names, and it exists. A folder made inside the check's own,
-# under a workspace of its own, stands in for the run's folder inside a workspace,
-# with the cache folder there too: each test's own run takes its folder under
-# $XDG_CACHE_HOME/releasable/tmp, so that is where a test's cargo project is made.
-mkdir -p "$c/other" "$c/ws/run" && printf '[workspace]\n' > "$c/ws/Cargo.toml" || exit 1
-(TMPDIR=/tmp; export TMPDIR; refused "a TMPDIR under /tmp" .cargo/contain-test .config/nextest.toml "TMPDIR is '/tmp', which is not this run's folder") || exit 1
-(unset RELEASABLE_RUN_TMP; refused "no run folder named" .cargo/contain-test .config/nextest.toml "RELEASABLE_RUN_TMP names no folder") || exit 1
-(RELEASABLE_RUN_TMP="$c/other"; export RELEASABLE_RUN_TMP; refused "another folder named" .cargo/contain-test .config/nextest.toml "which is not this run's folder $c/other") || exit 1
-(TMPDIR="$c/gone"; RELEASABLE_RUN_TMP="$c/gone"; export TMPDIR RELEASABLE_RUN_TMP; refused "a run folder that is gone" .cargo/contain-test .config/nextest.toml "which does not exist") || exit 1
-(TMPDIR="$c/ws/run"; RELEASABLE_RUN_TMP="$c/ws/run"; XDG_CACHE_HOME="$c/ws/cache"; export TMPDIR RELEASABLE_RUN_TMP XDG_CACHE_HOME; refused "a run folder in a workspace" .cargo/contain-test .config/nextest.toml "inside a workspace") || exit 1
-# A test's runner takes a folder inside the run's and no other; with --all it starts
-# a run's work, and takes the run's folder itself; so does the mutation wrapper.
-mkdir -p "$RELEASABLE_RUN_TMP/one-test" || exit 1
-(TMPDIR="$RELEASABLE_RUN_TMP/one-test" CONTAIN_TMP="$c" .cargo/contain-test sh -c true) || { echo "a test's runner refused a folder inside the run's" >&2; exit 1; }
-if (TMPDIR=/tmp CONTAIN_TMP="$c" .cargo/contain-test sh -c true) 2> "$c/err"; then echo "a test's runner took TMPDIR=/tmp" >&2; exit 1; fi
-grep -q "^contain-test: TMPDIR is '/tmp'" "$c/err" || { echo "a test's runner refused /tmp for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-if (TMPDIR="$RELEASABLE_RUN_TMP/one-test" .cargo/contain-test --all true) 2> "$c/err"; then echo "contain-test --all took a folder inside the run's" >&2; exit 1; fi
-grep -q "^contain-test: TMPDIR is '$RELEASABLE_RUN_TMP/one-test'" "$c/err" || { echo "contain-test --all refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-if (TMPDIR=/tmp .cargo/contained-mutants --list) 2> "$c/err"; then echo "the mutation wrapper took TMPDIR=/tmp" >&2; exit 1; fi
-grep -q "^contained-mutants: TMPDIR is '/tmp'" "$c/err" || { echo "the mutation wrapper refused /tmp for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-# The planted lints/memory/grows.rs, in nextest's mutants profile with its timer:
-# the test that allocates without end is killed by SIGKILL at its memory bound, not
-# by the timer, and its twin, which holds a little, passes. It runs in a slice of
-# twice the bound under the run this check runs in (RELEASABLE_RUN_SLICE), named
-# to the tests as their run's slice so their runs nest in it, whose peak stays
-# under one and a half times it.
-bytes=$(numfmt --from=iec "$(sed -n '/^\[tests\]$/,/^\[/s/^memory-max = "\(.*\)"$/\1/p' budgets.toml)") || exit 1
-mkdir -p "$c/grow/src" "$c/grow/tests" "$c/grow/.config" || exit 1
-printf '[package]\nname = "grow"\nversion = "0.0.0"\nedition = "2024"\npublish = false\n\n[workspace]\n' > "$c/grow/Cargo.toml"
-: > "$c/grow/src/lib.rs"
-cp lints/memory/grows.rs "$c/grow/tests/" || exit 1
-{ echo "[profile.mutants]"; sed -n '/^\[profile\.mutants\]$/,/^\[/s/^slow-timeout = .*/&/p' .config/nextest.toml; } > "$c/grow/.config/nextest.toml"
-grep -q '^slow-timeout = ' "$c/grow/.config/nextest.toml" || { echo ".config/nextest.toml has no [profile.mutants] slow-timeout" >&2; exit 1; }
-case ${RELEASABLE_RUN_SLICE:-} in
-  runs-*.slice) ;;
-  *) echo "this check runs inside a run, which names its slice in RELEASABLE_RUN_SLICE" >&2; exit 1 ;;
-esac
-guard=${RELEASABLE_RUN_SLICE%.slice}-containment$$.slice
-systemctl --user set-property --runtime "$guard" MemoryMax=$((bytes * 2)) MemorySwapMax=0 || exit 1
-(cd "$c/grow" && CARGO_TARGET_DIR="$PWD/target" RELEASABLE_RUN_SLICE=$guard systemd-run --user --scope --quiet --collect --slice="$guard" --expand-environment=no \
-  "$OLDPWD/.cargo/contain-test" --all cargo nextest run --offline --profile mutants --no-fail-fast --cargo-quiet) > "$c/grow.log" 2>&1
-peak=$(cat "/sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$guard")/memory.peak")
-systemctl --user stop "$guard" 2> /dev/null || true
-systemctl --user revert "$guard" > /dev/null 2>&1 || true
-grep -q -E '^ +SIGKILL \[ *[0-9.]+s\] .* grows_without_end$' "$c/grow.log" &&
-  grep -q -E '^ +PASS \[ *[0-9.]+s\] .* holds_a_little$' "$c/grow.log" &&
-  ! grep -q TIMEOUT "$c/grow.log" || { echo "the planted test that allocates without end was not stopped by its memory bound:" >&2; cat "$c/grow.log" >&2; exit 1; }
-[ "$peak" -lt $((bytes * 3 / 2)) ] || { echo "the planted tests came to $peak bytes, past their bound" >&2; exit 1; }
-mkdir -p "$c/fx/mutants.out/log" "$c/fx-bin"
-fx=$c/fx/mutants.out
-printf 'a.rs:1:1: replace x\n' > "$fx/caught.txt"
-timeout_log='\n*** a.rs:1:1: replace x\n\033[31m        TIMEOUT\033[0m [  30.003s] ( 1/2) core::t a_test\n'
-printf "$timeout_log" > "$fx/log/m.log"
-cat > "$c/fx-bin/cargo" <<'SH'
-#!/bin/sh
-case "$1" in
-  nextest)
-    [ "${CARGO_TARGET_DIR-}" != /a/mutants/folder ] || exit 1
-    [ "$RC_UNMUTATED" != passed ] || exit 0
-    [ "$RC_UNMUTATED" != TIMEOUT ] || echo "        TIMEOUT [  30.003s] ( 1/2) core::t a_test"
-    exit 100
-    ;;
-  mutants)
-    while [ "$1" != --output ]; do shift; done
-    mkdir -p "$2/mutants.out/log"
-    if [ "$RC_MUTANT" = TIMEOUT ]; then echo "        TIMEOUT [  30.003s] ( 1/2) core::t a_test" > "$2/mutants.out/log/m.log"; else : > "$2/mutants.out/log/m.log"; fi
-    ;;
-esac
-SH
-chmod +x "$c/fx-bin/cargo"
-recheck() { CARGO_TARGET_DIR=/a/mutants/folder PATH="$c/fx-bin:$PATH" RC_UNMUTATED=$1 RC_MUTANT=$2 .cargo/recheck-timeouts 30 "$fx/log/m.log" -- > "$c/err" 2>&1; }
-recheck passed TIMEOUT || { echo "a real timeout catch was refused:" >&2; cat "$c/err" >&2; exit 1; }
-grep -q 'CAUGHT-BY TIMEOUT core::t a_test a.rs:1:1: replace x' "$c/err" || { echo "the catch was not named:" >&2; cat "$c/err" >&2; exit 1; }
-grep -q 'RECHECK core::t a_test unmutated passed mutant TIMEOUT => caught' "$c/err" || { echo "the recheck was misread:" >&2; cat "$c/err" >&2; exit 1; }
-if recheck TIMEOUT TIMEOUT; then echo "a test that overruns unmutated: not refused" >&2; exit 1; fi
-grep -q 'overruns with no mutant' "$c/err" || { echo "a slow test: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-if recheck failed TIMEOUT; then echo "a test run that failed: not refused" >&2; exit 1; fi
-grep -q 'does not pass with no mutant (failed)' "$c/err" || { echo "a test run that failed: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-if recheck passed passed; then echo "a mutant that did not overrun again: not refused" >&2; exit 1; fi
-grep -q 'the first time was the machine' "$c/err" || { echo "a false catch: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-printf '\n*** a.rs:1:1: replace x\n        FAIL [   0.010s] ( 1/2) core::t a_test\n' > "$fx/log/m.log"
-recheck TIMEOUT TIMEOUT || { echo "a catch by assertion was run again:" >&2; cat "$c/err" >&2; exit 1; }
-grep -q 'CAUGHT-BY FAIL core::t a_test' "$c/err" || { echo "a catch by assertion was not named:" >&2; cat "$c/err" >&2; exit 1; }
-! grep -q RECHECK "$c/err" || { echo "a catch by assertion was run again:" >&2; cat "$c/err" >&2; exit 1; }
-flags=$(cat .cargo/mutant-rustflags)
-mkdir -p "$c/p/src"
-printf '[package]\nname = "p"\nversion = "0.0.0"\nedition = "2021"\n[lib]\npath = "src/lib.rs"\n[lints.rust]\nunused = { level = "deny", priority = -1 }\n[workspace]\n' > "$c/p/Cargo.toml"
-printf 'fn dead() {}\n' > "$c/p/src/lib.rs"
-if cargo check --quiet --offline --manifest-path "$c/p/Cargo.toml" 2> "$c/err"; then echo "a denied lint: nothing planted" >&2; exit 1; fi
-grep -q 'never used' "$c/err" || { echo "a denied lint: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-RUSTFLAGS="$flags" cargo check --quiet --offline --manifest-path "$c/p/Cargo.toml" 2> "$c/err" || { echo "$flags: a denied lint still refuses the build:" >&2; cat "$c/err" >&2; exit 1; }
-printf 'const fn f() -> u32 {\n    let mut i = 1;\n    while i < 2 {\n        i *= 1;\n    }\n    i\n}\npub const X: u32 = f();\n' > "$c/p/src/lib.rs"
-status=0
-RUSTFLAGS="$flags" timeout 120 cargo check --quiet --offline --manifest-path "$c/p/Cargo.toml" 2> "$c/err" || status=$?
-[ "$status" -ne 124 ] || { echo "$flags: a const fn that never ends hangs its build" >&2; exit 1; }
-[ "$status" -ne 0 ] || { echo "$flags: a const fn that never ends was not refused" >&2; exit 1; }
-grep -q 'constant evaluation is taking a long time' "$c/err" || { echo "a const fn that never ends: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-real=$(command -v cargo)
-printf '#!/bin/sh\nif [ "$1" = mutants ]; then printf "%%s|%%s\\n" "${CARGO_TARGET_DIR-none}" "${RUSTFLAGS-none}" > "%s/told"; exit 0; fi\nexec "%s" "$@"\n' "$c" "$real" > "$c/bin/cargo"
-printf '#!/bin/sh\necho "        PASS [   0.010s] ( 1/1) a quick"\n' > "$c/bin/accountable"
-chmod +x "$c/bin/cargo" "$c/bin/accountable"
-mkdir "$c/seed-bin"
-printf '#!/bin/sh\necho "proptest: The env-var PROPTEST_RNG_SEED=abc can'"'"'t be parsed as u64, using default of random."\n' > "$c/seed-bin/cargo"
-chmod +x "$c/seed-bin/cargo"
-if PATH="$c/seed-bin:$PATH" .cargo/properties "$(git hash-object -t tree /dev/null)" > "$c/err" 2>&1; then echo "a seed proptest cannot parse: not refused" >&2; exit 1; fi
-grep -q 'cannot be reproduced' "$c/err" || { echo "a seed proptest cannot parse: refused for another reason:" >&2; cat "$c/err" >&2; exit 1; }
-told() {
-  (PATH="$c/bin:$PATH" CARGO_TARGET_DIR=/a/shared/folder "$@") > "$c/wrapper.log" 2>&1 || { echo "the wrapper, with cargo-mutants planted, failed:" >&2; cat "$c/wrapper.log" >&2; exit 1; }
-  cat "$c/told"
-}
-case "$(told .cargo/contained-mutants)" in
-  "/a/shared/folder|"*"$flags") ;;
-  *) echo "one job: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
-esac
-case "$(told .cargo/contained-mutants --jobs 2)" in
-  "none|"*"$flags") ;;
-  *) echo "--jobs 2: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
-esac
-case "$(told .cargo/contained-mutants -j2)" in
-  "none|"*"$flags") ;;
-  *) echo "-j2: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
-esac
-# A copy with what contain-proof reads beside its .cargo.
-mkdir -p "$c/jobs/lints/signals" && cp -r .cargo "$c/jobs/" && cp budgets.toml "$c/jobs/" && cp lints/signals/outside.sh "$c/jobs/lints/signals/" || exit 1
-printf 'jobs = 2\n' >> "$c/jobs/.cargo/mutants.toml"
-case "$(told "$c/jobs/.cargo/contained-mutants")" in
-  "none|"*"$flags") ;;
-  *) echo "jobs in mutants.toml: the wrapper told cargo-mutants: $(cat "$c/told")" >&2; exit 1 ;;
-esac
-# A catch by timeout that does not hold makes the run judge nothing (1), whatever
-# cargo-mutants said: here it missed a mutant too (2), and the doubtful catch would
-# otherwise be counted as tried and the run judged.
-mkdir -p "$c/rk/.config" "$c/rk-bin" && cp .config/nextest.toml "$c/rk/.config/" || exit 1
-cat > "$c/rk-bin/cargo" <<SH
-#!/bin/sh
-case "\$1 \$2" in
-  "mutants --timeout")
-    mkdir -p mutants.out/log
-    printf 'a.rs:1:1: replace x\n' > mutants.out/caught.txt
-    printf 'a.rs:2:1: replace y\n' > mutants.out/missed.txt
-    printf '\n*** a.rs:1:1: replace x\n        TIMEOUT [  30.003s] ( 1/2) core::t a_test\n' > mutants.out/log/m.log
-    exit 2
-    ;;
-  "mutants --list") ;;
-  "mutants --baseline=skip")
-    while [ "\$1" != --output ]; do shift; done
-    mkdir -p "\$2/mutants.out/log" && : > "\$2/mutants.out/log/m.log"
-    ;;
-  "nextest run") ;;
-  *) exec "$real" "\$@" ;;
-esac
-SH
-chmod +x "$c/rk-bin/cargo"
-status=0
-(cd "$c/rk" && PATH="$c/rk-bin:$c/bin:$PATH" "$OLDPWD/.cargo/contained-mutants") > "$c/err" 2>&1 || status=$?
-[ "$status" -eq 1 ] && grep -q 'the first time was the machine' "$c/err" ||
-  { echo "a catch by timeout that did not hold, in a run that missed a mutant: the wrapper exited $status:" >&2; cat "$c/err" >&2; exit 1; }
-# A mutant no test can reach is tested in every run, in a copy of the tree beside
-# the first file mutated, and must be missed: caught, the run judges nothing (1) and
-# names the test that caught it; missed, it is no survivor of the run, and a run
-# that missed it alone caught every mutant (0).
-mkdir -p "$c/sx/.config" "$c/sx/src" "$c/sx-bin" && cp .config/nextest.toml "$c/sx/.config/" || exit 1
-printf 'pub fn a() -> u32 {\n    1\n}\n' > "$c/sx/src/a.rs"
-(cd "$c/sx" && git init --quiet && git add src/a.rs) || exit 1
-printf 'diff --git a/src/a.rs b/src/a.rs\n' > "$c/sx/a.diff"
-cat > "$c/sx-bin/cargo" <<SH
-#!/bin/sh
-case "\$1 \$2" in
-  "mutants --list") echo "src/a.rs:2:5: replace a -> u32 with 0" ;;
-  "mutants --timeout")
-    diff= tree=
-    while [ \$# -gt 0 ]; do
-      case \$1 in --in-diff) diff=\$2 ;; -d) tree=\$2 ;; esac
-      shift
-    done
-    name=\$(sed -n 's|^+++ b/src/\(mutation_sentinel_[0-9a-f]*\)\.rs\$|\1|p' "\$diff")
-    [ -n "\$name" ] && grep -q -x "fn \$name() {" "\$tree/src/\$name.rs" && grep -q -x "mod \$name;" "\$tree/src/a.rs" || {
-      echo "the copy or the diff holds no sentinel" >&2
-      exit 9
-    }
-    mkdir -p mutants.out/log
-    : > mutants.out/caught.txt
-    : > mutants.out/timeout.txt
-    : > mutants.out/missed.txt
-    [ "\$SX" = alone ] || printf 'src/a.rs:2:5: replace a -> u32 with 0\n' > mutants.out/missed.txt
-    if [ "\$SX" = caught ]; then
-      printf 'src/%s.rs:3:5: replace %s with ()\n' "\$name" "\$name" > mutants.out/caught.txt
-      printf '\n*** src/%s.rs:3:5: replace %s with ()\n        FAIL [   0.010s] ( 1/2) core::plant fails_whatever_the_code\n' "\$name" "\$name" > mutants.out/log/s.log
-    else
-      printf 'src/%s.rs:3:5: replace %s with ()\n' "\$name" "\$name" >> mutants.out/missed.txt
-    fi
-    exit 2
-    ;;
-  *) exec "$real" "\$@" ;;
-esac
-SH
-chmod +x "$c/sx-bin/cargo"
-sentinel() { (cd "$c/sx" && SX=$1 PATH="$c/sx-bin:$c/bin:$PATH" "$OLDPWD/.cargo/contained-mutants" --workspace --in-diff a.diff) > "$c/err" 2>&1; }
-status=0
-sentinel caught || status=$?
-[ "$status" -eq 1 ] && grep -q 'not missed (caught.txt): FAIL .* core::plant fails_whatever_the_code' "$c/err" ||
-  { echo "a sentinel caught by a test: the wrapper exited $status:" >&2; cat "$c/err" >&2; exit 1; }
-status=0
-sentinel missed || status=$?
-[ "$status" -eq 2 ] && [ "$(cat "$c/sx/mutants.out/missed.txt")" = 'src/a.rs:2:5: replace a -> u32 with 0' ] ||
-  { echo "a sentinel missed beside one survivor: the wrapper exited $status, missed: $(cat "$c/sx/mutants.out/missed.txt")" >&2; cat "$c/err" >&2; exit 1; }
-status=0
-sentinel alone || status=$?
-[ "$status" -eq 0 ] && [ ! -s "$c/sx/mutants.out/missed.txt" ] ||
-  { echo "a sentinel the only mutant missed: the wrapper exited $status, missed: $(cat "$c/sx/mutants.out/missed.txt")" >&2; cat "$c/err" >&2; exit 1; }
-'''
+paths = [".config/nextest.toml", ".cargo/mutants.toml", "budgets.toml", "accountable.toml"]
+command = "accountable contain"
 
 # The gates' own gate: one violation planted per gate in a scratch copy
 # (target/controls), and each gate must fail for the planted reason. It is

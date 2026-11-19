@@ -69,7 +69,7 @@ would catch is missed, and the commit is red; limit: the lines a commit changes.
 ### D4. Every test has a memory bound, and a runaway ends at it
 
 Each test binary runs as a run of its own (`releasable run`, through
-`.cargo/contain-test` and `.cargo/bound-test`): a systemd unit in a slice of its own
+`contain-test` and `bound-test`, runners `accountable contain` ships): a systemd unit in a slice of its own
 whose `MemoryMax` is `budgets.toml`'s `[tests] memory-max`, with no swap, in the unit,
 properties and doctests checks and in a mutation run. A test that allocates without end
 is killed by SIGKILL at the bound, and nextest reports it failed, so a mutant it ran
@@ -144,7 +144,7 @@ the file holds, a job (`%N`), or `$$` in a script that starts no subshell or
 background job, and a shell kill in a Rust string other than a one-line script's
 `kill $$` that forks nothing. A word after a kill is a message only where no kill can
 take it: in a Rust string, and in a shell string nothing runs. Elsewhere it is a name,
-which util-linux's `kill` accepts. `.cargo/contain-proof` signals its test's group by number only
+which util-linux's `kill` accepts. `contain-proof` signals its test's group by number only
 while a member of the group blocks on a pipe the proof holds open, so the number
 names that group throughout. The `ban-suppressions` check holds the helper's `send`,
 the one signal through a pidfd, and `signal_child`'s one read of a child's status as
@@ -154,16 +154,16 @@ budget: the template's sit in test support and count in none, while a project wh
 program signals carries them in that crate's `expect_attr` in `budgets.toml`.
 
 What a test's signal can reach is the second layer: ~~today the PID namespace of
-`.cargo/contain-test`, where no process outside the test has a number the test can
+`contain-test`, where no process outside the test has a number the test can
 name~~ replaced by Landlock's signal scope. Each test runs as a run of its own
-(`releasable run`, through `.cargo/bound-test`), whose command is confined before it
+(`releasable run`, through `bound-test`), whose command is confined before it
 starts so that a signal "can only reach out to processes within the same Landlock
 domain or in a nested Landlock domain" [[source: linux-landlock §IPC scoping]]: a kill
 the test aims at a process outside its run, by a number reused or misread, fails with
 `EPERM` and the process lives, while what the test started, a unit it starts with
 `systemd-run --scope` included, it can still signal. The `containment` check holds it:
 a test under the runner sends SIGTERM to the process that started its runner
-(`lints/signals/outside.sh`), the kill must fail and that process must live, and a
+(`outside.sh`, which `accountable contain` ships), the kill must fail and that process must live, and a
 runner with no scope is refused for it.
 
 **Evidence:** on 2026-11-06 at 11:23:26, in another repository's mutation run, a test
@@ -201,7 +201,7 @@ their own process" [[source: rustdoc-documentation-tests §standalone_crate]]. r
 gives a bundle its own path in `RUSTDOC_DOCTEST_BIN_PATH` when it runs the bundle
 itself, and the bundle then starts itself once per example; through a runner it gives
 none, and the bundle runs every example as a thread of one process. So
-`.cargo/contain-test` gives the bundle its path: it removes the variable from every
+`contain-test` gives the bundle its path: it removes the variable from every
 program it runs, then sets it to the program, `$1`, when the program holds two strings
 rustdoc writes in a bundle, `RUSTDOC_DOCTEST_RUN_NB_TEST` and `No rustdoc doctest
 environment variable provided`. The bundle removes the variable before its examples
@@ -209,7 +209,7 @@ run, so nothing under it inherits one. The `containment` check holds it: a bundl
 two examples run through the runner reports two process ids, and a program the runner
 runs sees no path it inherited; a runner without either line is refused for it.
 
-**Evidence:** measured with rustc 1.99.1 on a bundle of 3 examples that each record their process id: 3 processes with no runner, 1 with a runner that only runs the program, 1 with `.cargo/contain-test` before this, 3 with it. The bundle's code, embedded in the `rustdoc` binary, reads the variable, removes it and starts itself with `RUSTDOC_DOCTEST_RUN_NB_TEST` per example, and without it prints "WARNING: No rustdoc doctest environment variable provided so doctests will be run in the same process". This template's own doctests printed that warning in 2 of their 3 bundles, and none since. In another repository, examples that changed the process's folder raced, and two that wrote a program and ran it failed with "Text file busy", an exec racing a write in another thread of the same process. `--merge-doctests=no` needs `-Z unstable-options` on stable.
+**Evidence:** measured with rustc 1.99.1 on a bundle of 3 examples that each record their process id: 3 processes with no runner, 1 with a runner that only runs the program, 1 with `contain-test` before this, 3 with it. The bundle's code, embedded in the `rustdoc` binary, reads the variable, removes it and starts itself with `RUSTDOC_DOCTEST_RUN_NB_TEST` per example, and without it prints "WARNING: No rustdoc doctest environment variable provided so doctests will be run in the same process". This template's own doctests printed that warning in 2 of their 3 bundles, and none since. In another repository, examples that changed the process's folder raced, and two that wrote a program and ran it failed with "Text file busy", an exec racing a write in another thread of the same process. `--merge-doctests=no` needs `-Z unstable-options` on stable.
 
 **Cost:** the runner reads each program it runs for the two strings: 1.9 to 2.1 ms on this template's largest test binary (5.0 MB), where `releasable run` itself takes about 30 ms. The doctests check's wall time was not told apart from before (`MEASUREMENTS.md`). The variable and the strings are rustdoc's own, not a stable interface: a toolchain that renames them turns the `containment` check red.
 
@@ -238,8 +238,9 @@ is the run's folder, not the script that made it.
 
 What enforces it:
 
-- The runners (`.cargo/contain-test`, `.cargo/contain-proof`, `.cargo/contained-mutants`)
-  refuse a `TMPDIR` that is not the run's own (`.cargo/run-scratch`): the folder
+- The runners `accountable contain` ships (`contain-test`, `contain-proof`,
+  `contained-mutants`)
+  refuse a `TMPDIR` that is not the run's own (`run-scratch`): the folder
   releasable names in `RELEASABLE_RUN_TMP` must exist, and a runner that starts a
   run's work (`contain-proof`, `contained-mutants`, `contain-test --all`) needs
   `TMPDIR` to be it, while a test's runner, handed a folder made inside it, needs

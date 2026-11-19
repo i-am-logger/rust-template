@@ -1,8 +1,8 @@
-# Only for mutation runs (.cargo/contained-mutants): a mutant that loops forever
+# Only for mutation runs (`accountable contain mutants`): a mutant that loops forever
 # fails its test instead of timing out the whole run, which no test could fix.
-# A catch by this period is run once more (.cargo/recheck-timeouts). No
+# A catch by this period is run once more (its recheck-timeouts). No
 # grace: SIGKILL to the runner's group ends the test and all it started at once
-# (.cargo/contain-proof holds it), so there is nothing to wait for.
+# (the containment proof, `accountable contain`, holds it), so there is nothing to wait for.
 [profile.mutants]
 slow-timeout = { period = "30s", terminate-after = 1, grace-period = "0s" }
 # The first failing test catches the mutant, so the rest need not run or finish.

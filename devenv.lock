@@ -7,14 +7,30 @@
         ]
       },
       "locked": {
-        "ref": "refs/tags/v0.24.5-beta",
+        "ref": "refs/tags/v0.40.4-beta",
         "type": "git",
         "url": "file:///home/logger/Code/logger/rust-pillars"
       },
       "original": {
-        "ref": "refs/tags/v0.24.5-beta",
+        "ref": "refs/tags/v0.40.4-beta",
         "type": "git",
         "url": "file:///home/logger/Code/logger/rust-pillars"
+      }
+    },
+    "cargo-watch-tests": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "ref": "refs/tags/v0.30.0-beta",
+        "type": "git",
+        "url": "file:///home/logger/Code/logger/cargo-watch-tests"
+      },
+      "original": {
+        "ref": "refs/tags/v0.30.0-beta",
+        "type": "git",
+        "url": "file:///home/logger/Code/logger/cargo-watch-tests"
       }
     },
     "devenv": {
@@ -39,11 +55,11 @@
         "nixpkgs-src": "nixpkgs-src"
       },
       "locked": {
-        "lastModified": 1774287239,
-        "narHash": "sha256-W3krsWcDwYuA3gPWsFA24YAXxOFUL6iIlT6IknAoNSE=",
+        "lastModified": 1793043970,
+        "narHash": "sha256-m14odYTdkBUEkJOiEYs2zjGjn8fcjvdCJsm45+k084U=",
         "owner": "cachix",
         "repo": "devenv-nixpkgs",
-        "rev": "fa7125ea7f1ae5430010a6e071f68375a39bd24c",
+        "rev": "d97234e58d4e90e3bf77c082fc3b546e51200938",
         "type": "github"
       },
       "original": {
@@ -54,6 +70,23 @@
       }
     },
     "nixpkgs-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792812153,
+        "narHash": "sha256-T2+XBfNbf9pecLUWS4+RtuVNZ3W8K5taG5QdV71mWlk=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "674a2028661e550a97400c1cc992b9cca9a668a1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs-src_2": {
       "flake": false,
       "locked": {
         "lastModified": 1773840656,
@@ -70,7 +103,7 @@
         "type": "github"
       }
     },
-    "nixpkgs-src_2": {
+    "nixpkgs-src_3": {
       "flake": false,
       "locked": {
         "lastModified": 1787394516,
@@ -92,6 +125,25 @@
         "nixpkgs-src": "nixpkgs-src_2"
       },
       "locked": {
+        "lastModified": 1774287239,
+        "narHash": "sha256-W3krsWcDwYuA3gPWsFA24YAXxOFUL6iIlT6IknAoNSE=",
+        "owner": "cachix",
+        "repo": "devenv-nixpkgs",
+        "rev": "fa7125ea7f1ae5430010a6e071f68375a39bd24c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "ref": "rolling",
+        "repo": "devenv-nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
+      "inputs": {
+        "nixpkgs-src": "nixpkgs-src_3"
+      },
+      "locked": {
         "lastModified": 1787753358,
         "narHash": "sha256-Tl77VbWyAKrOfRNQhL6JbQtb/MLzbYa/1RG1gWWfICk=",
         "owner": "cachix",
@@ -108,7 +160,7 @@
     },
     "releasable": {
       "inputs": {
-        "nixpkgs": "nixpkgs_2"
+        "nixpkgs": "nixpkgs_3"
       },
       "locked": {
         "ref": "refs/tags/v1.86.0-beta",
@@ -124,14 +176,36 @@
     "root": {
       "inputs": {
         "accountable": "accountable",
+        "cargo-watch-tests": "cargo-watch-tests",
         "devenv": "devenv",
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "releasable": "releasable",
-        "rust-overlay": "rust-overlay",
+        "rust-overlay": "rust-overlay_2",
         "treefmt-nix": "treefmt-nix"
       }
     },
     "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "cargo-watch-tests",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793523538,
+        "narHash": "sha256-vHPjEGxtV+StSLW9DJpa3c3gt0UD0s1q4nC98AZ0N0c=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "c85ccd343087c57da6021cafa1647142ad03e32e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "rust-overlay_2": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"

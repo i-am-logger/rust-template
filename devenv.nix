@@ -37,9 +37,9 @@ in
     pkgs.valgrind
     pkgs.cargo-llvm-cov
     # unshare, for crates/my-project/tests/signal.rs, and setsid, for
-    # .cargo/contain-proof.
+    # the containment proof (`accountable contain`).
     pkgs.util-linux
-    # systemctl, for .cargo/contain-proof, which asks for a test's unit and bounds a
+    # systemctl, for the containment proof, which asks for a test's unit and bounds a
     # slice of its own. From the systemd that releasable's systemd-run and busctl come
     # from: the shell the watch enters is clean, so the host's tools are not on its path.
     (pkgs.runCommand "systemctl" { } ''
@@ -54,6 +54,9 @@ in
 
     # The gates (`accountable check`), from the input devenv.yaml pins.
     inputs.accountable.packages.${pkgs.stdenv.hostPlatform.system}.default
+    # `cargo watch-tests --fresh`, which `accountable contain mutants` runs before any
+    # mutant: the tests once in a fresh copy of the tracked tree.
+    inputs.cargo-watch-tests.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
   # Release and CI tooling, from the releasable input devenv.yaml pins: its

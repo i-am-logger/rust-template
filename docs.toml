@@ -1,0 +1,21 @@
+# Paths documents name that another tree holds (`accountable check docs`), each with why.
+
+[[elsewhere]]
+path = ".cargo/contain-test"
+reason = "Held by this repository's commits before the containment runners moved into accountable, which ships them (`accountable contain`); MEASUREMENTS.md names it as it was when measured."
+
+[[elsewhere]]
+path = ".cargo/contain-proof"
+reason = "Held by this repository's commits before the containment runners moved into accountable, which ships them (`accountable contain`); MEASUREMENTS.md names it as it was when measured."
+
+[[elsewhere]]
+path = ".cargo/contained-mutants"
+reason = "Held by this repository's commits before the containment runners moved into accountable, which ships them (`accountable contain`); MEASUREMENTS.md names it as it was when measured."
+
+[[elsewhere]]
+path = ".cargo/bound-test"
+reason = "Held by this repository's commits before the containment runners moved into accountable, which ships them (`accountable contain`); MEASUREMENTS.md names it as it was when measured."
+
+[[elsewhere]]
+path = "lints/memory/grows.rs"
+reason = "Held by this repository's commits before the containment runners moved into accountable, which ships them (`accountable contain`); MEASUREMENTS.md names it as it was when measured."
