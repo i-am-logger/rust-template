@@ -140,22 +140,22 @@ targets() {
 plant() {
   awk -v as="$2" 'FNR == 1 { print "diff --git a/" as " b/" as; print "--- /dev/null"; print "+++ b/" as } { print "+" $0 }' "$1" | .cargo/added-lines
 }
-for case in "pkill.rs crates/x/tests/t.rs number or by name" "parent.rs crates/x/tests/t.rs parent signalled" \
-  "systemctl.rs crates/x/tests/t.rs stopped by its name" "pidfile.sh .cargo/planted does not hold" \
+for case in "pkill.rs.case crates/x/tests/t.rs number or by name" "parent.rs.case crates/x/tests/t.rs parent signalled" \
+  "systemctl.rs.case crates/x/tests/t.rs stopped by its name" "pidfile.sh .cargo/planted does not hold" \
   "pkill.sh .cargo/planted named by name" "cgroup.sh .cargo/planted cgroup.kill" \
   "bang.sh .cargo/planted does not hold" "string.sh .cargo/planted does not hold" \
-  "subshell.sh .cargo/planted names the parent" "string.rs crates/x/tests/t.rs shell string" \
-  "script.rs crates/x/tests/t.rs shell string" "subshell.rs crates/x/tests/t.rs shell string" \
+  "subshell.sh .cargo/planted names the parent" "string.rs.case crates/x/tests/t.rs shell string" \
+  "script.rs.case crates/x/tests/t.rs shell string" "subshell.rs.case crates/x/tests/t.rs shell string" \
   "byname.sh .cargo/planted does not hold" "byname-script.sh .cargo/planted does not hold" \
   "byname-assigned.sh .cargo/planted does not hold" "byname-substitution.sh .cargo/planted does not hold" \
   "byname-eval.sh .cargo/planted does not hold" "byname-trap.sh .cargo/planted does not hold" \
   "byname-closed.sh .cargo/planted does not hold" "quoted.sh .cargo/planted does not hold" \
-  "byname.rs crates/x/tests/t.rs shell string" "plus.sh .cargo/planted named by name"; do
+  "byname.rs.case crates/x/tests/t.rs shell string" "plus.sh .cargo/planted named by name"; do
   read -r file as reason <<< "$case"
   found=$(plant "lints/signals/scan/$file" "$as" | targets) || exit 1
   [ "$(wc -l <<< "$found")" = 1 ] && grep -qF "$reason" <<< "$found" || { echo "lints/signals/scan/$file was not refused once for its reason ($reason): $found" >&2; exit 1; }
 done
-for twin in "held.sh .cargo/planted" "itself.sh .cargo/planted" "held.rs crates/x/tests/t.rs"; do
+for twin in "held.sh .cargo/planted" "itself.sh .cargo/planted" "held.rs.case crates/x/tests/t.rs"; do
   read -r file as <<< "$twin"
   found=$(plant "lints/signals/scan/$file" "$as" | targets) || exit 1
   [ -z "$found" ] || { echo "the twin lints/signals/scan/$file was refused: $found" >&2; exit 1; }

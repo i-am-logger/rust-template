@@ -27,12 +27,12 @@ starts() {
 plant() {
   awk -v as="$2" 'FNR == 1 { print "diff --git a/" as " b/" as; print "--- /dev/null"; print "+++ b/" as } { print "+" $0 }' "$1" | .cargo/added-lines
 }
-for case in "bare.sh .cargo/planted" "bare.rs crates/x/tests/t.rs" "plus.sh .cargo/planted"; do
+for case in "bare.sh .cargo/planted" "bare.rs.case crates/x/tests/t.rs" "plus.sh .cargo/planted"; do
   read -r file as <<< "$case"
   found=$(plant "lints/units/$file" "$as" | starts) || exit 1
   [ "$(wc -l <<< "$found")" = 1 ] && grep -qF "no --collect" <<< "$found" || { echo "lints/units/$file was not refused once: $found" >&2; exit 1; }
 done
-for twin in "collected.sh .cargo/planted" "collected.rs crates/x/tests/t.rs"; do
+for twin in "collected.sh .cargo/planted" "collected.rs.case crates/x/tests/t.rs"; do
   read -r file as <<< "$twin"
   found=$(plant "lints/units/$file" "$as" | starts) || exit 1
   [ -z "$found" ] || { echo "the twin lints/units/$file was refused: $found" >&2; exit 1; }
