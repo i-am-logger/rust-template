@@ -35,6 +35,19 @@ key=
 snake=$(printf '%s' "$name" | tr - _)
 upper=$(printf '%s' "$snake" | tr '[:lower:]' '[:upper:]')
 
+# Everything that can refuse is tried before the first change, so a refusal leaves
+# the checkout as it was: each crate's folder is here and its new name is free, the
+# version can be read, treefmt is on the path, and cargo resolves the workspace from
+# what this machine's cache holds (offline, as the lock is rewritten below).
+for suffix in -domain -core ""; do
+  [ -d "crates/$old$suffix" ] || { echo "new-project: no crates/$old$suffix here, so nothing was changed" >&2; exit 1; }
+  [ ! -e "crates/$name$suffix" ] || { echo "new-project: crates/$name$suffix is already here, so nothing was changed" >&2; exit 1; }
+done
+version=$(sed -n '/^\[workspace\.package\]$/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+[ -n "$version" ] || { echo "new-project: Cargo.toml's [workspace.package] states no version, so nothing was changed" >&2; exit 1; }
+command -v treefmt > /dev/null || { echo "new-project: treefmt is not on the path, so nothing was changed: run it as dev-new, in the dev shell" >&2; exit 1; }
+cargo update --offline --workspace --dry-run --quiet || { echo "new-project: cargo cannot resolve the workspace from this machine's cache, so nothing was changed: fetch what it names (cargo fetch, online), then run this again" >&2; exit 1; }
+
 mapfile -t files < <(git ls-files --cached --others --exclude-standard)
 for file in "${files[@]}"; do
   [ "$file" != .cargo/new-project ] && [ -f "$file" ] && grep -q -I -E 'my-project|my_project|MY_PROJECT' "$file" || continue
@@ -58,8 +71,6 @@ fi
 released=(.releasable/releases.toml .releasable/assets .releasable/retired_signers CHANGELOG.md)
 git rm -r -q --cached --ignore-unmatch -- "${released[@]}"
 rm -rf -- "${released[@]}"
-version=$(sed -n '/^\[workspace\.package\]$/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
-[ -n "$version" ] || { echo "new-project: Cargo.toml's [workspace.package] states no version" >&2; exit 1; }
 sed -i "s/version = \"${version//./\\.}\"/version = \"0.1.0\"/g" Cargo.toml
 
 sed -i "s/^claude_md_bytes = .*/claude_md_bytes = $(wc -c < CLAUDE.md)/" budgets.toml

@@ -636,6 +636,12 @@ ssh-keygen -q -t ed25519 -N '' -C machine -f "$machine/key" || exit 1
 mkdir -p "$machine/releasable" && printf 'format = "ssh"\nkey = "%s"\n\n[[repository]]\ngit-common-dir = "/elsewhere/.git"\nsocket = "/elsewhere.sock"\n' "$machine/key.pub" > "$machine/releasable/signing.toml" || exit 1
 cd "$bare" || exit 1
 git init -q -b development && git add -A || exit 1
+# A cargo cache that lacks the workspace's crates is refused before anything changes:
+# the index, the tree and the untracked files are as they were.
+mkdir -p "$plants/cargo" && staged=$(git write-tree) || exit 1
+if CARGO_HOME=$plants/cargo XDG_CONFIG_DIRS=$machine/none XDG_CACHE_HOME=$cache HOME=$home .cargo/new-project some-tool > /dev/null 2> "$plants/cargo.err"; then echo "a cache that lacks the workspace's crates was not refused" >&2; exit 1; fi
+grep -qF "cannot resolve the workspace from this machine's cache, so nothing was changed" "$plants/cargo.err" || { echo "a cache that lacks the workspace's crates was refused for another reason: $(cat "$plants/cargo.err")" >&2; exit 1; }
+[ "$(git write-tree)" = "$staged" ] && git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ] || { echo "a refused run changed the checkout:" >&2; git status --short >&2; exit 1; }
 XDG_CONFIG_DIRS=$machine/none XDG_CACHE_HOME=$cache HOME=$home .cargo/new-project some-tool > /dev/null || { echo "a machine that declares no signer was refused" >&2; exit 1; }
 [ -f .releasable/allowed_signers ] && [ ! -s .releasable/allowed_signers ] || { echo "a machine with no signer listed one" >&2; exit 1; }
 git -c user.name=new-project -c user.email=new-project@localhost commit -q --no-gpg-sign -m "chore: some-tool from the template" || exit 1
