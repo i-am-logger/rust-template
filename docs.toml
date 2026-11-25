@@ -19,3 +19,7 @@ reason = "Held by this repository's commits before the containment runners moved
 [[elsewhere]]
 path = "lints/memory/grows.rs"
 reason = "Held by this repository's commits before the containment runners moved into accountable, which ships them (`accountable contain`); MEASUREMENTS.md names it as it was when measured."
+
+[[elsewhere]]
+path = "fuzz/regressions/machine"
+reason = "Held by a project once the machine fuzz target has failed on an input that is then kept; the template has found none, and fuzz_regressions replays the folder when it exists."
