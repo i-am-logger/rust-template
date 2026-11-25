@@ -1,0 +1,5 @@
+# What a fuzz run writes beside the crate: crashes (artifacts/), coverage
+# reports and builds.
+artifacts/
+coverage/
+target/

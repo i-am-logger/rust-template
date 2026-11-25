@@ -1,0 +1,52 @@
+# The fuzz targets: a crate of their own with a workspace of their own, never a
+# member of the project's, for cargo-fuzz, whose sanitizer and coverage flags
+# need a nightly toolchain. Each target is one [[bin]] under fuzz_targets/; a
+# target's body lives in bodies/ when the core's tests replay its kept inputs
+# (corpus/<target>, regressions/<target>) on the project's own toolchain.
+[package]
+name = "my-project-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+my-project-core = { path = "../crates/my-project-core" }
+
+[[bin]]
+name = "machine"
+path = "fuzz_targets/machine.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "control"
+path = "fuzz_targets/control.rs"
+test = false
+doc = false
+bench = false
+
+# The checks a release build drops, kept for every fuzz build: an overflow or a
+# debug_assert! is a crash the fuzzer reports, and debug info names its line.
+[profile.release]
+debug-assertions = true
+overflow-checks = true
+debug = 1
+
+[workspace]
+
+# Its own lints: the project's table belongs to the project's workspace.
+[lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "deny"
+missing_docs = "deny"
+unused_qualifications = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+indexing_slicing = "deny"

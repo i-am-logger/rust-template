@@ -93,7 +93,7 @@ and no second build (MEASUREMENTS.md, "A mutant no test can reach").
 | # | Pillar | The rule | Its gate |
 |---|---|---|---|
 | 1 | Type system | Every quantity is a type; no raw primitive in a domain or core public API outside a named seam; no `bool` parameter or field; illegal programs do not compile | `accountable check budgets`; trybuild cases with passing twins |
-| 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O; effects do not depend on how input was split | `accountable check arch`; clippy bans; the `chunk_invariance_*` property |
+| 2 | Event-driven | The core takes events and queues effects for the host to poll: no callbacks, no clock, no I/O; effects do not depend on how input was split | `accountable check arch`; clippy bans; the `chunk_invariance_*` property; the `machine` fuzz target's body (`fuzz/bodies/machine.rs`), which the `unit` check runs on every input kept under `fuzz/corpus/machine` and `fuzz/regressions/machine` (`fuzz_regressions`) |
 | 3 | Layering | Every crate has a role (`layers.toml`) that says what it may depend on; features are additive | `accountable check layers`; `cargo hack --each-feature` |
 | 4 | Zero-copy | Input is borrowed; no allocation per event; own, don't leak; a record whose bytes cross a boundary is `repr(C)`, little-endian, private, size-pinned, and starts with its kind and version | clippy bans `Box::leak`/`mem::forget`; the allocation test; `accountable check arch` on every type deriving `IntoBytes` |
 | 5 | `no_std` | Domain and core build with no std at all | `accountable check arch`; the `bare` check |
