@@ -617,7 +617,7 @@ done
 [[watch.check]]
 name = "new-project"
 on = "inputs"
-paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CERTIFICATE.md", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "LICENSE", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "docs/decisions.md", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
+paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CERTIFICATE.md", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "LICENSE", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "docs/decisions.md", "fuzz/", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
@@ -681,6 +681,7 @@ accountable check docs || exit 1
 accountable check layers || exit 1
 treefmt --fail-on-change || exit 1
 cargo metadata --offline --locked --format-version 1 > /dev/null || exit 1
+cargo metadata --offline --locked --manifest-path fuzz/Cargo.toml --format-version 1 > /dev/null || { echo "the fuzz crate does not resolve, as locked, after the rename" >&2; exit 1; }
 if HOME=$home .cargo/new-project other-tool 2> /dev/null; then echo "a second run was not refused" >&2; exit 1; fi
 '''
 
