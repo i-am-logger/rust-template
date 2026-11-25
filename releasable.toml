@@ -843,6 +843,39 @@ esac
 exit "$status"
 '''
 
+# The dev shell enters with no network, from what the store and devenv.lock hold:
+# shell entry fetches nothing, so a host whose network or sources are out of reach
+# still builds. It enters a copy of the tracked tree in a network namespace of its
+# own (`unshare -rn`), with the devenv the watch itself enters with
+# (RELEASABLE_DEVENV). Seen refused first: a copy whose lock moves one locked input
+# to a revision the store does not hold, which entry could only fetch. Limit: it
+# judges this machine's store; a host holding less finds what it lacks at its own
+# first entry.
+[[watch.check]]
+name = "offline-shell"
+on = "inputs"
+paths = ["devenv.lock", "devenv.nix", "devenv.yaml", "nix/", "rust-toolchain.toml"]
+command = '''
+set -o pipefail
+devenv=${RELEASABLE_DEVENV:-devenv}
+real=$(mktemp -d) || exit 1
+plant=$(mktemp -d) || exit 1
+logs=$(mktemp -d) || exit 1
+trap 'rm -rf "$real" "$plant" "$logs"' EXIT
+for copy in "$real" "$plant"; do
+  git ls-files -z | tar -c --null -T - | tar -x -C "$copy" || exit 1
+done
+input=$(jq -r '[.nodes | to_entries[] | select(.value.locked.type == "github") | .key] | first // empty' devenv.lock) || exit 1
+[ -n "$input" ] || { echo "devenv.lock locks no github input to plant" >&2; exit 1; }
+jq --arg n "$input" '.nodes[$n].locked.rev = "0000000000000000000000000000000000000001" | .nodes[$n].locked.narHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="' devenv.lock > "$plant/devenv.lock" || exit 1
+if (cd "$plant" && unshare -rn "$devenv" shell -- true) > "$logs/plant" 2>&1; then
+  echo "a lock whose input $input the store does not hold was entered with no network" >&2; exit 1
+fi
+grep -qF "unable to download" "$logs/plant" || { echo "a lock whose input $input the store does not hold was refused for another reason:" >&2; tail -5 "$logs/plant" >&2; exit 1; }
+(cd "$real" && unshare -rn "$devenv" shell -- true) > "$logs/real" 2>&1 || { echo "the dev shell does not enter with no network: it fetches what the store does not hold" >&2; grep -E "unable to download|while fetching|error:" "$logs/real" | tail -5 >&2; exit 1; }
+echo "the dev shell enters with no network, from the store and devenv.lock; a lock naming an input the store lacks was refused"
+'''
+
 # What a test run and a mutation run rely on holds, and each program of them is
 # seen failing for each reason on a plant: `accountable contain`, from the runners
 # accountable ships and writes into the run's folder, which go when the run ends.
