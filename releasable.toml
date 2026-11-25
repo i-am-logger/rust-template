@@ -876,6 +876,50 @@ grep -qF "unable to download" "$logs/plant" || { echo "a lock whose input $input
 echo "the dev shell enters with no network, from the store and devenv.lock; a lock naming an input the store lacks was refused"
 '''
 
+# A caller's exported target linker and runner do not reach the dev shell, and a
+# value devenv itself declares for one does (nix/clean-env.sh). It enters copies of
+# the tracked tree with a caller's CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER and
+# _RUNNER exported, with the devenv the watch enters with (RELEASABLE_DEVENV), and
+# reads the environment the shell hands its command, which is what cargo reads: in
+# the tree as it is, neither caller's value; in a copy whose devenv also declares
+# the linker (`env`, a module devenv.yaml imports), devenv's value. A variable the
+# caller exports that the script leaves alone is seen inside, so the shell is seen
+# carrying the caller's environment. Limit: it reads the variables, not a build
+# through them.
+[[watch.check]]
+name = "shell-env"
+on = "inputs"
+paths = ["devenv.lock", "devenv.nix", "devenv.yaml", "nix/"]
+command = '''
+set -o pipefail
+devenv=${RELEASABLE_DEVENV:-devenv}
+real=$(mktemp -d) || exit 1
+plant=$(mktemp -d) || exit 1
+trap 'rm -rf "$real" "$plant"' EXIT
+for copy in "$real" "$plant"; do
+  git ls-files -z | tar -c --null -T - | tar -x -C "$copy" || exit 1
+done
+[ "$(grep -c '^imports:$' "$plant/devenv.yaml")" = 1 ] || { echo "devenv.yaml has no one imports: list to add the planted module to" >&2; exit 1; }
+sed -i '/^imports:$/a\  - ./planted-env' "$plant/devenv.yaml" || exit 1
+mkdir "$plant/planted-env" || exit 1
+printf '{ env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = "devenv-declared-linker"; }\n' > "$plant/planted-env/devenv.nix" || exit 1
+# The environment the shell in $1 hands its command, into $1/seen, with a caller's
+# linker, runner and a variable no script unsets exported.
+enter() {
+  (cd "$1" && CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/bin/false CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=false SHELL_ENV_CALLER=kept \
+    "$devenv" shell -- sh -c 'env > "$1"' sh "$1/seen") > "$1/log" 2>&1 || { echo "the dev shell in $1 does not enter:" >&2; tail -5 "$1/log" >&2; exit 1; }
+}
+enter "$real"
+enter "$plant"
+for copy in "$real" "$plant"; do
+  grep -qx 'SHELL_ENV_CALLER=kept' "$copy/seen" || { echo "a variable the caller exports is not seen in the shell, so what the shell drops cannot be told" >&2; exit 1; }
+  ! grep -qx 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=false' "$copy/seen" || { echo "a caller's target runner reaches the dev shell, so cargo runs every test through it" >&2; exit 1; }
+done
+! grep -qx 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=/bin/false' "$real/seen" || { echo "a caller's target linker reaches the dev shell" >&2; exit 1; }
+grep -qx 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=devenv-declared-linker' "$plant/seen" || { echo "a target linker devenv declares does not reach the dev shell: $(grep '^CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=' "$plant/seen" || echo unset)" >&2; exit 1; }
+echo "a caller's target linker and runner stay out of the dev shell, and a linker devenv declares reaches it"
+'''
+
 # What a test run and a mutation run rely on holds, and each program of them is
 # seen failing for each reason on a plant: `accountable contain`, from the runners
 # accountable ships and writes into the run's folder, which go when the run ends.

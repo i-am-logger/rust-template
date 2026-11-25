@@ -125,7 +125,10 @@ in
   # anything on stdout is prepended to that command's output, and a command
   # whose output is parsed (`devenv shell -- cargo metadata`) would read the
   # banner first.
+  # The CARGO_TARGET_ variables devenv's own `env` exports are named to
+  # nix/clean-env.sh, which keeps them and drops a caller's.
   enterShell = ''
+    devenv_cargo_target=${lib.escapeShellArg (toString (lib.filter (name: lib.hasPrefix "CARGO_TARGET_" name && config.env.${name} != null) (lib.attrNames config.env)))}
     . ${./nix/clean-env.sh}
     {
       printf '\033[2J\033[H'
