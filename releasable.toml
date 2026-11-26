@@ -952,9 +952,11 @@ command = ".cargo/properties"
 # the oldest red one; where there is none, at a first commit or on a line red back
 # to its first commit, there is nothing to compare with and no mutant is tested,
 # since no stage tests the whole tree: a limit. A verdict is every mutant
-# caught (0, or 3 where some were caught by timeout) or some missed (2), each
-# missed one a survivor that `releasable watch survivors` lists until a test
-# catches it or its line is gone; what is open is judged again first, and a
+# caught, or missed and decided equivalent by a line of .releasable/equivalent-mutants
+# (0, or 3 where some were caught by timeout), or some missed and undecided (2),
+# named in its log; each missed one is a survivor that `releasable watch survivors`
+# lists until a test catches it, its line is gone, or a decision closes it; what is
+# open is judged again first, and a
 # survivor a test now catches is settled. Any other exit, an unmutated tree that
 # failed included, judged nothing, so the next commit is compared with what this
 # one would have been; a base it cannot read, a git that fails
@@ -981,6 +983,51 @@ judged-exits = [2, 3]
 command = '''
 set -o pipefail
 mkdir -p target || exit 1
+# The lines of the list of missed mutants at $2 that no decision in
+# .releasable/equivalent-mutants, as commit $1 holds it, closes. Both are read as
+# releasable reads them (watch/judged.rs, `decisions` and `parsed`), so the verdict
+# and its list of what is open agree: a decision is a line of at least three
+# tab-split fields whose third, trimmed, is not empty, naming a survivor by its file
+# and its mutation exactly; a survivor's line is `<file>:<line>:<rest>`, its mutation
+# what follows the last ": " in <rest>, trimmed. A line not of that form is no
+# survivor a decision can close.
+undecided() {
+  local held decided
+  held=$(git ls-tree "$1" -- .releasable/equivalent-mutants) || return 1
+  decided=
+  if [ -n "$held" ]; then decided=$(git show "$1:.releasable/equivalent-mutants") || return 1; fi
+  awk -F'\t' '
+    function trim(s) { gsub(/^[ \t\r\n\v\f]+|[ \t\r\n\v\f]+$/, "", s); return s }
+    FILENAME == ARGV[1] { if (NF >= 3 && trim($3) != "") decided[$1 SUBSEP $2] = 1; next }
+    {
+      i = index($0, ":"); rest = substr($0, i + 1); j = index(rest, ":")
+      if (i == 0 || j == 0 || substr(rest, 1, j - 1) !~ /^[0-9]+$/) { print; next }
+      file = substr($0, 1, i - 1); rest = substr(rest, j + 1)
+      s = rest; at = 0
+      while ((q = index(s, ": ")) > 0) { at += q + 1; s = substr(s, q + 2) }
+      what = trim(at ? substr(rest, at + 1) : rest)
+      if (!((file SUBSEP what) in decided)) print
+    }' <(printf '%s\n' "$decided") "$2"
+}
+# Seen first in a repository of its own: of three missed mutants, those a decision
+# with a reason names are closed and the other is not; a decision with no reason, or
+# one naming another file, closes none.
+(
+  set -e
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=plant GIT_AUTHOR_EMAIL=plant@localhost GIT_COMMITTER_NAME=plant GIT_COMMITTER_EMAIL=plant@localhost
+  plant=$(mktemp -d)
+  trap 'rm -rf "$plant"' EXIT
+  cd "$plant"
+  git init -q
+  mkdir .releasable
+  printf '%s\n' 'src/lib.rs:3:5: replace one -> u32 with 1' 'src/lib.rs:7:5: replace two -> u32 with 0' 'src/lib.rs:9:5: replace three(a: u32) -> u32 with 0' > missed
+  decide() { printf '# decisions\n%s\n' "$@" > .releasable/equivalent-mutants && git add -A && git commit -q --no-gpg-sign -m "chore: decisions"; }
+  # The third is named as releasable names it, by what follows the last ": ".
+  decide $'src/lib.rs\treplace one -> u32 with 1\tone returns 1' $'src/lib.rs\tu32) -> u32 with 0\tthree returns 0'
+  [ "$(undecided HEAD missed)" = 'src/lib.rs:7:5: replace two -> u32 with 0' ] || { echo "of three missed, the decided ones were not closed alone: $(undecided HEAD missed)" >&2; exit 1; }
+  decide $'src/lib.rs\treplace one -> u32 with 1\t ' $'src/other.rs\treplace two -> u32 with 0\tanother file'
+  [ "$(undecided HEAD missed | wc -l)" = 3 ] || { echo "a decision with no reason, or naming another file, closed a survivor" >&2; exit 1; }
+) || exit 1
 # What is open is judged again first, as a run's own logs are in mutants.out.
 if [ -s "${RELEASABLE_OPEN-}" ]; then
   # Each by its file and its description, since its line moves as the file is
@@ -1034,7 +1081,15 @@ case $status in
   cp mutants.out/missed.txt "$RELEASABLE_SURVIVORS" || exit 1
   ;;
 esac
-exit "$status"
+[ "$status" -eq 2 ] || exit "$status"
+undecided=$(undecided HEAD mutants.out/missed.txt) || exit 1
+if [ -n "$undecided" ]; then
+  printf 'missed, and decided equivalent by no line of .releasable/equivalent-mutants:\n%s\n' "$undecided" >&2
+  exit 2
+fi
+echo "every mutant missed is decided equivalent in .releasable/equivalent-mutants"
+if [ -s mutants.out/timeout.txt ]; then exit 3; fi
+exit 0
 '''
 
 # The dev shell enters with no network, from what the store and devenv.lock hold:
