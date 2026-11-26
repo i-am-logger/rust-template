@@ -123,7 +123,7 @@ and no second build (MEASUREMENTS.md, "A mutant no test can reach").
 | the `clippy` check | every clippy group, the restriction lints and what rustc leaves off, at 0 findings; each lint left out says why in `lints/EXCLUDED.md` |
 | the `lint-plants` check | each lint `[workspace.lints]` names fires, as an error, on its plant in `lints/plants` (a fault it must catch), and a lint with no plant fails unless `lints/EXCLUDED.md` lists it as denied with no plant possible, where each one listed must stay denied; what is left out says why there; limit: a group is shown by one member, and a lint by one form of its fault |
 | the `deny` check | licenses, bans and sources of every dependency |
-| the `advisories` check | every dependency against the RustSec database at the revision in `advisory-db.rev`, with no network, a planted advisory seen red first; a new advisory reaches nothing until a commit moves that revision |
+| the `advisories` check | every dependency against the RustSec database at the revision in `advisory-db.rev`, with no network, one planted advisory per registry crate in `Cargo.lock` seen red first (the audited graph can leave out a locked crate); a new advisory reaches nothing until a commit moves that revision |
 
 | Instrument | What it does |
 |---|---|

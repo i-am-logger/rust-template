@@ -533,7 +533,9 @@ command = "cargo deny --log-level error check licenses bans sources"
 # advisory-db.rev, so the database moves by a commit and this check reruns for
 # that or for a dependency change. It reads a copy of that revision made for this
 # run, a git repository because cargo-deny requires one, and uses
-# no network. A planted advisory for a crate in Cargo.lock must turn it red first.
+# no network. First, one planted advisory for each registry crate in Cargo.lock must
+# turn it red, by a planted one; the graph it audits can leave out a crate the lock
+# holds (an optional dependency nothing enables), so no one crate is planted alone.
 # A new advisory reaches nothing until the revision moves. Each run says the date
 # of the revision, and no age turns this red: cargo-deny dates a copy by when it
 # was made.
@@ -554,19 +556,25 @@ echo "RustSec database as of $(git -C "$work/$name" log -1 --format=%cs)"
 sed "s|^\[advisories\]$|&\ndb-path = \"$work\"|" deny.toml > "$work/deny.toml"
 grep -q '^db-path = ' "$work/deny.toml" || { echo "deny.toml has no [advisories] table to name the copy in"; exit 1; }
 deny() { cargo deny --offline --log-level error check --config "$work/deny.toml" advisories; }
-crate=$(awk '/^name = /{gsub(/"/, "", $3); n = $3} /^source = /{print n; exit}' Cargo.lock)
-[ -n "$crate" ] || { echo "no registry crate in Cargo.lock to plant an advisory for"; exit 1; }
-planted=$work/$name/crates/$crate/RUSTSEC-2000-0000.md
-mkdir -p "$(dirname "$planted")"
-printf '```toml\n[advisory]\nid = "RUSTSEC-2000-0000"\npackage = "%s"\ndate = "2000-01-01"\n[versions]\npatched = []\n```\n# A planted advisory\n\nPlanted by this check.\n' "$crate" > "$planted"
+crates=$(awk '/^name = /{gsub(/"/, "", $3); n = $3} /^source = /{print n}' Cargo.lock | sort -u)
+[ -n "$crates" ] || { echo "no registry crate in Cargo.lock to plant an advisory for"; exit 1; }
+# One planted advisory per registry crate in Cargo.lock, RUSTSEC-2000-0001 on: the
+# graph cargo-deny audits (deny.toml's [graph]) can leave out a crate the lock holds,
+# so no single crate is sure to be audited, and some crate of the lock is.
+n=0
+while IFS= read -r crate; do
+  n=$((n + 1))
+  id=$(printf 'RUSTSEC-2000-%04d' "$n")
+  mkdir -p "$work/$name/crates/$crate" || exit 1
+  printf '```toml\n[advisory]\nid = "%s"\npackage = "%s"\ndate = "2000-01-01"\n[versions]\npatched = []\n```\n# A planted advisory\n\nPlanted by this check.\n' "$id" "$crate" > "$work/$name/crates/$crate/$id.md" || exit 1
+done <<< "$crates"
 if out=$(deny 2>&1); then
-  echo "a planted advisory for $crate did not turn this red"; exit 1
+  echo "none of $n planted advisories, one per registry crate in Cargo.lock, turned this red"; exit 1
 fi
-case "$out" in
-  *RUSTSEC-2000-0000*) ;;
-  *) echo "the planted advisory for $crate is not what turned this red: $out"; exit 1 ;;
-esac
-rm -f "$planted"
+seen=$(grep -o 'RUSTSEC-2000-[0-9]*' <<< "$out" | sort -u)
+[ -n "$seen" ] || { echo "no planted advisory is what turned this red: $out"; exit 1; }
+echo "$(wc -l <<< "$seen") of $n planted advisories turned this red"
+rm -rf "$work/$name/crates"/*/RUSTSEC-2000-*.md
 deny
 '''
 
