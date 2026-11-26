@@ -652,11 +652,12 @@ echo "layers.toml requires what its crates' roles hold ($required), and each of 
 # since the nearest that passed is compared with its parent; an integer budget a
 # table leaves out is 0, so adding one is a raise from 0, and a size compares in
 # bytes. A first commit, or one whose parent has no budgets.toml, starts the budgets
-# and raises none. `<table>.<key>` is the budget's TOML key path, quoted where a key
-# is not bare. Seen first in a repository of its own, in a quoted table and key with a
-# list over several lines: integer budgets and the memory bound raised with no line,
-# and with lines that give no reason, refused; the same raises named with a reason,
-# and a budget lowered with no line, passed; and a file that ends inside a list refused.
+# and raises none. `<table>.<key>` is the budget's TOML key path, read with its quotes
+# taken off on both sides, so a line may quote any key or none. Seen first in a
+# repository of its own, in a quoted table and key with a list over several lines:
+# integer budgets and the memory bound raised with no line, and with lines that give no
+# reason, refused; the same raises named with a reason, bare and with keys quoted, and
+# a budget lowered with no line, passed; and a file that ends inside a list refused.
 [[watch.check]]
 name = "budget-raises"
 on = "inputs"
@@ -667,9 +668,10 @@ paths = ["budgets.toml"]
 command = '''
 set -o pipefail
 # Each budget of the budgets.toml at $1, a line each: its name, the TOML key path
-# (`crates.my-crate."clippy::as_conversions"`), its value as a number (a size in
-# bytes), and the value as written. A number is a budget, and a string that is a size
-# (bytes, or a number with K, M, G or T); another string or a list is no budget. It
+# with its quotes taken off (`crates.my-crate.clippy::as_conversions`), its value as
+# a number (a size in bytes), and the value as written. A number is a budget, and a
+# string that is a size (bytes, or a number with K, M, G or T); another string or a
+# list is no budget. It
 # reads the forms a budgets.toml is written in: a table header of bare or quoted
 # names, a bare or quoted key with an integer, a string, or a list on one line or over
 # several lines of one string each; a line in any other form ends this 1. Whether the
@@ -681,12 +683,8 @@ budgets() {
       u = substr(v, length(v)); n = v; sub(/[KMGT]$/, "", n)
       return n * (u == "K" ? 1024 : u == "M" ? 1048576 : u == "G" ? 1073741824 : u == "T" ? 1099511627776 : 1)
     }
-    # A name as a TOML key path writes it: bare where it can be, quoted otherwise.
-    function key(k) {
-      if (k !~ /^"/) return k
-      k = substr(k, 2, length(k) - 2)
-      return k ~ /^[A-Za-z0-9_-]+$/ ? k : "\"" k "\""
-    }
+    # A name with its quotes taken off, however the file writes it.
+    function key(k) { return k ~ /^"/ ? substr(k, 2, length(k) - 2) : k }
     function refuse() { print "budgets.toml line " FNR " is in a form this check does not read: " $0 > "/dev/stderr"; refused = 1 }
     list {
       if ($0 ~ "^[ \t]*" string ",?[ \t]*$" || $0 ~ /^[ \t]*(#|$)/) next
@@ -720,7 +718,12 @@ budgets() {
 unnamed() {
   budgets "$1" > "$1.budgets" && budgets "$2" > "$2.budgets" || return 1
   awk -F'\t' '
-    FILENAME == ARGV[1] { said[FNR] = $0; lines = FNR; next }
+    # A line names a budget up to its first ": ", read with its quotes taken off.
+    FILENAME == ARGV[1] {
+      said[FNR] = $0; lines = FNR; at = index($0, ": ")
+      if (at) { named = substr($0, 1, at - 1); gsub(/"/, "", named); said[FNR] = named substr($0, at) }
+      next
+    }
     FILENAME == ARGV[2] { old[$1] = $2; as[$1] = $3; next }
     {
       if ($1 in old) { if ($2 <= old[$1]) next; from = as[$1] } else { if ($3 !~ /^[0-9]+$/ || $2 == 0) next; from = 0 }
@@ -763,8 +766,8 @@ if budgets "$plant/broken.toml" > /dev/null 2>&1; then echo "a budgets.toml that
   git add budgets.toml && git commit -q --no-gpg-sign -m "chore: budgets"
   base=$(git rev-parse HEAD)
   budget 2G 3 '"clippy::as_conversions" = 1\n'
-  raises=$(printf '%s\n' 'tests.memory-max: 1G → 2G' 'crates.a-crate."clippy::cast_lossless": 2 → 3' 'crates.a-crate."clippy::as_conversions": 0 → 1')
-  [ "$(budgets budgets.toml | cut -f1,3 | sort | tr '\t\n' '= ')" = 'crates.a-crate."clippy::as_conversions"=1 crates.a-crate."clippy::cast_lossless"=3 tests.memory-max=2G ' ] || { echo "the planted budgets were not read as written: $(budgets budgets.toml | tr '\t\n' '= ')" >&2; exit 1; }
+  raises=$(printf '%s\n' 'tests.memory-max: 1G → 2G' 'crates.a-crate.clippy::cast_lossless: 2 → 3' 'crates.a-crate.clippy::as_conversions: 0 → 1')
+  [ "$(budgets budgets.toml | cut -f1,3 | sort | tr '\t\n' '= ')" = 'crates.a-crate.clippy::as_conversions=1 crates.a-crate.clippy::cast_lossless=3 tests.memory-max=2G ' ] || { echo "the planted budgets were not read as written: $(budgets budgets.toml | tr '\t\n' '= ')" >&2; exit 1; }
   git commit -q --no-gpg-sign -a -m "chore: raised"
   for told in "no line" "no reason"; do
     [ "$told" = "no line" ] || git commit -q --no-gpg-sign --amend -m "chore: raised" -m "$raises"
@@ -775,6 +778,9 @@ if budgets "$plant/broken.toml" > /dev/null 2>&1; then echo "a budgets.toml that
   done
   git commit -q --no-gpg-sign --amend -m "chore: raised" -m "$(sed 's/$/, planted/' <<< "$raises")"
   judge "$base" || { echo "named raises were refused" >&2; exit 1; }
+  # The same raises named with their keys quoted as TOML may quote any key.
+  git commit -q --no-gpg-sign --amend -m "chore: raised" -m '"tests"."memory-max": 1G → 2G, planted' -m 'crates."a-crate"."clippy::cast_lossless": 2 → 3, planted' -m '"crates".a-crate."clippy::as_conversions": 0 → 1, planted'
+  judge "$base" || { echo "raises named with their keys quoted were refused" >&2; exit 1; }
   budget 2G 2 '"clippy::as_conversions" = 1\n'
   git commit -q --no-gpg-sign -a -m "chore: lowered"
   judge "$base" || { echo "a budget lowered with no line was refused" >&2; exit 1; }
