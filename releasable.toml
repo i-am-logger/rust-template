@@ -933,7 +933,8 @@ echo "the dev shell enters with no network, from the store and devenv.lock; a lo
 # _RUNNER exported, with the devenv the watch enters with (RELEASABLE_DEVENV), and
 # reads the environment the shell hands its command, which is what cargo reads: in
 # the tree as it is, neither caller's value; in a copy whose devenv also declares
-# the linker (`env`, a module devenv.yaml imports), devenv's value. A variable the
+# the linker (`env`, a module devenv.yaml imports, forced over any value devenv's
+# own modules give it), devenv's value. A variable the
 # caller exports that the script leaves alone is seen inside, so the shell is seen
 # carrying the caller's environment. Limit: it reads the variables, not a build
 # through them.
@@ -953,7 +954,9 @@ done
 [ "$(grep -c '^imports:$' "$plant/devenv.yaml")" = 1 ] || { echo "devenv.yaml has no one imports: list to add the planted module to" >&2; exit 1; }
 sed -i '/^imports:$/a\  - ./planted-env' "$plant/devenv.yaml" || exit 1
 mkdir "$plant/planted-env" || exit 1
-printf '{ env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = "devenv-declared-linker"; }\n' > "$plant/planted-env/devenv.nix" || exit 1
+# Forced, so it is the one definition whether or not a devenv module (its rust
+# module) already declares the linker, as a package.
+printf '{ lib, ... }:\n{ env.CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = lib.mkForce "devenv-declared-linker"; }\n' > "$plant/planted-env/devenv.nix" || exit 1
 # The environment the shell in $1 hands its command, into $1/seen, with a caller's
 # linker, runner and a variable no script unsets exported.
 enter() {
