@@ -656,7 +656,7 @@ echo "layers.toml requires what its crates' roles hold ($required), and each of 
 # is not bare. Seen first in a repository of its own, in a quoted table and key with a
 # list over several lines: integer budgets and the memory bound raised with no line,
 # and with lines that give no reason, refused; the same raises named with a reason,
-# and a budget lowered with no line, passed; and a file that is not TOML refused.
+# and a budget lowered with no line, passed; and a file that ends inside a list refused.
 [[watch.check]]
 name = "budget-raises"
 on = "inputs"
@@ -669,20 +669,51 @@ set -o pipefail
 # Each budget of the budgets.toml at $1, a line each: its name, the TOML key path
 # (`crates.my-crate."clippy::as_conversions"`), its value as a number (a size in
 # bytes), and the value as written. A number is a budget, and a string that is a size
-# (bytes, or a number with K, M, G or T); a list is no budget. The file is read by
-# Nix's TOML parser (builtins.fromTOML), the evaluator the dev shell is built with;
-# a file it cannot parse ends this 1.
+# (bytes, or a number with K, M, G or T); another string or a list is no budget. It
+# reads the forms a budgets.toml is written in: a table header of bare or quoted
+# names, a bare or quoted key with an integer, a string, or a list on one line or over
+# several lines of one string each; a line in any other form ends this 1. Whether the
+# file is TOML at all is the budgets gate's to judge, with a TOML parser.
 budgets() {
-  local file
-  file=$(realpath "$1") || return 1
-  nix-instantiate --eval --strict --json --argstr file "$file" -E '{ file }: builtins.fromTOML (builtins.readFile file)' | jq -r '
-    def key: if test("^[A-Za-z0-9_-]+$") then . else tojson end;
-    def bytes: capture("^(?<n>[0-9]+)(?<u>[KMGT]?)$") | (.n | tonumber) * {"": 1, K: 1024, M: 1048576, G: 1073741824, T: 1099511627776}[.u];
-    paths(scalars) as $p | select($p | all(type == "string")) | getpath($p) as $v | ($p | map(key) | join(".")) as $name
-    | if ($v | type) == "number" then [$name, $v, ($v | tostring)]
-      elif ($v | type) == "string" and ($v | test("^[0-9]+[KMGT]?$")) then [$name, ($v | bytes), $v]
-      else empty end
-    | @tsv'
+  awk '
+    BEGIN { name = "([A-Za-z0-9_-]+|\"[^\"\\\\]*\")"; string = "\"[^\"\\\\]*\"" }
+    function bytes(v,   n, u) {
+      u = substr(v, length(v)); n = v; sub(/[KMGT]$/, "", n)
+      return n * (u == "K" ? 1024 : u == "M" ? 1048576 : u == "G" ? 1073741824 : u == "T" ? 1099511627776 : 1)
+    }
+    # A name as a TOML key path writes it: bare where it can be, quoted otherwise.
+    function key(k) {
+      if (k !~ /^"/) return k
+      k = substr(k, 2, length(k) - 2)
+      return k ~ /^[A-Za-z0-9_-]+$/ ? k : "\"" k "\""
+    }
+    function refuse() { print "budgets.toml line " FNR " is in a form this check does not read: " $0 > "/dev/stderr"; refused = 1 }
+    list {
+      if ($0 ~ "^[ \t]*" string ",?[ \t]*$" || $0 ~ /^[ \t]*(#|$)/) next
+      if ($0 ~ /^[ \t]*\][ \t]*$/) { list = 0; next }
+      refuse(); next
+    }
+    /^[ \t]*(#|$)/ { next }
+    /^\[/ {
+      if ($0 !~ "^\\[" name "(\\." name ")*\\][ \t]*$") { refuse(); next }
+      rest = $0; sub(/^\[/, "", rest); sub(/\][ \t]*$/, "", rest); table = ""
+      while (match(rest, "^" name)) {
+        table = table (table == "" ? "" : ".") key(substr(rest, 1, RLENGTH))
+        rest = substr(rest, RLENGTH + 1); sub(/^\./, "", rest)
+      }
+      next
+    }
+    match($0, "^" name " = ") {
+      k = $0; match(k, "^" name); k = key(substr(k, 1, RLENGTH))
+      full = (table == "" ? "" : table ".") k
+      value = $0; sub("^" name " = ", "", value); sub(/[ \t]+$/, "", value)
+      if (value ~ /^[0-9]+$/) { printf "%s\t%.0f\t%s\n", full, value, value; next }
+      if (value ~ /^"[0-9]+[KMGT]?"$/) { gsub(/"/, "", value); printf "%s\t%.0f\t%s\n", full, bytes(value), value; next }
+      if (value ~ "^" string "$" || value ~ "^\\[(" string "(, *" string ")*)?\\]$") next
+      if (value == "[") { list = 1; next }
+    }
+    { refuse() }
+    END { if (list) { print "budgets.toml ends inside a list" > "/dev/stderr"; refused = 1 } if (refused) exit 1 }' "$1"
 }
 # The raises from the budgets.toml at $1 to the one at $2 that the message at $3 does
 # not name, a line each, `<name>: <old> → <new>`; it ends 1 on a file it cannot read.
@@ -716,9 +747,9 @@ judge() {
 budgets budgets.toml > /dev/null || exit 1
 plant=$(mktemp -d) || exit 1
 trap 'rm -rf "$plant"' EXIT
-# A file that is not TOML is refused.
+# A file that ends inside a list is refused.
 printf '[tests]\nmemory-max = [\n' > "$plant/broken.toml" || exit 1
-if budgets "$plant/broken.toml" > /dev/null 2>&1; then echo "a budgets.toml that is not TOML was read" >&2; exit 1; fi
+if budgets "$plant/broken.toml" > /dev/null 2>&1; then echo "a budgets.toml that ends inside a list was read" >&2; exit 1; fi
 # The plants, in a budgets.toml of the forms a project writes: a quoted table and
 # key, and a list over several lines.
 (
