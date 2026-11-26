@@ -750,7 +750,7 @@ echo "no commit since $(git rev-parse --short "$RELEASABLE_BASE") raises a budge
 '''
 
 # A copy of the template can still become a project of its own: .cargo/new-project on
-# a copy of the tracked tree, under a home of its own, on two machines that
+# a copy of the files its key holds, under a home of its own, on two machines that
 # $XDG_CONFIG_DIRS stands for: one that declares no signer, where it lists none and
 # the project still checks, and one whose releasable/signing.toml, in its second
 # folder, declares a key, where it lists that key as the one signer. It makes no key,
@@ -765,13 +765,14 @@ echo "no commit since $(git rev-parse --short "$RELEASABLE_BASE") raises a budge
 # $XDG_CACHE_HOME, since the dev shell the check runs in names none, so the home
 # holds only what new-project writes and must stay empty. In a project
 # already made, no such crate is here and this passes. It reads what new-project
-# reads or rewrites: its paths and every file naming the template's crates, which
-# `new-project-inputs` holds to them. It runs in 8 to 17 s here, by load, only when one of
-# them moves.
+# reads or rewrites, and what the project's own checks and its docs gate read: its
+# paths, which hold every file naming the template's crates (`new-project-inputs`).
+# It copies exactly the files its key holds, so a file outside them cannot change its
+# verdict. It runs in 8 to 17 s here, by load, only when one of them moves.
 [[watch.check]]
 name = "new-project"
 on = "inputs"
-paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CERTIFICATE.md", "CLAUDE.md", "CONTRIBUTING.md", "FUNDING.md", "LICENSE", "MEASUREMENTS.md", "README.md", "SECURITY.md", "budgets.toml", "clippy.toml", "crates/", "docs/decisions.md", "fuzz/", "layers.toml", "lints/waits/", "releasable.toml", "snippets.toml"]
+paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CERTIFICATE.md", "CLAUDE.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "FUNDING.md", "LICENSE", "MEASUREMENTS.md", "README.md", "SECURITY.md", "advisory-db.rev", "budgets.toml", "clippy.toml", "crates/", "deny.toml", "docs.toml", "docs/decisions.md", "docs/record.md", "docs/research/concepts.toml", "docs/research/sources/MANIFEST.toml", "fuzz/", "ignores.toml", "layers.toml", "lints/", "releasable.toml", "snippets.toml"]
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
@@ -782,8 +783,12 @@ plants=$(mktemp -d) || exit 1
 cache=$(mktemp -d) || exit 1
 trap 'rm -rf "$work" "$bare" "$home" "$machine" "$plants" "$cache"' EXIT
 export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+# Exactly the files the check's key holds, so what it reads is what its verdict is
+# stored under.
+inputs=$("${RELEASABLE:-releasable}" watch key new-project | tail -n +2 | cut -f1) || exit 1
+[ -n "$inputs" ] || { echo "the new-project check's key holds no file" >&2; exit 1; }
 for copy in "$work" "$bare"; do
-  git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done | tar -c --null -T - | tar -x -C "$copy" || exit 1
+  printf '%s\n' "$inputs" | tar -c --verbatim-files-from -T - | tar -x -C "$copy" || exit 1
 done
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 ssh-keygen -q -t ed25519 -N '' -C machine -f "$machine/key" || exit 1
