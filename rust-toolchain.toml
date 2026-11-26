@@ -2,10 +2,13 @@
 # does any other build of the workspace, so every check compiles with the same
 # rustc. An exact version, so no lock can resolve it differently; a rust-overlay
 # pin that does not have it fails to evaluate.
+# llvm-tools-preview carries llvm-profdata and llvm-cov, which per-mutant test
+# selection reads per-test coverage through (cargo-llvm-cov; the `coverage-tools`
+# check).
 [toolchain]
 channel = "1.99.1"
 profile = "minimal"
-components = ["clippy", "rustfmt", "rust-analyzer", "rust-src"]
+components = ["llvm-tools-preview", "clippy", "rustfmt", "rust-analyzer", "rust-src"]
 # Pillar 5's gate (the `bare` check) builds domain and core for two targets that
 # have no std at all. Add further cross targets here, e.g.
 # "wasm32-unknown-unknown".

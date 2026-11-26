@@ -1186,6 +1186,54 @@ grep -qx 'CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=devenv-declared-linker' "
 echo "a caller's target linker and runner stay out of the dev shell, and a linker devenv declares reaches it"
 '''
 
+# The dev shell's toolchain carries LLVM's coverage tools (rust-toolchain.toml's
+# llvm-tools-preview), which per-mutant test selection reads per-test coverage
+# through: cargo-llvm-cov finds them (`cargo llvm-cov show-env` over a package of
+# its own), and llvm-profdata and llvm-cov run from the toolchain's sysroot. Seen
+# refused first: a copy whose rust-toolchain.toml lists no llvm-tools-preview,
+# where cargo-llvm-cov finds no tools. Both shells enter copies of the files the
+# check's key holds, with the devenv the watch enters with (RELEASABLE_DEVENV).
+[[watch.check]]
+name = "coverage-tools"
+on = "inputs"
+paths = ["devenv.lock", "devenv.nix", "devenv.yaml", "nix/", "rust-toolchain.toml"]
+command = '''
+set -o pipefail
+devenv=${RELEASABLE_DEVENV:-devenv}
+real=$(mktemp -d) || exit 1
+plant=$(mktemp -d) || exit 1
+trap 'rm -rf "$real" "$plant"' EXIT
+# Exactly the files the check's key holds, so what it reads is what its verdict is
+# stored under.
+inputs=$("${RELEASABLE:-releasable}" watch key coverage-tools | tail -n +2 | cut -f1) || exit 1
+[ -n "$inputs" ] || { echo "the coverage-tools check's key holds no file" >&2; exit 1; }
+for copy in "$real" "$plant"; do
+  printf '%s\n' "$inputs" | tar -c --verbatim-files-from -T - | tar -x -C "$copy" || exit 1
+done
+# The shell in $1 asked for the tools: cargo-llvm-cov's own lookup, over a package
+# that is a workspace of its own, and each tool from the sysroot run, into $1/seen.
+probe() {
+  mkdir -p "$1/probe/src" || exit 1
+  printf '[package]\nname = "probe"\nversion = "0.0.0"\nedition = "2024"\n\n[workspace]\n' > "$1/probe/Cargo.toml" || exit 1
+  : > "$1/probe/src/lib.rs" || exit 1
+  (cd "$1" && "$devenv" shell -- sh -c '
+    cargo llvm-cov show-env --manifest-path "$1/probe/Cargo.toml" > /dev/null 2> "$1/show-env" && echo "show-env found the tools"
+    bin="$(rustc --print sysroot)/lib/rustlib/$(rustc --print host-tuple)/bin"
+    for tool in llvm-profdata llvm-cov; do "$bin/$tool" --version > /dev/null 2>&1 && echo "$tool runs"; done
+    true' sh "$1") > "$1/seen" 2> "$1/log" || { echo "the dev shell in $1 does not enter:" >&2; tail -5 "$1/log" >&2; exit 1; }
+}
+probe "$real"
+for line in "show-env found the tools" "llvm-profdata runs" "llvm-cov runs"; do
+  grep -qxF "$line" "$real/seen" || { echo "the dev shell lacks LLVM's coverage tools: no \"$line\"" >&2; cat "$real/show-env" >&2; exit 1; }
+done
+[ "$(grep -c '"llvm-tools-preview", ' "$plant/rust-toolchain.toml")" = 1 ] || { echo "rust-toolchain.toml lists no llvm-tools-preview component to plant without" >&2; exit 1; }
+sed -i 's/"llvm-tools-preview", //' "$plant/rust-toolchain.toml" || exit 1
+probe "$plant"
+! grep -qxF "show-env found the tools" "$plant/seen" || { echo "cargo-llvm-cov found the tools in a shell whose toolchain lists no llvm-tools-preview, so the tree's finding them says nothing" >&2; exit 1; }
+grep -qF "llvm-tools-preview" "$plant/show-env" || { echo "the toolchain without llvm-tools-preview was refused for another reason:" >&2; tail -5 "$plant/show-env" >&2; exit 1; }
+echo "the dev shell's toolchain carries llvm-profdata and llvm-cov, and cargo-llvm-cov finds them; a toolchain without llvm-tools-preview was refused"
+'''
+
 # The dev shell's `cargo watch-tests`, from the cargo-watch-tests input devenv.yaml
 # pins, runs tests and judges them: one pass (`--once`) over a package of one
 # failing test exits 1 and names it, and over its twin, whose one test passes,
