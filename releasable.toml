@@ -580,27 +580,70 @@ deny
 
 # layers.toml says what this project requires and which role holds it, and each line
 # is what keeps a gate on: with no `holds`, a role is held to nothing, and the gates
-# stop applying without a word. A copy with each line dropped must be told apart.
+# stop applying without a word. `requires` lists exactly what the roles of the
+# project's crates ([crates]) hold, so a project with no core requires no machine;
+# the domain role, wherever it is defined, holds pure and types, and the core role
+# pure and machine. A copy with each of those lines dropped must be told apart, and
+# each obligation required is held by a crate.
 [[watch.check]]
 name = "obligations"
 on = "inputs"
 paths = ["layers.toml"]
 command = '''
-stands() {
-  grep -qx 'requires = \["types", "machine"\]' "$1" &&
-    sed -n '/^\[roles\.domain\]$/,/^\[/p' "$1" | grep -qx 'holds = \["pure", "types"\]' &&
-    sed -n '/^\[roles\.core\]$/,/^\[/p' "$1" | grep -qx 'holds = \["pure", "machine"\]'
+set -o pipefail
+# Reads the layers.toml at $2 in the one-line forms it is written in, and refuses a
+# `requires` or `holds` line, or a [crates] entry, in any other (it ends 1). With $1
+# "wrong", it prints what is wrong with the file, one line each, and nothing when it
+# stands; with $1 "lines", the number of each line that keeps a gate on: `requires`,
+# and `holds` in a role a crate has, or in the domain or core role.
+layers() {
+  awk -v want="$1" '
+    function sorted(s,   n, a, i, j, t, out) {
+      n = split(s, a, ",")
+      for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (a[j] < a[i]) { t = a[i]; a[i] = a[j]; a[j] = t }
+      out = ""
+      for (i = 1; i <= n; i++) if (a[i] != "" && (i == 1 || a[i] != a[i - 1])) out = out (out == "" ? "" : ",") a[i]
+      return out
+    }
+    function names(text) { sub(/^[a-z]+ = \[/, "", text); sub(/\][ \t]*$/, "", text); gsub(/[ \t"]/, "", text); return sorted(text) }
+    /^\[/ { table = $0; role = ""; if (match(table, /^\[roles\.[A-Za-z0-9_-]+\]$/)) { role = substr(table, 8, length(table) - 8); defined[role] = 1 } next }
+    /^(requires|holds)[ \t]*=/ && !/^(requires|holds) = \[("[a-z]+"(, "[a-z]+")*)?\][ \t]*$/ { print "layers.toml line " NR " is not a one-line list of names: " $0 > "/dev/stderr"; refused = 1; next }
+    table == "" && /^requires = / { required = names($0); kept[NR] = 1; next }
+    table == "[crates]" && !/^[ \t]*(#|$)/ {
+      if (!match($0, /^[A-Za-z0-9_-]+ = "[A-Za-z0-9_-]+"[ \t]*$/)) { print "layers.toml line " NR " is not crate = \"role\": " $0 > "/dev/stderr"; refused = 1; next }
+      r = $0; sub(/^[^"]*"/, "", r); sub(/".*/, "", r); has[r] = 1; next
+    }
+    role != "" && /^holds = / { holds[role] = names($0); at[role] = NR }
+    END {
+      if (refused) exit 1
+      if (want == "lines") {
+        for (n in kept) print n
+        for (r in at) if ((r in has) || r == "domain" || r == "core") print at[r]
+        exit
+      }
+      held = ""
+      for (r in has) if (r in holds) held = held "," holds[r]
+      held = sorted(held)
+      if (required != held) print "requires [" required "] differs from what the roles of its crates hold, [" held "]"
+      if (("domain" in defined) && holds["domain"] != "pure,types") print "the domain role holds [" holds["domain"] "], not pure and types"
+      if (("core" in defined) && holds["core"] != "machine,pure") print "the core role holds [" holds["core"] "], not pure and machine"
+    }' "$2"
 }
-stands layers.toml || { echo "layers.toml no longer requires types and machine, or a role no longer holds them" >&2; exit 1; }
+found=$(layers wrong layers.toml) || exit 1
+[ -z "$found" ] || { printf 'layers.toml: %s\n' "$found" >&2; exit 1; }
+lines=$(layers lines layers.toml | sort -n) || exit 1
+[ -n "$lines" ] || { echo "layers.toml has no requires or holds line to drop" >&2; exit 1; }
 copy=$(mktemp) || exit 1
 trap 'rm -f "$copy"' EXIT
-for line in '^requires = ' '^holds = \["pure", "types"\]$' '^holds = \["pure", "machine"\]$'; do
-  sed "/$line/d" layers.toml > "$copy"
-  if stands "$copy"; then echo "dropping $line went unseen" >&2; exit 1; fi
+for line in $lines; do
+  sed "${line}d" layers.toml > "$copy" || exit 1
+  [ -n "$(layers wrong "$copy")" ] || { echo "dropping line $line of layers.toml went unseen: $(sed -n "${line}p" layers.toml)" >&2; exit 1; }
 done
-for holds in pure types machine; do
+required=$(sed -n 's/^requires = \[\(.*\)\][ \t]*$/\1/p' layers.toml | tr -d ' "' | tr , ' ')
+for holds in $required; do
   [ -n "$(accountable list crates --holds "$holds")" ] || { echo "no crate holds $holds" >&2; exit 1; }
 done
+echo "layers.toml requires what its crates' roles hold ($required), and each of the $(wc -w <<< "$lines") lines that keep a gate on is missed when dropped"
 '''
 
 # A copy of the template can still become a project of its own: .cargo/new-project on

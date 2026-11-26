@@ -14,7 +14,9 @@
 # needs it is reached through an audited crate that wraps it safely, named in
 # the role's `external` list, so adding one is a reviewed change here.
 
-requires = ["types", "machine"]
+# What some crate must hold: exactly what the roles of the crates below hold (the
+# obligations check), so a project with no core crate requires no machine.
+requires = ["pure", "types", "machine"]
 
 [crates]
 my-project-domain = "domain"
