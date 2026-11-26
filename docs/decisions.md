@@ -85,7 +85,7 @@ itself degraded until someone reset it.
 
 **Evidence:** on 2026-11-05 at 23:01 a mutant of a list's ordering that pushed without end ran in 32 tests at once, each bounded only by its timer, which ended them at 341 to 351 s. With no memory bound on them, and shielded from the kernel's out-of-memory killer by the machine's configuration, they and the machine's other work filled RAM and swap, and systemd-oomd ended the desktop session. Here the planted test that allocates without end is killed in 0.171 s at a `1G` bound, where nextest's mutants timer would have ended it at 30 s.
 
-**Cost:** a machine with no user service manager, or with a kernel before Linux 6.12 (Landlock's signal scope, D5), runs no tests here; a test that needs more than the bound fails until the bound is raised, in a commit of its own that says why.
+**Cost:** a machine with no user service manager, or with a kernel before Linux 6.12 (Landlock's signal scope, D5), runs no tests here; a test that needs more than the bound fails until the bound is raised, ~~in a commit of its own that says why~~ in the commit that needs it, whose message names the raise, as every budget is raised (`budgets.toml`, the `budget-raises` check).
 
 **Reverses if:** cargo or nextest bounds a test's memory itself: the bound moves to its configuration, and the runner goes.
 

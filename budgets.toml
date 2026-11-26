@@ -1,7 +1,10 @@
 # Counted constructs, per crate. `accountable check budgets` fails when a count is
 # over its budget (something was added) and when it is under (a budget above
 # the count measures nothing). Lower a budget in the same commit that lowers
-# the count; raise one only in a commit of its own that says why.
+# the count, and raise one in the commit that needs it, whose message names each
+# raise in a line of its own, `<table>.<key>: <old> → <new>, <why>` (the
+# `budget-raises` check), so the gate is green on every commit and the raise is
+# in the history.
 # `accountable list counts` shows the current counts.
 #
 # Domain and core are held on every kind; every other crate on casts,
@@ -21,8 +24,8 @@ claude_md_bytes = 2033
 # The memory each test process may use, its whole tree, with no swap (D4): a
 # size systemd takes. The runners `accountable contain` ships hold every test run
 # to it, and every tool that starts this project's tests reads it here. About ten
-# times the largest per-test peak measured (MEASUREMENTS.md); raise it only in a
-# commit of its own that says why.
+# times the largest per-test peak measured (MEASUREMENTS.md); raised as every
+# budget is, in the commit that needs it, which names the raise.
 [tests]
 memory-max = "1G"
 
