@@ -652,9 +652,11 @@ echo "layers.toml requires what its crates' roles hold ($required), and each of 
 # since the nearest that passed is compared with its parent; an integer budget a
 # table leaves out is 0, so adding one is a raise from 0, and a size compares in
 # bytes. A first commit, or one whose parent has no budgets.toml, starts the budgets
-# and raises none. Seen first in a repository of its own: an integer budget and the
-# memory bound raised with no line, and with lines that give no reason, refused; the
-# same raises named with a reason, and a budget lowered with no line, passed.
+# and raises none. `<table>.<key>` is the budget's TOML key path, quoted where a key
+# is not bare. Seen first in a repository of its own, in a quoted table and key with a
+# list over several lines: integer budgets and the memory bound raised with no line,
+# and with lines that give no reason, refused; the same raises named with a reason,
+# and a budget lowered with no line, passed; and a file that is not TOML refused.
 [[watch.check]]
 name = "budget-raises"
 on = "inputs"
@@ -664,31 +666,28 @@ refs = ["HEAD"]
 paths = ["budgets.toml"]
 command = '''
 set -o pipefail
-# Each budget of the budgets.toml on stdin, a line each: its name (<table>.<key>), its
-# value as a number (a size in bytes), the value as written, and its line. A list of
-# names is no budget. A line in any other form is refused (it ends 1).
+# Each budget of the budgets.toml at $1, a line each: its name, the TOML key path
+# (`crates.my-crate."clippy::as_conversions"`), its value as a number (a size in
+# bytes), and the value as written. A number is a budget, and a string that is a size
+# (bytes, or a number with K, M, G or T); a list is no budget. The file is read by
+# Nix's TOML parser (builtins.fromTOML), the evaluator the dev shell is built with;
+# a file it cannot parse ends this 1.
 budgets() {
-  awk '
-    function bytes(v,   n, u) {
-      u = substr(v, length(v)); n = v; sub(/[KMGT]$/, "", n)
-      return n * (u == "K" ? 1024 : u == "M" ? 1048576 : u == "G" ? 1073741824 : u == "T" ? 1099511627776 : 1)
-    }
-    /^[ \t]*(#|$)/ { next }
-    /^\[[A-Za-z0-9_.-]+\][ \t]*$/ { table = $0; gsub(/[][ \t]/, "", table); next }
-    {
-      key = $0; sub(/ = .*/, "", key); gsub(/"/, "", key)
-      value = $0; sub(/^[^=]*= /, "", value); sub(/[ \t]+$/, "", value)
-    }
-    /^"?[A-Za-z0-9_-]+"? = [0-9]+[ \t]*$/ { printf "%s.%s\t%.0f\t%s\t%d\n", table, key, value, value, NR; next }
-    /^"?[A-Za-z0-9_-]+"? = "[0-9]+[KMGT]?"[ \t]*$/ { gsub(/"/, "", value); printf "%s.%s\t%.0f\t%s\t%d\n", table, key, bytes(value), value, NR; next }
-    /^"?[A-Za-z0-9_-]+"? = \[("[^"]*"(, "[^"]*")*)?\][ \t]*$/ { next }
-    { print "budgets.toml line " NR " is in a form this check does not read: " $0 > "/dev/stderr"; refused = 1 }
-    END { if (refused) exit 1 }'
+  local file
+  file=$(realpath "$1") || return 1
+  nix-instantiate --eval --strict --json --argstr file "$file" -E '{ file }: builtins.fromTOML (builtins.readFile file)' | jq -r '
+    def key: if test("^[A-Za-z0-9_-]+$") then . else tojson end;
+    def bytes: capture("^(?<n>[0-9]+)(?<u>[KMGT]?)$") | (.n | tonumber) * {"": 1, K: 1024, M: 1048576, G: 1073741824, T: 1099511627776}[.u];
+    paths(scalars) as $p | select($p | all(type == "string")) | getpath($p) as $v | ($p | map(key) | join(".")) as $name
+    | if ($v | type) == "number" then [$name, $v, ($v | tostring)]
+      elif ($v | type) == "string" and ($v | test("^[0-9]+[KMGT]?$")) then [$name, ($v | bytes), $v]
+      else empty end
+    | @tsv'
 }
 # The raises from the budgets.toml at $1 to the one at $2 that the message at $3 does
-# not name, a line each, `<name>: <old> → <new>`; it ends 1 on a file it does not read.
+# not name, a line each, `<name>: <old> → <new>`; it ends 1 on a file it cannot read.
 unnamed() {
-  budgets < "$1" > "$1.budgets" && budgets < "$2" > "$2.budgets" || return 1
+  budgets "$1" > "$1.budgets" && budgets "$2" > "$2.budgets" || return 1
   awk -F'\t' '
     FILENAME == ARGV[1] { said[FNR] = $0; lines = FNR; next }
     FILENAME == ARGV[2] { old[$1] = $2; as[$1] = $3; next }
@@ -714,39 +713,44 @@ judge() {
   done
   rm -rf "$left"
 }
-budgets < budgets.toml > /dev/null || exit 1
+budgets budgets.toml > /dev/null || exit 1
 plant=$(mktemp -d) || exit 1
 trap 'rm -rf "$plant"' EXIT
-read -r name _ written line < <(budgets < budgets.toml | awk -F'\t' '$3 ~ /^[0-9]+$/ { print; exit }') && [ -n "$name" ] || { echo "budgets.toml holds no integer budget to raise" >&2; exit 1; }
-read -r size bytes sized sline < <(budgets < budgets.toml | awk -F'\t' '$1 == "tests.memory-max"') && [ -n "$size" ] || { echo "budgets.toml holds no [tests] memory-max to raise" >&2; exit 1; }
+# A file that is not TOML is refused.
+printf '[tests]\nmemory-max = [\n' > "$plant/broken.toml" || exit 1
+if budgets "$plant/broken.toml" > /dev/null 2>&1; then echo "a budgets.toml that is not TOML was read" >&2; exit 1; fi
+# The plants, in a budgets.toml of the forms a project writes: a quoted table and
+# key, and a list over several lines.
 (
   set -e
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=plant GIT_AUTHOR_EMAIL=plant@localhost GIT_COMMITTER_NAME=plant GIT_COMMITTER_EMAIL=plant@localhost
-  mkdir "$plant/repo" && cp budgets.toml "$plant/repo/"
+  mkdir "$plant/repo"
   cd "$plant/repo"
   git init -q
+  budget() { printf '[tests]\nmemory-max = "%s"\n\n[crates."a-crate"]\n"clippy::cast_lossless" = %s\n%bnames = [\n  "a",\n  "b",\n]\n' "$@" > budgets.toml; }
+  budget 1G 2 ""
   git add budgets.toml && git commit -q --no-gpg-sign -m "chore: budgets"
   base=$(git rev-parse HEAD)
-  sed -i "${line}s/= $written\$/= $((written + 1))/" budgets.toml
-  sed -i "${sline}s/\"$sized\"/\"$((bytes + 1))\"/" budgets.toml
-  [ "$(budgets < budgets.toml | awk -F'\t' -v a="$name" -v b="$size" '$1 == a || $1 == b { print $3 }' | tr '\n' ' ')" = "$((written + 1)) $((bytes + 1)) " ] || { echo "the planted raises did not take" >&2; exit 1; }
-  first="$name: $written → $((written + 1))"
-  second="$size: $sized → $((bytes + 1))"
+  budget 2G 3 '"clippy::as_conversions" = 1\n'
+  raises=$(printf '%s\n' 'tests.memory-max: 1G → 2G' 'crates.a-crate."clippy::cast_lossless": 2 → 3' 'crates.a-crate."clippy::as_conversions": 0 → 1')
+  [ "$(budgets budgets.toml | cut -f1,3 | sort | tr '\t\n' '= ')" = 'crates.a-crate."clippy::as_conversions"=1 crates.a-crate."clippy::cast_lossless"=3 tests.memory-max=2G ' ] || { echo "the planted budgets were not read as written: $(budgets budgets.toml | tr '\t\n' '= ')" >&2; exit 1; }
   git commit -q --no-gpg-sign -a -m "chore: raised"
   for told in "no line" "no reason"; do
-    [ "$told" = "no line" ] || git commit -q --no-gpg-sign --amend -m "chore: raised" -m "$first" -m "$second"
+    [ "$told" = "no line" ] || git commit -q --no-gpg-sign --amend -m "chore: raised" -m "$raises"
     if judge "$base" 2> "$plant/err"; then echo "budgets raised with $told passed" >&2; exit 1; fi
-    grep -qxF "$first" "$plant/err" && grep -qxF "$second" "$plant/err" || { echo "budgets raised with $told were refused for another reason: $(cat "$plant/err")" >&2; exit 1; }
+    while IFS= read -r raise; do
+      grep -qxF "$raise" "$plant/err" || { echo "budgets raised with $told were refused for another reason: $(cat "$plant/err")" >&2; exit 1; }
+    done <<< "$raises"
   done
-  git commit -q --no-gpg-sign --amend -m "chore: raised" -m "$first, planted" -m "$second, planted"
+  git commit -q --no-gpg-sign --amend -m "chore: raised" -m "$(sed 's/$/, planted/' <<< "$raises")"
   judge "$base" || { echo "named raises were refused" >&2; exit 1; }
-  sed -i "${line}s/= $((written + 1))\$/= $written/" budgets.toml
+  budget 2G 2 '"clippy::as_conversions" = 1\n'
   git commit -q --no-gpg-sign -a -m "chore: lowered"
   judge "$base" || { echo "a budget lowered with no line was refused" >&2; exit 1; }
 ) || exit 1
 [ -n "${RELEASABLE_BASE:-}" ] || { echo "a first commit starts the budgets and raises none"; exit 0; }
 judge "$RELEASABLE_BASE" || exit 1
-echo "no commit since $(git rev-parse --short "$RELEASABLE_BASE") raises a budget its message does not name; $name and $size raised with no line, or with no reason, were refused"
+echo "no commit since $(git rev-parse --short "$RELEASABLE_BASE") raises a budget its message does not name; raises with no line, or with no reason, were refused in a quoted table and key"
 '''
 
 # A copy of the template can still become a project of its own: .cargo/new-project on
