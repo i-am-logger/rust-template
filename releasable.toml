@@ -999,7 +999,7 @@ exit "$status"
 
 # The dev shell enters with no network, from what the store and devenv.lock hold:
 # shell entry fetches nothing, so a host whose network or sources are out of reach
-# still builds. It enters a copy of the tracked tree in a network namespace of its
+# still builds. It enters a copy of the files its key holds in a network namespace of its
 # own (`unshare -rn`), with the devenv the watch itself enters with
 # (RELEASABLE_DEVENV). Seen refused first: a copy whose lock moves one locked input
 # to a revision the store does not hold, which entry could only fetch. Limit: it
@@ -1016,8 +1016,12 @@ real=$(mktemp -d) || exit 1
 plant=$(mktemp -d) || exit 1
 logs=$(mktemp -d) || exit 1
 trap 'rm -rf "$real" "$plant" "$logs"' EXIT
+# Exactly the files the check's key holds, so what it reads is what its verdict is
+# stored under.
+inputs=$("${RELEASABLE:-releasable}" watch key offline-shell | tail -n +2 | cut -f1) || exit 1
+[ -n "$inputs" ] || { echo "the offline-shell check's key holds no file" >&2; exit 1; }
 for copy in "$real" "$plant"; do
-  git ls-files -z | tar -c --null -T - | tar -x -C "$copy" || exit 1
+  printf '%s\n' "$inputs" | tar -c --verbatim-files-from -T - | tar -x -C "$copy" || exit 1
 done
 input=$(jq -r '[.nodes | to_entries[] | select(.value.locked.type == "github") | .key] | first // empty' devenv.lock) || exit 1
 [ -n "$input" ] || { echo "devenv.lock locks no github input to plant" >&2; exit 1; }
@@ -1032,7 +1036,7 @@ echo "the dev shell enters with no network, from the store and devenv.lock; a lo
 
 # A caller's exported target linker and runner do not reach the dev shell, and a
 # value devenv itself declares for one does (nix/clean-env.sh). It enters copies of
-# the tracked tree with a caller's CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER and
+# the files its key holds with a caller's CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER and
 # _RUNNER exported, with the devenv the watch enters with (RELEASABLE_DEVENV), and
 # reads the environment the shell hands its command, which is what cargo reads: in
 # the tree as it is, neither caller's value; in a copy whose devenv also declares
@@ -1051,8 +1055,12 @@ devenv=${RELEASABLE_DEVENV:-devenv}
 real=$(mktemp -d) || exit 1
 plant=$(mktemp -d) || exit 1
 trap 'rm -rf "$real" "$plant"' EXIT
+# Exactly the files the check's key holds, so what it reads is what its verdict is
+# stored under.
+inputs=$("${RELEASABLE:-releasable}" watch key shell-env | tail -n +2 | cut -f1) || exit 1
+[ -n "$inputs" ] || { echo "the shell-env check's key holds no file" >&2; exit 1; }
 for copy in "$real" "$plant"; do
-  git ls-files -z | tar -c --null -T - | tar -x -C "$copy" || exit 1
+  printf '%s\n' "$inputs" | tar -c --verbatim-files-from -T - | tar -x -C "$copy" || exit 1
 done
 [ "$(grep -c '^imports:$' "$plant/devenv.yaml")" = 1 ] || { echo "devenv.yaml has no one imports: list to add the planted module to" >&2; exit 1; }
 sed -i '/^imports:$/a\  - ./planted-env' "$plant/devenv.yaml" || exit 1
