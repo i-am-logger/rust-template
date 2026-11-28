@@ -68,6 +68,11 @@ in
   # A release on master stays a person's.
   releasable.betas = true;
 
+  # The repository's own signer, served by the pre-release loop with this
+  # machine's key (`releasable signing key`), in place of a signing service
+  # the machine runs.
+  releasable.signer = true;
+
   # There are no git hooks: a hook framework sets every unstaged change in the
   # checkout aside while its hooks run, which in a checkout several writers
   # share hides their uncommitted work. Commits go through `dev-commit`.

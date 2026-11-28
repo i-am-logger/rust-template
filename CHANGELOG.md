@@ -2,13 +2,13 @@
 
 All notable changes to this project are documented here.
 
-# v0.32.6-beta · 2026-11-28 · 195 commits
+# v1.0.0-unstable · 2026-11-28 · 199 commits
 
 ‼ Breaking Features [1]
-★ Features [30]
+★ Features [32]
 ✓ Bug Fixes [108]
 ↑ Performance [1]
-✎ Documentation [21]
+✎ Documentation [23]
 ⟳ CI [1]
 ⚙ Chores [33]
 
@@ -18,6 +18,8 @@ All notable changes to this project are documented here.
 
 ## ★ FEATURES
 
+- **signing:** pre-releases are signed by the repository's own signer from the dev shell, its key listed beside the machine key so earlier tags still verify
+- **release:** pre-releases are X.Y.Z-unstable, made on the unstable branch and reaching 1.0.0 first, on releasable v1.111.3-beta
 - **toolchain:** the dev shell's toolchain carries llvm-profdata and llvm-cov (llvm-tools-preview), which per-mutant test selection reads per-test coverage through
 - **watch:** the dev shell's cargo watch-tests is seen failing a pass over a failing test and passing its twin
 - **watch:** the dev shell is seen entering with no network, from what the store and devenv.lock hold
@@ -166,6 +168,8 @@ All notable changes to this project are documented here.
 
 ## ✎ DOCUMENTATION
 
+- **rust-rules:** a budget is raised in the commit that needs it, as budgets.toml says, and the known gaps are named
+- **rust-rules:** team decisions cite as L numbers, a budget is lowered with its count, and the README names no docs gate
 - **rust-rules:** the soundness review's conditions: the seam kept, a sound API, wrap-point lints, Miri and confinement to build
 - **rust-rules:** each rule read against the owner's own words, cited by date
 - **rust-rules:** the five principles first, and each rule's principle, reason, source and check

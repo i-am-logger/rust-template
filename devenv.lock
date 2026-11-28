@@ -163,12 +163,12 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "ref": "refs/tags/v1.86.0-beta",
+        "ref": "refs/tags/v1.111.3-beta",
         "type": "git",
         "url": "file:///home/logger/Code/logger/radicle-release"
       },
       "original": {
-        "ref": "refs/tags/v1.86.0-beta",
+        "ref": "refs/tags/v1.111.3-beta",
         "type": "git",
         "url": "file:///home/logger/Code/logger/radicle-release"
       }

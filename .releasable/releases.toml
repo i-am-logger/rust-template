@@ -4,10 +4,37 @@ schema = "radicle-release.releases"
 schema-version = 2
 
 [[release]]
-tag = "v0.32.6-beta"
-version = "0.32.6-beta"
+tag = "v1.0.0-unstable"
+version = "1.0.0-unstable"
 date = "2026-11-28"
-previous-tag = "v0.32.0-beta"
+
+[[release.change]]
+commit = "f682cddbbe3c01be557e76cb9eae9dbccd54cd48"
+type = "feat"
+scope = "signing"
+breaking = false
+subject = "pre-releases are signed by the repository's own signer from the dev shell, its key listed beside the machine key so earlier tags still verify"
+
+[[release.change]]
+commit = "9ae44888aa3b7f08b6093daba196618ef7ee2101"
+type = "feat"
+scope = "release"
+breaking = false
+subject = "pre-releases are X.Y.Z-unstable, made on the unstable branch and reaching 1.0.0 first, on releasable v1.111.3-beta"
+
+[[release.change]]
+commit = "63d0beb06eae94e6b9e528b9e3cc0f228852b745"
+type = "docs"
+scope = "rust-rules"
+breaking = false
+subject = "a budget is raised in the commit that needs it, as budgets.toml says, and the known gaps are named"
+
+[[release.change]]
+commit = "e7a95d1fdf60932f28ee7aa0a104d8e1e64c88d4"
+type = "docs"
+scope = "rust-rules"
+breaking = false
+subject = "team decisions cite as L numbers, a budget is lowered with its count, and the README names no docs gate"
 
 [[release.change]]
 commit = "c7c6bf15b155335f41faf86d2061fd588fc20dcc"
@@ -50,24 +77,12 @@ type = "docs"
 breaking = false
 subject = "rust-rules.md, the must-rules every Rust repo vendors and imports from CLAUDE.md"
 
-[[release]]
-tag = "v0.32.0-beta"
-version = "0.32.0-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.11-beta"
-
 [[release.change]]
 commit = "1f8dff38c4a184be5061ad5facc59c7699b4d5b1"
 type = "feat"
 scope = "toolchain"
 breaking = false
 subject = "the dev shell's toolchain carries llvm-profdata and llvm-cov (llvm-tools-preview), which per-mutant test selection reads per-test coverage through"
-
-[[release]]
-tag = "v0.31.11-beta"
-version = "0.31.11-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.10-beta"
 
 [[release.change]]
 commit = "b23ccdf6455da4a5aef77bf8ff020b87f46e8c76"
@@ -76,24 +91,12 @@ scope = "budgets"
 breaking = false
 subject = "the budget-raises check reads a budget's name with its quotes taken off, in budgets.toml and in the message alike, so a raise named with any key quoted is matched"
 
-[[release]]
-tag = "v0.31.10-beta"
-version = "0.31.10-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.9-beta"
-
 [[release.change]]
 commit = "50106085c738c17a2558c5f0ae4d7dd0644b422d"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "the mutants-diff check is green where every mutant it missed is decided equivalent, read as releasable reads the decisions"
-
-[[release]]
-tag = "v0.31.9-beta"
-version = "0.31.9-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.7-beta"
 
 [[release.change]]
 commit = "89fcaa22d65d3cf3f798dc3f452a3c2a1a7520b1"
@@ -109,24 +112,12 @@ scope = "budgets"
 breaking = false
 subject = "the budget-raises check reads budgets.toml with a TOML parser, so a quoted table or key and a list over several lines are read"
 
-[[release]]
-tag = "v0.31.7-beta"
-version = "0.31.7-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.6-beta"
-
 [[release.change]]
 commit = "9dea5bddc7fbdac8ccbee2285d0999e5037d22b0"
 type = "fix"
 scope = "new-project"
 breaking = false
 subject = "the new-project check copies exactly the files its key holds, and its paths name what the made project's checks and docs gate read"
-
-[[release]]
-tag = "v0.31.6-beta"
-version = "0.31.6-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.5-beta"
 
 [[release.change]]
 commit = "b2fed399e0d6ffe148c14bc71dd52d10eab23047"
@@ -135,24 +126,12 @@ scope = "shell"
 breaking = false
 subject = "the shell-env and offline-shell checks copy exactly the files their key holds, so a verdict is never stored under a key that does not hold what it read"
 
-[[release]]
-tag = "v0.31.5-beta"
-version = "0.31.5-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.4-beta"
-
 [[release.change]]
 commit = "a186a5ffefb00762025b1ed076e961fd9ab91775"
 type = "fix"
 scope = "budgets"
 breaking = false
 subject = "a budget is raised in the commit that needs it, whose message names the raise, held by the budget-raises check"
-
-[[release]]
-tag = "v0.31.4-beta"
-version = "0.31.4-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.3-beta"
 
 [[release.change]]
 commit = "8669126660e6fd690aa3e588f12a0e011fe5ce0b"
@@ -161,12 +140,6 @@ scope = "shell"
 breaking = false
 subject = "the shell-env check's planted linker is forced, so it loads where devenv's rust module already declares the linker"
 
-[[release]]
-tag = "v0.31.3-beta"
-version = "0.31.3-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.2-beta"
-
 [[release.change]]
 commit = "aa7809fa744131701dc03d32e5bfa8ab4cd15472"
 type = "fix"
@@ -174,24 +147,12 @@ scope = "obligations"
 breaking = false
 subject = "layers.toml requires what the roles of its crates hold, so a project with no core requires no machine"
 
-[[release]]
-tag = "v0.31.2-beta"
-version = "0.31.2-beta"
-date = "2026-11-26"
-previous-tag = "v0.31.1-beta"
-
 [[release.change]]
 commit = "34d6f6661f2a741313dba6286bdca0cd2d92787c"
 type = "fix"
 scope = "advisories"
 breaking = false
 subject = "the advisories check plants one advisory per locked registry crate, so a crate the audit leaves out cannot hide its red"
-
-[[release]]
-tag = "v0.31.1-beta"
-version = "0.31.1-beta"
-date = "2026-11-25"
-previous-tag = "v0.30.0-beta"
 
 [[release.change]]
 commit = "9e9cd362d3bce80296f87ac0d264b2f7c6e03aee"
@@ -207,24 +168,12 @@ scope = "shell"
 breaking = false
 subject = "the dev shell keeps a target linker devenv itself declares and still drops a caller's"
 
-[[release]]
-tag = "v0.30.0-beta"
-version = "0.30.0-beta"
-date = "2026-11-25"
-previous-tag = "v0.29.7-beta"
-
 [[release.change]]
 commit = "9bfe47bd0ea4ed94c64cc9845a2e186cf760ad4e"
 type = "feat"
 scope = "watch"
 breaking = false
 subject = "the dev shell is seen entering with no network, from what the store and devenv.lock hold"
-
-[[release]]
-tag = "v0.29.7-beta"
-version = "0.29.7-beta"
-date = "2026-11-25"
-previous-tag = "v0.29.6-beta"
 
 [[release.change]]
 commit = "9a7c2af668470cc7c183b0216d090a4cc1bbc5fa"
@@ -233,24 +182,12 @@ scope = "new-project"
 breaking = false
 subject = "dev-new refuses a cargo cache that cannot resolve the workspace before it changes anything"
 
-[[release]]
-tag = "v0.29.6-beta"
-version = "0.29.6-beta"
-date = "2026-11-25"
-previous-tag = "v0.29.5-beta"
-
 [[release.change]]
 commit = "d45c3cdf62f1923b37b581db56e4aa8be175e97c"
 type = "fix"
 scope = "lints"
 breaking = false
 subject = "the scans' fragments of Rust test code are named .rs.case, so no tool reads them as Rust files"
-
-[[release]]
-tag = "v0.29.5-beta"
-version = "0.29.5-beta"
-date = "2026-11-25"
-previous-tag = "v0.29.3-beta"
 
 [[release.change]]
 commit = "848c9cf43471f87a2dca44c5d96b3adb64eeca18"
@@ -273,24 +210,12 @@ scope = "fuzz"
 breaking = false
 subject = "the machine fuzz target, its positive control and seeds, with every kept input replayed by the unit check on stable"
 
-[[release]]
-tag = "v0.29.3-beta"
-version = "0.29.3-beta"
-date = "2026-11-19"
-previous-tag = "v0.29.2-beta"
-
 [[release.change]]
 commit = "cc578a120a3b9318a7c125621db51620dca0dfa5"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs accountable v0.40.6-beta, where contain-once also refuses an edited copy of a runner by its name"
-
-[[release]]
-tag = "v0.29.2-beta"
-version = "0.29.2-beta"
-date = "2026-11-19"
-previous-tag = "v0.27.24-beta"
 
 [[release.change]]
 commit = "dd864899cf7e98202d8fd305c524067b9b8776cc"
@@ -320,12 +245,6 @@ scope = "contain"
 breaking = false
 subject = "every test run and mutation run goes through the runners accountable v0.40.4-beta ships, and the copies are gone"
 
-[[release]]
-tag = "v0.27.24-beta"
-version = "0.27.24-beta"
-date = "2026-11-18"
-previous-tag = "v0.27.23-beta"
-
 [[release.change]]
 commit = "621882be1ccfd9f8a8c2b2b7a68b6b08ccd8885d"
 type = "fix"
@@ -333,24 +252,12 @@ scope = "watch"
 breaking = false
 subject = "the scans of added lines run on every edit, before a commit, on the diff since the nearest commit that passed"
 
-[[release]]
-tag = "v0.27.23-beta"
-version = "0.27.23-beta"
-date = "2026-11-18"
-previous-tag = "v0.27.22-beta"
-
 [[release.change]]
 commit = "420971cc25573deb19ef301f882eed94b4a1c170"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.86.0-beta, where a check run on every edit may take base = \"passed\""
-
-[[release]]
-tag = "v0.27.22-beta"
-version = "0.27.22-beta"
-date = "2026-11-18"
-previous-tag = "v0.27.17-beta"
 
 [[release.change]]
 commit = "6083b16357e3aa4483c040cd7d27c9f7724c7806"
@@ -387,12 +294,6 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.85.21-beta, where no sweep reclaims a live run's slice and each check runs in the dev shell its commit names"
 
-[[release]]
-tag = "v0.27.17-beta"
-version = "0.27.17-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.16-beta"
-
 [[release.change]]
 commit = "f54b42a775ae9fd4d5d9ae29ca69cad93dedc8b6"
 type = "fix"
@@ -400,24 +301,12 @@ scope = "base-diff"
 breaking = false
 subject = "its plant folders live on disk and a run's start removes those whose maker has ended"
 
-[[release]]
-tag = "v0.27.16-beta"
-version = "0.27.16-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.15-beta"
-
 [[release.change]]
 commit = "b10b91334f1aaba8dad370f8433f16dcde773c05"
 type = "fix"
 scope = "base-diff"
 breaking = false
 subject = "every untracked entry reaches the checks as git would add it, or the check fails"
-
-[[release]]
-tag = "v0.27.15-beta"
-version = "0.27.15-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.14-beta"
 
 [[release.change]]
 commit = "3409919bb2ba111cec6aa78499d83ebd8bf95873"
@@ -447,24 +336,12 @@ scope = "diff-headers"
 breaking = false
 subject = "signal-targets reads added lines through one header rule, so a line starting with ++ is judged"
 
-[[release]]
-tag = "v0.27.14-beta"
-version = "0.27.14-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.13-beta"
-
 [[release.change]]
 commit = "b4862ecf845ab803b19442b77055b860e46d1eeb"
 type = "fix"
 scope = "checks"
 breaking = false
 subject = "each check that reads a base sees its own read end it on a base that does not exist, and new-project-inputs judges an added line starting with ++"
-
-[[release]]
-tag = "v0.27.13-beta"
-version = "0.27.13-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.12-beta"
 
 [[release.change]]
 commit = "19009fe281e8e1f9e60fe1f6afbabfeaf00bed55"
@@ -473,24 +350,12 @@ scope = "mutants"
 breaking = false
 subject = "mutants-diff judges nothing on a base it cannot read, on a git that fails, or on a record it fails to write"
 
-[[release]]
-tag = "v0.27.12-beta"
-version = "0.27.12-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.11-beta"
-
 [[release.change]]
 commit = "830ef75fc0691df4dc0bd7021d543cf9a961efc1"
 type = "fix"
 scope = "new-project"
 breaking = false
 subject = "new-project-inputs fails on a base it cannot read, on a git that fails, and when its comparison fails"
-
-[[release]]
-tag = "v0.27.11-beta"
-version = "0.27.11-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.10-beta"
 
 [[release.change]]
 commit = "aa2781e1b04cc6b3a9dae14e1903d25504c4c85d"
@@ -499,24 +364,12 @@ scope = "waits"
 breaking = false
 subject = "ban-suppressions fails on a base it cannot read, on a git that fails, and on any read it judges that fails"
 
-[[release]]
-tag = "v0.27.10-beta"
-version = "0.27.10-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.9-beta"
-
 [[release.change]]
 commit = "ed72e8eb4eb09de0ef5b9c08cdf5839bd245f7f9"
 type = "fix"
 scope = "units"
 breaking = false
 subject = "units-collected fails on a base it cannot read and on a git that fails"
-
-[[release]]
-tag = "v0.27.9-beta"
-version = "0.27.9-beta"
-date = "2026-11-15"
-previous-tag = "v0.27.8-beta"
 
 [[release.change]]
 commit = "3704c10674f47f5f26411a1bce3a5b6a46ea0bf4"
@@ -525,24 +378,12 @@ scope = "signals"
 breaking = false
 subject = "signal-targets fails on a base it cannot read and on a git that fails, through one base reader the scans share"
 
-[[release]]
-tag = "v0.27.8-beta"
-version = "0.27.8-beta"
-date = "2026-11-10"
-previous-tag = "v0.27.7-beta"
-
 [[release.change]]
 commit = "79fabd14b010c9f7fc0515729446894eeb8638c3"
 type = "fix"
 scope = "signals"
 breaking = false
 subject = "a word after kill in a string nothing runs is a message, not a kill the scan refuses"
-
-[[release]]
-tag = "v0.27.7-beta"
-version = "0.27.7-beta"
-date = "2026-11-07"
-previous-tag = "v0.27.6-beta"
 
 [[release.change]]
 commit = "984c8f646691f5c92884fa4af7fe7348a9b5b885"
@@ -551,24 +392,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.66.19-beta, where a run's slice and unit count its IO"
 
-[[release]]
-tag = "v0.27.6-beta"
-version = "0.27.6-beta"
-date = "2026-11-07"
-previous-tag = "v0.27.5-beta"
-
 [[release.change]]
 commit = "4baa53e821210e1e8c66dac5405de78a7b8d7b8e"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.66.11-beta, where a run's spans count its IO again and nothing can stop runs.slice by name"
-
-[[release]]
-tag = "v0.27.5-beta"
-version = "0.27.5-beta"
-date = "2026-11-07"
-previous-tag = "v0.27.4-beta"
 
 [[release.change]]
 commit = "bac90b02ca45970de34e451a9ecfff063b66cc9c"
@@ -577,24 +406,12 @@ scope = "decisions"
 breaking = false
 subject = "D5 says a program that signals carries its expects in its crate's expect_attr budget"
 
-[[release]]
-tag = "v0.27.4-beta"
-version = "0.27.4-beta"
-date = "2026-11-07"
-previous-tag = "v0.27.3-beta"
-
 [[release.change]]
 commit = "ebd185fc31a72687fdcc674f415fd4bd24c242a2"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.65.5-beta, where a committed or pre-release pass records its unit's cost in its span"
-
-[[release]]
-tag = "v0.27.3-beta"
-version = "0.27.3-beta"
-date = "2026-11-07"
-previous-tag = "v0.27.2-beta"
 
 [[release.change]]
 commit = "4e6c645347d523e9b47461c20f6490e1ccaec2da"
@@ -603,24 +420,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.62.8-beta, whose pre-release loop releases a commit from its own tree while the checkout holds uncommitted work"
 
-[[release]]
-tag = "v0.27.2-beta"
-version = "0.27.2-beta"
-date = "2026-11-07"
-previous-tag = "v0.27.1-beta"
-
 [[release.change]]
 commit = "492bbc776bed48544c714f49761eb9dbdd96b485"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.62.7-beta, where a test's run reclaims only the run slices its own ledger admitted"
-
-[[release]]
-tag = "v0.27.1-beta"
-version = "0.27.1-beta"
-date = "2026-11-07"
-previous-tag = "v0.26.5-beta"
 
 [[release.change]]
 commit = "9e7e3c457849f5d9b5c7f3498db1d021a2036d35"
@@ -636,12 +441,6 @@ scope = "contributing"
 breaking = false
 subject = "an outside contribution is signed off under the Contribution Certificate, which every new project carries unchanged"
 
-[[release]]
-tag = "v0.26.5-beta"
-version = "0.26.5-beta"
-date = "2026-11-07"
-previous-tag = "v0.26.3-beta"
-
 [[release.change]]
 commit = "4bac8c36898b398eb7613ceea3d037b3d4409a2f"
 type = "chore"
@@ -656,24 +455,12 @@ scope = "tests"
 breaking = false
 subject = "the containment proof judges a run outside its caller's by where it ran, however long the machine keeps it waiting"
 
-[[release]]
-tag = "v0.26.3-beta"
-version = "0.26.3-beta"
-date = "2026-11-07"
-previous-tag = "v0.26.2-beta"
-
 [[release.change]]
 commit = "5a8cd36764d20825ad561ae6735c909cbf9cffd5"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.62.2-beta, whose pre-release restore names a branch moved back past a final"
-
-[[release]]
-tag = "v0.26.2-beta"
-version = "0.26.2-beta"
-date = "2026-11-07"
-previous-tag = "v0.26.1-beta"
 
 [[release.change]]
 commit = "8dc890c81a584721ba56b73fe1d67e273afb1dd6"
@@ -682,24 +469,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.62.1-beta, which can restore a pre-release and lets a check declare it reads only tracked files"
 
-[[release]]
-tag = "v0.26.1-beta"
-version = "0.26.1-beta"
-date = "2026-11-07"
-previous-tag = "v0.26.0-beta"
-
 [[release.change]]
 commit = "61a3b9b8bd721024e47fe1dbfa55c155dc52eb10"
 type = "docs"
 scope = "measurements"
 breaking = false
 subject = "the sentinel on a derived project's real false catch, and its cost there"
-
-[[release]]
-tag = "v0.26.0-beta"
-version = "0.26.0-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.18-beta"
 
 [[release.change]]
 commit = "19462524bbc57669331992264aba54a38337f7b3"
@@ -708,24 +483,12 @@ scope = "run-scratch"
 breaking = false
 subject = "a test run makes its scratch only in the folder the watch gave its run, which goes when the run ends"
 
-[[release]]
-tag = "v0.25.18-beta"
-version = "0.25.18-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.17-beta"
-
 [[release.change]]
 commit = "df228e3089d7cad759b872e3d9a4b047c6cd38e3"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.61.2-beta, where every command it runs gets its run's folder as TMPDIR and RELEASABLE_RUN_TMP"
-
-[[release]]
-tag = "v0.25.17-beta"
-version = "0.25.17-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.16-beta"
 
 [[release.change]]
 commit = "a13a98133bf867e79773694e3d1d6c26db4a169c"
@@ -734,24 +497,12 @@ scope = "checks"
 breaking = false
 subject = "the diff scans say why a first commit is scanned whole and mutation tests nothing"
 
-[[release]]
-tag = "v0.25.16-beta"
-version = "0.25.16-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.15-beta"
-
 [[release.change]]
 commit = "f1c47d61ab12dcd983b57a5b968de678aa76b889"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a test that fails whatever the code no longer counts as catching every mutant"
-
-[[release]]
-tag = "v0.25.15-beta"
-version = "0.25.15-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.14-beta"
 
 [[release.change]]
 commit = "b464726cdea71d95c91b26b569558fecb7196cb2"
@@ -760,24 +511,12 @@ scope = "mutants"
 breaking = false
 subject = "a mutation run with no commit to compare with tests nothing, never the whole tree"
 
-[[release]]
-tag = "v0.25.14-beta"
-version = "0.25.14-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.13-beta"
-
 [[release.change]]
 commit = "4ef4c41664fa35132043a6470f64fe8f38af3cdb"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a mutation run with a catch by timeout that does not hold judges nothing"
-
-[[release]]
-tag = "v0.25.13-beta"
-version = "0.25.13-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.12-beta"
 
 [[release.change]]
 commit = "bce4744403008d11970b165b242d400a69822807"
@@ -786,12 +525,6 @@ scope = "tests"
 breaking = false
 subject = "a test run of its own is handed no jobserver address it cannot reach"
 
-[[release]]
-tag = "v0.25.12-beta"
-version = "0.25.12-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.11-beta"
-
 [[release.change]]
 commit = "dda2925b694dc45c68b6750e05167dc315c94a93"
 type = "docs"
@@ -799,24 +532,12 @@ scope = "mutants"
 breaking = false
 subject = "the mutants-diff check says when its comparison is the whole history"
 
-[[release]]
-tag = "v0.25.11-beta"
-version = "0.25.11-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.10-beta"
-
 [[release.change]]
 commit = "3f87c1da81d43f658afce05b6e13abbd72f06afe"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "every mutant the mutants-diff check misses is a survivor the watch lists"
-
-[[release]]
-tag = "v0.25.10-beta"
-version = "0.25.10-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.9-beta"
 
 [[release.change]]
 commit = "2c3107cd5500474b1eca297c84a50ad2a2046daa"
@@ -832,24 +553,12 @@ scope = "run-scratch"
 breaking = false
 subject = "a run's scratch lives only in the run's own folder, and the checks that wrote under target/ write there"
 
-[[release]]
-tag = "v0.25.9-beta"
-version = "0.25.9-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.8-beta"
-
 [[release.change]]
 commit = "ceeefc144129528161fbf70e62edeec99e958a7a"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.60.0-beta, where a run that leaves a run's slice behind fails and names it"
-
-[[release]]
-tag = "v0.25.8-beta"
-version = "0.25.8-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.7-beta"
 
 [[release.change]]
 commit = "559824567d16309bf904a12f8fa3de2be890c810"
@@ -858,24 +567,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.58.0-beta, where every run's slice records the control group it was made in"
 
-[[release]]
-tag = "v0.25.7-beta"
-version = "0.25.7-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.6-beta"
-
 [[release.change]]
 commit = "e738a831d66c0bda9042882ebbe2478f37ac3c2b"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.57.2-beta, where a run's holder ends a slice whole only where it was told that slice is its run's"
-
-[[release]]
-tag = "v0.25.6-beta"
-version = "0.25.6-beta"
-date = "2026-11-07"
-previous-tag = "v0.25.3-beta"
 
 [[release.change]]
 commit = "5a610a29b5ff0a339242ee1bbe7064d915a61551"
@@ -898,24 +595,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.57.0-beta, which tells a run's command the slice it runs in"
 
-[[release]]
-tag = "v0.25.3-beta"
-version = "0.25.3-beta"
-date = "2026-11-06"
-previous-tag = "v0.25.2-beta"
-
 [[release.change]]
 commit = "bd999a7fcff308644b3a962e2cf04079145e2225"
 type = "fix"
 scope = "tests"
 breaking = false
 subject = "each example of a merged doctest bundle runs in a process of its own under the runner, as rustdoc documents"
-
-[[release]]
-tag = "v0.25.2-beta"
-version = "0.25.2-beta"
-date = "2026-11-06"
-previous-tag = "v0.25.1-beta"
 
 [[release.change]]
 commit = "d34853cf90b50880af70eb47ea0beb1f0788886f"
@@ -924,12 +609,6 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.56.19-beta, which stops a run's process group through a pidfd, never by its number"
 
-[[release]]
-tag = "v0.25.1-beta"
-version = "0.25.1-beta"
-date = "2026-11-06"
-previous-tag = "v0.25.0-beta"
-
 [[release.change]]
 commit = "3510f19adf6c6f88bf756a44f1c15ef0a2d2e04a"
 type = "chore"
@@ -937,24 +616,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.56.16-beta, where one holder holds every run, a by-hand test or mutation run included"
 
-[[release]]
-tag = "v0.25.0-beta"
-version = "0.25.0-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.16-beta"
-
 [[release.change]]
 commit = "bafbd91d3b1b2b559ea31b394656e32fe55c5545"
 type = "feat"
 scope = "signals"
 breaking = false
 subject = "a test signals only what it holds, and each test runs as a run of its own, so a kill it aims outside its run is refused"
-
-[[release]]
-tag = "v0.24.16-beta"
-version = "0.24.16-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.14-beta"
 
 [[release.change]]
 commit = "2c2f077559880efecd62ec0734b9e3e8516f2716"
@@ -970,12 +637,6 @@ scope = "waits"
 breaking = false
 subject = "event-waits expects a refusal at each line the wait helper's expects stood over, and names the helper once"
 
-[[release]]
-tag = "v0.24.14-beta"
-version = "0.24.14-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.12-beta"
-
 [[release.change]]
 commit = "a578f0104bbe9caea60c8427c2ea0c395e2ade0d"
 type = "fix"
@@ -989,12 +650,6 @@ type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.56.12-beta, whose tests leave no failed unit loaded in the service manager"
-
-[[release]]
-tag = "v0.24.12-beta"
-version = "0.24.12-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.11-beta"
 
 [[release.change]]
 commit = "ac4009aa52385da085586fb8b9e905dacea9d368"
@@ -1038,12 +693,6 @@ scope = "signal-rule"
 breaking = false
 subject = "signal-holds expects a refusal at each line the helper's expects stood over, and ban-suppressions reads an expect on a function as that function's"
 
-[[release]]
-tag = "v0.24.11-beta"
-version = "0.24.11-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.10-beta"
-
 [[release.change]]
 commit = "31a0b2b4079804a96f26318a6f1153fd3d1d5a85"
 type = "chore"
@@ -1064,12 +713,6 @@ type = "wip"
 scope = "signal-rule"
 breaking = false
 subject = "a test sends its own child any signal through signal_child until it has been waited on, and the suppression check names each sanctioned use by its function"
-
-[[release]]
-tag = "v0.24.10-beta"
-version = "0.24.10-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.9-beta"
 
 [[release.change]]
 commit = "af923233e580ad512e67931a89928dc254bd37fe"
@@ -1092,24 +735,12 @@ scope = "signal-rule"
 breaking = false
 subject = "the scan sees a kill inside a quoted string and a Rust string, and no longer takes a number from $! as held"
 
-[[release]]
-tag = "v0.24.9-beta"
-version = "0.24.9-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.8-beta"
-
 [[release.change]]
 commit = "806f878f3f9606119f4d2b0c77fa953edba35f86"
 type = "chore"
 scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.56.6-beta, where a run's holder, a pause and a test signal only processes inside their own run"
-
-[[release]]
-tag = "v0.24.8-beta"
-version = "0.24.8-beta"
-date = "2026-11-06"
-previous-tag = "v0.24.6-beta"
 
 [[release.change]]
 commit = "9a1d09ac54c9b1acb8c2614d512e4e3166a14ad1"
@@ -1131,12 +762,6 @@ type = "fix"
 scope = "devenv"
 breaking = false
 subject = "the checks find systemctl in the clean shell the watch enters, not on the host's path"
-
-[[release]]
-tag = "v0.24.6-beta"
-version = "0.24.6-beta"
-date = "2026-11-06"
-previous-tag = "v0.23.6-beta"
 
 [[release.change]]
 commit = "fd41044fcd0bc52087dc402d1e17f52651e079e8"
@@ -1194,12 +819,6 @@ scope = "tests"
 breaking = false
 subject = "every test runs under a memory bound the project declares, and a test that allocates without end is killed at it, not at its timer"
 
-[[release]]
-tag = "v0.23.6-beta"
-version = "0.23.6-beta"
-date = "2026-11-06"
-previous-tag = "v0.23.5-beta"
-
 [[release.change]]
 commit = "e2bbbd98795b5162ce0dac23ce27225d14c40861"
 type = "docs"
@@ -1207,24 +826,12 @@ scope = "tests"
 breaking = false
 subject = "D3 names mutants-diff as what holds the doctest rule in every crate"
 
-[[release]]
-tag = "v0.23.5-beta"
-version = "0.23.5-beta"
-date = "2026-11-06"
-previous-tag = "v0.23.4-beta"
-
 [[release.change]]
 commit = "89aa4c7d0497f877e993c7ddfd608335a0a67aae"
 type = "docs"
 scope = "tests"
 breaking = false
 subject = "a doctest illustrates, and a test that nextest runs holds the behaviour"
-
-[[release]]
-tag = "v0.23.4-beta"
-version = "0.23.4-beta"
-date = "2026-11-06"
-previous-tag = "v0.23.0-beta"
 
 [[release.change]]
 commit = "700bed2a8f9af2b99b7ee775339952b032461d88"
@@ -1254,24 +861,12 @@ scope = "waits"
 breaking = false
 subject = "a wait may carry a stated deadline as its backstop, through one helper, and a spin is still refused"
 
-[[release]]
-tag = "v0.23.0-beta"
-version = "0.23.0-beta"
-date = "2026-11-06"
-previous-tag = "v0.22.5-beta"
-
 [[release.change]]
 commit = "7206fab4a5ca210938b6f838cf14bedbe33d4719"
 type = "feat"
 scope = "waits"
 breaking = false
 subject = "a wait ends on its event, never on a timer or a poll, and a new project keeps the rule"
-
-[[release]]
-tag = "v0.22.5-beta"
-version = "0.22.5-beta"
-date = "2026-11-06"
-previous-tag = "v0.22.4-beta"
 
 [[release.change]]
 commit = "4fdb3e57a79f996c047e86f71db652ede0d496c3"
@@ -1280,24 +875,12 @@ scope = "new-project"
 breaking = false
 subject = "the new-project check runs only when a file it reads moves"
 
-[[release]]
-tag = "v0.22.4-beta"
-version = "0.22.4-beta"
-date = "2026-11-06"
-previous-tag = "v0.22.3-beta"
-
 [[release.change]]
 commit = "da4affddb48df650b3573cd984a566b46fcd023d"
 type = "fix"
 scope = "new-project"
 breaking = false
 subject = "a project is made and checked on any machine, and only a pre-release needs the machine's signer"
-
-[[release]]
-tag = "v0.22.3-beta"
-version = "0.22.3-beta"
-date = "2026-11-06"
-previous-tag = "v0.22.2-beta"
 
 [[release.change]]
 commit = "50728c9b38a1e3aac8344bdf3af74dd90c9f7018"
@@ -1306,24 +889,12 @@ scope = "signing"
 breaking = false
 subject = "pre-releases are signed by the machine's signing service, and a new project asks its own instance"
 
-[[release]]
-tag = "v0.22.2-beta"
-version = "0.22.2-beta"
-date = "2026-11-06"
-previous-tag = "v0.22.1-beta"
-
 [[release.change]]
 commit = "d93a0267d3933eac4b2174bb2b58e54ed5d319af"
 type = "fix"
 scope = "lints"
 breaking = false
 subject = "semicolon_outside_block leaves the strict set, and semicolon_inside_block stays"
-
-[[release]]
-tag = "v0.22.1-beta"
-version = "0.22.1-beta"
-date = "2026-11-06"
-previous-tag = "v0.22.0-beta"
 
 [[release.change]]
 commit = "9b175da8772e541f73f7714b3fcf69e52e0060fb"
@@ -1332,24 +903,12 @@ scope = "lints"
 breaking = false
 subject = "the twenty lints no plant can show stay denied, and dropping one is red"
 
-[[release]]
-tag = "v0.22.0-beta"
-version = "0.22.0-beta"
-date = "2026-11-06"
-previous-tag = "v0.21.2-beta"
-
 [[release.change]]
 commit = "1fc0a488dc87184847202668a850cc83f59244aa"
 type = "feat"
 scope = "lints"
 breaking = false
 subject = "each lint the template denies is seen catching a planted fault, and the twenty that cannot fire are left out with their reason"
-
-[[release]]
-tag = "v0.21.2-beta"
-version = "0.21.2-beta"
-date = "2026-11-06"
-previous-tag = "v0.20.4-beta"
 
 [[release.change]]
 commit = "66179ae1675a99d19f9a0a6003fc2eab51f1c3d2"
@@ -1372,12 +931,6 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.51.2-beta, the re-made tag of the same code as v1.70.25-beta"
 
-[[release]]
-tag = "v0.20.4-beta"
-version = "0.20.4-beta"
-date = "2026-11-05"
-previous-tag = "v0.20.3-beta"
-
 [[release.change]]
 commit = "01dfa3a0f8774914c383477b307c272f20ad6dd3"
 type = "docs"
@@ -1385,24 +938,12 @@ scope = "measurements"
 breaking = false
 subject = "two overlapping ranges said no cost, and now say can't tell"
 
-[[release]]
-tag = "v0.20.3-beta"
-version = "0.20.3-beta"
-date = "2026-11-05"
-previous-tag = "v0.20.2-beta"
-
 [[release.change]]
 commit = "506dbd34d22bdc507beccfe1fed2cf37fb2cb43c"
 type = "fix"
 scope = "new-project"
 breaking = false
 subject = "dev-new succeeds once no TEMPLATE note is left"
-
-[[release]]
-tag = "v0.20.2-beta"
-version = "0.20.2-beta"
-date = "2026-11-05"
-previous-tag = "v0.18.2-beta"
 
 [[release.change]]
 commit = "05ca8bfe9dad5a534141aba94ff083e7746b54f6"
@@ -1432,24 +973,12 @@ scope = "core"
 breaking = false
 subject = "the class table is back, since a match on every byte cost 5.5% in instructions"
 
-[[release]]
-tag = "v0.18.2-beta"
-version = "0.18.2-beta"
-date = "2026-11-05"
-previous-tag = "v0.18.1-beta"
-
 [[release.change]]
 commit = "680f93e9b56d5fe789e95ad420f8f31af1346dc7"
 type = "docs"
 scope = "tests"
 breaking = false
 subject = "the signing guard's other limits, and what a census must override"
-
-[[release]]
-tag = "v0.18.1-beta"
-version = "0.18.1-beta"
-date = "2026-11-05"
-previous-tag = "v0.18.0-beta"
 
 [[release.change]]
 commit = "d441da81d7d6f6a60a9c7f59641e4e13160c1ca7"
@@ -1458,24 +987,12 @@ scope = "tests"
 breaking = false
 subject = "a test that asks for a signature itself fails, and reaches a signer only by naming it"
 
-[[release]]
-tag = "v0.18.0-beta"
-version = "0.18.0-beta"
-date = "2026-11-05"
-previous-tag = "v0.17.5-beta"
-
 [[release.change]]
 commit = "d1bf580a8358916f2e2312b57a26ac9ec7f3c8e4"
 type = "feat"
 scope = "tests"
 breaking = false
 subject = "no test can sign with a key of this machine"
-
-[[release]]
-tag = "v0.17.5-beta"
-version = "0.17.5-beta"
-date = "2026-11-05"
-previous-tag = "v0.17.4-beta"
 
 [[release.change]]
 commit = "b6d73cdbe0946399eff56d93d06b49e56da696cf"
@@ -1484,24 +1001,12 @@ scope = "mutants"
 breaking = false
 subject = "the re-check's unmutated run builds apart from the mutants"
 
-[[release]]
-tag = "v0.17.4-beta"
-version = "0.17.4-beta"
-date = "2026-11-05"
-previous-tag = "v0.17.3-beta"
-
 [[release.change]]
 commit = "63205009c5b0811d8c833abf20b2a1583ca56076"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a re-check says how the unmutated run failed, and shows its output"
-
-[[release]]
-tag = "v0.17.3-beta"
-version = "0.17.3-beta"
-date = "2026-11-05"
-previous-tag = "v0.17.2-beta"
 
 [[release.change]]
 commit = "ad335bf3c61e7386c7d3bdb5ff927ec8b1d50162"
@@ -1510,24 +1015,12 @@ scope = "measurements"
 breaking = false
 subject = "what the timeout re-check has not been seen doing, and its limit"
 
-[[release]]
-tag = "v0.17.2-beta"
-version = "0.17.2-beta"
-date = "2026-11-05"
-previous-tag = "v0.17.1-beta"
-
 [[release.change]]
 commit = "39af2b62185e87bcee513982734d7bc8d3baf90d"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a catch by timeout stands only if the test passes unmutated and the mutant overruns again"
-
-[[release]]
-tag = "v0.17.1-beta"
-version = "0.17.1-beta"
-date = "2026-11-05"
-previous-tag = "v0.17.0-beta"
 
 [[release.change]]
 commit = "3bed964f4d800aa13653465fcd4bd272b2f02f4a"
@@ -1536,24 +1029,12 @@ scope = "shell"
 breaking = false
 subject = "a caller's exported linker or flags no longer change what this shell builds"
 
-[[release]]
-tag = "v0.17.0-beta"
-version = "0.17.0-beta"
-date = "2026-11-05"
-previous-tag = "v0.16.2-beta"
-
 [[release.change]]
 commit = "671502384032b5a81c4c894e33396eca9bc83181"
 type = "feat"
 scope = "citations"
 breaking = false
 subject = "every domain type says what it means, from a source or a named concept, on accountable v0.24.5-beta"
-
-[[release]]
-tag = "v0.16.2-beta"
-version = "0.16.2-beta"
-date = "2026-11-05"
-previous-tag = "v0.16.1-beta"
 
 [[release.change]]
 commit = "c69eb95ee769fc41238f06197cea2b802f438973"
@@ -1562,24 +1043,12 @@ scope = "checks"
 breaking = false
 subject = "containment reads no crate's code, and dev-ci works again"
 
-[[release]]
-tag = "v0.16.1-beta"
-version = "0.16.1-beta"
-date = "2026-11-05"
-previous-tag = "v0.16.0-beta"
-
 [[release.change]]
 commit = "9fc112916a2f4b34e8ea2b1a28e38eedeef5c683"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "end-to-end tests stay in mutation runs and run last"
-
-[[release]]
-tag = "v0.16.0-beta"
-version = "0.16.0-beta"
-date = "2026-11-05"
-previous-tag = "v0.15.9-beta"
 
 [[release.change]]
 commit = "0a923803d171a8adef45535aefee5cf69920562a"
@@ -1588,24 +1057,12 @@ scope = "lints"
 breaking = false
 subject = "every clippy group, the restriction lints and what rustc leaves off are denied, at 0 findings"
 
-[[release]]
-tag = "v0.15.9-beta"
-version = "0.15.9-beta"
-date = "2026-11-05"
-previous-tag = "v0.15.8-beta"
-
 [[release.change]]
 commit = "67e4e2c9011825bce3e09008014eb0cad0157941"
 type = "fix"
 scope = "lints"
 breaking = false
 subject = "a fixed sleep fails the build, so nothing waits by the clock"
-
-[[release]]
-tag = "v0.15.8-beta"
-version = "0.15.8-beta"
-date = "2026-11-05"
-previous-tag = "v0.15.7-beta"
 
 [[release.change]]
 commit = "4e98ed4f342f12344ad75c1b31f7dfcbc238b486"
@@ -1614,24 +1071,12 @@ scope = "mutants"
 breaking = false
 subject = "a mutant that loops dies in 30 s, not 60"
 
-[[release]]
-tag = "v0.15.7-beta"
-version = "0.15.7-beta"
-date = "2026-11-05"
-previous-tag = "v0.15.6-beta"
-
 [[release.change]]
 commit = "85ea8807bd5121a2601f52cdb625e441f7835496"
 type = "docs"
 scope = "readme"
 breaking = false
 subject = "the README opens with what a project gets, and says it needs x86_64 Linux"
-
-[[release]]
-tag = "v0.15.6-beta"
-version = "0.15.6-beta"
-date = "2026-11-05"
-previous-tag = "v0.12.0-beta"
 
 [[release.change]]
 commit = "7235f9d0995635eaee3ba6b30e1e19b72885abd1"
@@ -1696,24 +1141,12 @@ scope = "mutants"
 breaking = false
 subject = "a mutant that only leaves something unused is tested, each job builds alone, and a run stops at the first failure"
 
-[[release]]
-tag = "v0.12.0-beta"
-version = "0.12.0-beta"
-date = "2026-11-05"
-previous-tag = "v0.11.5-beta"
-
 [[release.change]]
 commit = "0e8d5c752c01aab10a3313ee4562b0f98b11f82c"
 type = "feat"
 scope = "advisories"
 breaking = false
 subject = "dependencies are checked against the RustSec database on each change, with no network and no by-hand step"
-
-[[release]]
-tag = "v0.11.5-beta"
-version = "0.11.5-beta"
-date = "2026-11-05"
-previous-tag = "v0.11.4-beta"
 
 [[release.change]]
 commit = "20a693600ca63a459eed6c5e830ec04f21476b6d"
@@ -1722,24 +1155,12 @@ scope = "watch"
 breaking = false
 subject = "a document edit no longer reruns the gates that read only the crates and their policy files"
 
-[[release]]
-tag = "v0.11.4-beta"
-version = "0.11.4-beta"
-date = "2026-11-05"
-previous-tag = "v0.11.3-beta"
-
 [[release.change]]
 commit = "ae6dd2319330904ca31741217676a584c83aa5af"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "no task tests every mutant, and what a diff cannot see is stated as a limit"
-
-[[release]]
-tag = "v0.11.3-beta"
-version = "0.11.3-beta"
-date = "2026-11-05"
-previous-tag = "v0.11.2-beta"
 
 [[release.change]]
 commit = "5cb19d28274c99d850c1dc2d6b400210d8cf0082"
@@ -1748,24 +1169,12 @@ scope = "mutants"
 breaking = false
 subject = "a refused namespace says why in the proof's own message, a masked /proc in a container included"
 
-[[release]]
-tag = "v0.11.2-beta"
-version = "0.11.2-beta"
-date = "2026-11-04"
-previous-tag = "v0.11.1-beta"
-
 [[release.change]]
 commit = "448611a9bb7d67bd6c22685c69cbb4849aa92f0b"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a commit with no mutant in its changed lines no longer runs the workspace's tests"
-
-[[release]]
-tag = "v0.11.1-beta"
-version = "0.11.1-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.37-beta"
 
 [[release.change]]
 commit = "12fd853521fea44f41589d816f71727803177686"
@@ -1781,24 +1190,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.60.2-beta, whose clean dev shell carries the signing programs a pre-release needs"
 
-[[release]]
-tag = "v0.10.37-beta"
-version = "0.10.37-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.36-beta"
-
 [[release.change]]
 commit = "2c595a46537136f98cb2b2a373fbac1a1b14672a"
 type = "docs"
 scope = "readme"
 breaking = false
 subject = "the README opens with what the template gives you and how to start, and the detailed gate tables move to CONTRIBUTING"
-
-[[release]]
-tag = "v0.10.36-beta"
-version = "0.10.36-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.35-beta"
 
 [[release.change]]
 commit = "74344b5f107aa04ba6712dadbba5edf0270cce57"
@@ -1807,24 +1204,12 @@ scope = "mutants"
 breaking = false
 subject = "a workspace whose tests start the whole program first tries leaving them out of mutation runs"
 
-[[release]]
-tag = "v0.10.35-beta"
-version = "0.10.35-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.34-beta"
-
 [[release.change]]
 commit = "5f76caacd971a53f33e6f029fb1d64df07dd8435"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a killed mutation run leaves no copies behind, in the watch's scratch folder for the run"
-
-[[release]]
-tag = "v0.10.34-beta"
-version = "0.10.34-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.32-beta"
 
 [[release.change]]
 commit = "f3a716be76a9441c27a17f56061cbab6fa4cfc83"
@@ -1833,24 +1218,12 @@ scope = "deps"
 breaking = false
 subject = "the watch runs releasable v1.41.110-beta, whose pre-releases are the version their changes reach and whose runs each get a scratch folder"
 
-[[release]]
-tag = "v0.10.32-beta"
-version = "0.10.32-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.31-beta"
-
 [[release.change]]
 commit = "886a914b9da14f7875aa71cc8b3f1232e77054a0"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a test failing for its temporary folder no longer counts as catching a mutant, and the whole workspace runs contained first"
-
-[[release]]
-tag = "v0.10.31-beta"
-version = "0.10.31-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.30-beta"
 
 [[release.change]]
 commit = "0d463ecee80b3df1842b7463f56f0dc2cee1473e"
@@ -1859,24 +1232,12 @@ scope = "mutants"
 breaking = false
 subject = "a mutation run fails if its slowest test is near the period, since a correct test past it counts as catching a mutant"
 
-[[release]]
-tag = "v0.10.30-beta"
-version = "0.10.30-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.29-beta"
-
 [[release.change]]
 commit = "c37f6b6ab71df494bcc06da603023f625385fef1"
 type = "fix"
 scope = "mutants"
 breaking = false
 subject = "a mutant that loops forever is caught rather than turning the check red, and a check proves the containment holds"
-
-[[release]]
-tag = "v0.10.29-beta"
-version = "0.10.29-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.28-beta"
 
 [[release.change]]
 commit = "5a6616fa53aab48747b8ef4c1ddfbe0f25c00e21"
@@ -1885,12 +1246,6 @@ scope = "ci"
 breaking = false
 subject = "mutation testing runs on a commit, not while a tree is being edited"
 
-[[release]]
-tag = "v0.10.28-beta"
-version = "0.10.28-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.27-beta"
-
 [[release.change]]
 commit = "78fc8f338d975e7304d803fe1ad5c276b3a086e5"
 type = "fix"
@@ -1898,24 +1253,12 @@ scope = "mutants"
 breaking = false
 subject = "every test of a mutation run is in a PID namespace, so a mutant that loops forever cannot outlive the run"
 
-[[release]]
-tag = "v0.10.27-beta"
-version = "0.10.27-beta"
-date = "2026-11-04"
-previous-tag = "v0.10.26-beta"
-
 [[release.change]]
 commit = "4e771be994dce2632ddee8181d1ba838c94b91a1"
 type = "docs"
 scope = "readme"
 breaking = false
 subject = "a release is on master and a pre-release on pre-release, and the README no longer names a home folder"
-
-[[release]]
-tag = "v0.10.26-beta"
-version = "0.10.26-beta"
-date = "2026-11-03"
-previous-tag = "v0.9.26-beta"
 
 [[release.change]]
 commit = "8fa69c1fbba7dbf42fc45ef3d76434bd33596575"
@@ -1931,24 +1274,12 @@ scope = "docs"
 breaking = false
 subject = "every domain type cites the source it models, and every domain public item runs an example that asserts its claim"
 
-[[release]]
-tag = "v0.9.26-beta"
-version = "0.9.26-beta"
-date = "2026-11-03"
-previous-tag = "v0.9.25-beta"
-
 [[release.change]]
 commit = "448332f0a54b568dbc4756eb75b8b1686f0083cb"
 type = "fix"
 scope = "lints"
 breaking = false
 subject = "every public item must be documented, and a broken, private or unreadable doc link or code block fails the build"
-
-[[release]]
-tag = "v0.9.25-beta"
-version = "0.9.25-beta"
-date = "2026-11-03"
-previous-tag = "v0.9.24-beta"
 
 [[release.change]]
 commit = "ebc6fb8103df0881b2913939045a70eb7317bbbe"
@@ -1957,24 +1288,12 @@ scope = "pillars"
 breaking = false
 subject = "no crate may hold unsafe code, with no exception; what needs it is reached through an audited crate that wraps it safely"
 
-[[release]]
-tag = "v0.9.24-beta"
-version = "0.9.24-beta"
-date = "2026-11-03"
-previous-tag = "v0.8.24-beta"
-
 [[release.change]]
 commit = "2f44373f987e6ca0d97d2e8abfc9346c6be312e5"
 type = "feat"
 scope = "docs"
 breaking = false
 subject = "domain and core open with a runnable example, a core example runs with the tests, and private docs are checked too"
-
-[[release]]
-tag = "v0.8.24-beta"
-version = "0.8.24-beta"
-date = "2026-11-03"
-previous-tag = "v0.8.23-beta"
 
 [[release.change]]
 commit = "47948ddd0cd14407f156a2f2df59ef7487d5b635"
@@ -1983,24 +1302,12 @@ scope = "ci"
 breaking = false
 subject = "the whole-tree checks are on = \"tree\", so the unit check is the one test runner releasable reads"
 
-[[release]]
-tag = "v0.8.23-beta"
-version = "0.8.23-beta"
-date = "2026-11-03"
-previous-tag = "v0.8.22-beta"
-
 [[release.change]]
 commit = "5592a7a8281665260b2137a015f5f9747746c632"
 type = "fix"
 scope = "lints"
 breaking = false
 subject = "the workspace denies multiple_unsafe_ops_per_block, so a quarantine crate can state the same lints and differ only in unsafe_code"
-
-[[release]]
-tag = "v0.8.22-beta"
-version = "0.8.22-beta"
-date = "2026-11-03"
-previous-tag = "v0.7.22-beta"
 
 [[release.change]]
 commit = "a1acd5dd35ec9a41fa61fd91a478a41811f80fa1"
@@ -2030,23 +1337,12 @@ scope = "pillars"
 breaking = false
 subject = "arch checks the event-driven core's shape, that domain and core crates exist, that std stays out of them, and that the chunk-invariance test is a property"
 
-[[release]]
-tag = "v0.7.22-beta"
-version = "0.7.22-beta"
-date = "2026-11-03"
-previous-tag = "v0.7.21-beta"
-
 [[release.change]]
 commit = "618a975d58946b1f8cce29b789a99f42f2b3f3d1"
 type = "fix"
 scope = "ci"
 breaking = false
 subject = "the watch runs releasable v1.21.38-beta, whose dashboard at 127.0.0.1:7842 is the new development page"
-
-[[release]]
-tag = "v0.7.21-beta"
-version = "0.7.21-beta"
-date = "2026-11-03"
 
 [[release.change]]
 commit = "b2641384bdf083c9651af616156287d10c6eabc8"

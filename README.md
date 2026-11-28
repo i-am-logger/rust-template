@@ -95,7 +95,7 @@ releasable computes the version from the commit types, writes
 `CHANGELOG.md` and tags the release, under the policy in `releasable.toml`:
 releases on `master`, pre-releases on `pre-release`. Under `devenv up`
 each `development` commit that every check passed and that moves the version
-becomes a pre-release on its own: `X.Y.Z-beta`, the version its changes reach.
+becomes a pre-release on its own: `X.Y.Z-unstable`, the version its changes reach.
 A release on `master` is a person's. Versions are never edited by hand.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -115,4 +115,4 @@ See [LICENSE](LICENSE) for details.
 ## docs/rust-rules.md
 
 Every Rust repo vendors `docs/rust-rules.md` byte for byte and imports it on line 1 of its CLAUDE.md, followed by that
-repo's own deltas. A repo's docs gate pins the copy by sha256, so a change is made here and taken by template update.
+repo's own deltas. A change is made here and taken by template update.
