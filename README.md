@@ -111,3 +111,8 @@ which the NonCommercial clause below makes a separate conversation.
 Creative Commons Attribution-NonCommercial-ShareAlike (CC BY-NC-SA) 4.0 International
 
 See [LICENSE](LICENSE) for details.
+
+## docs/rust-rules.md
+
+Every Rust repo vendors `docs/rust-rules.md` byte for byte and imports it on line 1 of its CLAUDE.md, followed by that
+repo's own deltas. A repo's docs gate pins the copy by sha256, so a change is made here and taken by template update.
