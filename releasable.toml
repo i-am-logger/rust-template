@@ -10,6 +10,9 @@ kind = "rust"
 [release]
 # The branch releases happen from.
 branch = "master"
+# The version the first release reaches; past it, a feature or breaking change
+# moves the minor, as only a target makes a major.
+target = "1.0.0"
 
 # A `wip(<piece>):` commit is a step of a piece of work; the commit that
 # finishes the piece carries its real type and says what the piece gives. The
@@ -20,12 +23,12 @@ not-in-notes = ["wip"]
 # at .claude/worktrees/<branch>, beside the development branch's checkout.
 worktrees = ".claude/worktrees"
 
-# Pre-releases are made on a second branch from commits of `development` that
-# passed every check and move the version: X.Y.Z-beta, the version their
+# Pre-releases are made on the `unstable` branch from commits of `development` that
+# passed every check and move the version: X.Y.Z-unstable, the version their
 # changes reach.
 [release.pre-release]
-branch = "pre-release"
-identifier = "beta"
+branch = "unstable"
+identifier = "unstable"
 from = "development"
 
 # What each commit type does to the version: `feat` moves the minor, and a

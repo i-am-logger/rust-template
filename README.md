@@ -95,7 +95,7 @@ releasable computes the version from the commit types, writes
 `CHANGELOG.md` and tags the release, under the policy in `releasable.toml`:
 releases on `master`, pre-releases on `pre-release`. Under `devenv up`
 each `development` commit that every check passed and that moves the version
-becomes a pre-release on its own: `X.Y.Z-beta`, the version its changes reach.
+becomes a pre-release on its own: `X.Y.Z-unstable`, the version its changes reach.
 A release on `master` is a person's. Versions are never edited by hand.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
