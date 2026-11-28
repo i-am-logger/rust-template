@@ -38,11 +38,12 @@ from = "development"
 [release.bump.types]
 wip = "none"
 
-# Pre-releases are signed by the machine's signer, never the owner's card: the
-# machine declares it in releasable/signing.toml under $XDG_CONFIG_DIRS (/etc/xdg),
-# where a signing service's own account holds the key, and this repository's
-# instance signs a release commit or tag only when it is made from a commit this
-# repository's loop recorded green. Nothing here names a path of any machine.
+# Pre-releases are signed by the repository's own signer, never the owner's card:
+# the pre-release loop serves it from the dev shell (devenv.nix, `releasable.signer`),
+# holding this machine's key (`releasable signing key`), and signs a release commit
+# or tag only when it is made from a commit this repository's loop recorded green;
+# it declares its socket where the loop's steps read a machine signer's. Nothing
+# here names a path of any machine.
 # `releasable check` holds each pre-release tag to a key `.releasable/allowed_signers`
 # lists under this principal. `dev-new` lists the key the machine declares, and on a
 # machine that declares none it lists none, and only a pre-release needs one.
