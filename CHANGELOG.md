@@ -2,13 +2,13 @@
 
 All notable changes to this project are documented here.
 
-# v1.0.0-unstable · 2026-11-28 · 199 commits
+# v1.0.1-unstable · 2026-11-28 · 200 commits
 
 ‼ Breaking Features [1]
 ★ Features [32]
 ✓ Bug Fixes [108]
 ↑ Performance [1]
-✎ Documentation [23]
+✎ Documentation [24]
 ⟳ CI [1]
 ⚙ Chores [33]
 
@@ -168,6 +168,7 @@ All notable changes to this project are documented here.
 
 ## ✎ DOCUMENTATION
 
+- **rust-rules:** rule 5's check names the gates silicon built: confinement, and Miri under Stacked and Tree Borrows per wrap point
 - **rust-rules:** a budget is raised in the commit that needs it, as budgets.toml says, and the known gaps are named
 - **rust-rules:** team decisions cite as L numbers, a budget is lowered with its count, and the README names no docs gate
 - **rust-rules:** the soundness review's conditions: the seam kept, a sound API, wrap-point lints, Miri and confinement to build

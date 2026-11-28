@@ -4,6 +4,19 @@ schema = "radicle-release.releases"
 schema-version = 2
 
 [[release]]
+tag = "v1.0.1-unstable"
+version = "1.0.1-unstable"
+date = "2026-11-28"
+previous-tag = "v1.0.0-unstable"
+
+[[release.change]]
+commit = "f607676d316679c57a349ba4ef2c61a32335b70a"
+type = "docs"
+scope = "rust-rules"
+breaking = false
+subject = "rule 5's check names the gates silicon built: confinement, and Miri under Stacked and Tree Borrows per wrap point"
+
+[[release]]
 tag = "v1.0.0-unstable"
 version = "1.0.0-unstable"
 date = "2026-11-28"

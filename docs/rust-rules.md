@@ -14,7 +14,7 @@ Each rule: principle (All = all five), why, source (O owner by date, L team log,
    ZC RT. Why: no hidden allocation or OS. O11-27 L0111 P5, Embedded Rust Book. Check: bare, layers.
 5. unsafe only in silicon, at owner-approved wrap points, behind an API sound for any safe caller; soundness never
    rests on Drop; zerocopy's internals aside. DT. Why: one audited place for UB. O11-25 O11-26 L0109 P6, Reference
-   UB list. Check: forbid elsewhere, deny plus one expect per wrap point; to build: confinement, Miri.
+   UB list. Check: forbid elsewhere, deny plus one expect per wrap point, confinement, Miri SB+TB per wrap point.
 6. `layers.toml` sets each crate's role and dependencies; features additive. EV DT. Why: boundaries hold by build.
    P3. Check: layers, features.
 7. Few crates, one per area, modules inside. DT. Why: fewer seams. O11-27 L0181. Check: layers.
