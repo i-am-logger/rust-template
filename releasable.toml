@@ -813,7 +813,7 @@ echo "no commit since $(git rev-parse --short "$RELEASABLE_BASE") raises a budge
 [[watch.check]]
 name = "new-project"
 on = "inputs"
-paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CERTIFICATE.md", "CLAUDE.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "FUNDING.md", "LICENSE", "MEASUREMENTS.md", "README.md", "SECURITY.md", "advisory-db.rev", "budgets.toml", "clippy.toml", "crates/", "deny.toml", "docs.toml", "docs/decisions.md", "docs/record.md", "docs/research/concepts.toml", "docs/research/sources/MANIFEST.toml", "fuzz/", "ignores.toml", "layers.toml", "lints/", "releasable.toml", "snippets.toml"]
+paths = [".cargo/new-project", ".github/", ".gitignore", ".releasable/", "CERTIFICATE.md", "CLAUDE.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "FUNDING.md", "LICENSE", "MEASUREMENTS.md", "README.md", "SECURITY.md", "advisory-db.rev", "budgets.toml", "clippy.toml", "crates/", "deny.toml", "docs.toml", "docs/decisions.md", "docs/record.md", "docs/research/concepts.toml", "docs/research/sources/MANIFEST.toml", "docs/rust-rules.md", "fuzz/", "ignores.toml", "layers.toml", "lints/", "releasable.toml", "snippets.toml"]
 command = '''
 [ -d "crates/my""-project-domain" ] || { echo "a project of its own"; exit 0; }
 work=$(mktemp -d) || exit 1
